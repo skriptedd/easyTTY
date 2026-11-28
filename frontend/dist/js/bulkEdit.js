@@ -1,7 +1,7 @@
 // "Für alle Sessions ändern": one change for every session of a folder (or of
-// the whole tree) – user, password, SSH login, key, keepalive, colour.
+// the whole tree) – user, password, SSH login, key, keepalive, device group.
 import { api, errMsg } from "./api.js";
-import { COLORS } from "./dialogs.js";
+import { deviceGroups } from "./groups.js";
 import { h, modal, toast } from "./ui.js";
 
 /** Sessions of a folder ("" = top level), with subfolders if recursive. */
@@ -46,30 +46,22 @@ export function editManySessions(folder, tree) {
     h("option", { value: "agent" }, "SSH-Agent"));
   const keyPath = h("input", { placeholder: "~/.ssh/id_ed25519", spellcheck: "false" });
   const keepAlive = h("input", { type: "number", min: 0, value: 30 });
-  let color = "";
-  const swatches = h("div", { class: "swatches" }, COLORS.map((c) => h("span", {
-    class: "swatch" + (c ? "" : " none"), style: c ? { background: c } : {}, title: c || "keine Farbe",
-    onclick: (e) => {
-      color = c;
-      swatches.querySelectorAll(".swatch").forEach((x) => x.classList.remove("on"));
-      e.currentTarget.classList.add("on");
-      colorRow.on.checked = true;
-      update();
-    },
-  })));
+  const group = h("select", {},
+    h("option", { value: "" }, "Automatisch (nach Name, sonst Protokoll)"),
+    deviceGroups().map((g) => h("option", { value: g.id }, g.name)));
   const userRow = row("Benutzer", user, "SSH, Seriell, RDP · Lines wie :6 bleiben");
   const pwRow = row("Passwort", password, "verschlüsselt gespeichert");
   const authRow = row("Anmeldung", auth, "nur SSH");
   const keyRow = row("Schlüsseldatei", keyPath, "nur SSH");
   const kaRow = row("Keepalive (Sekunden)", keepAlive, "nur SSH");
-  const colorRow = row("Farbe", swatches, "", false); // a swatch click ticks the row itself
+  const groupRow = row("Gerätegruppe", group, "bestimmt die Farbe, ersetzt alte Einzelfarben");
   const recursive = h("input", { type: "checkbox", checked: true });
   const count = h("p", { class: "hint" });
 
   function update() {
     const list = inScope(tree, folderId, recursive.checked);
     const by = (p) => list.filter((s) => (s.protocol || "ssh") === p).length;
-    const parts = [["SSH", by("ssh")], ["Seriell", by("serial")], ["RDP", by("rdp")]].filter(([, n]) => n).map(([l, n]) => `${n} ${l}`);
+    const parts = [["SSH", by("ssh")], ["Seriell", by("serial")], ["RDP", by("rdp")], ["Lokal", by("local")]].filter(([, n]) => n).map(([l, n]) => `${n} ${l}`);
     count.textContent = `Betrifft ${list.length} Session${list.length === 1 ? "" : "s"}${parts.length ? ` (${parts.join(", ")})` : ""}. Nur angehakte Felder werden geändert.`;
     okBtn.disabled = !list.length || !rows.some((r) => r.checked);
   }
@@ -84,7 +76,7 @@ export function editManySessions(folder, tree) {
       if (authRow.on.checked) p.auth = auth.value;
       if (keyRow.on.checked) p.keyPath = keyPath.value.trim();
       if (kaRow.on.checked) p.keepAlive = Math.max(0, parseInt(keepAlive.value, 10) || 0);
-      if (colorRow.on.checked) p.color = color;
+      if (groupRow.on.checked) p.group = group.value;
       try {
         const n = await api.PatchSessions(folderId, recursive.checked, p);
         toast(`${n} Session${n === 1 ? "" : "s"} geändert.`, "ok");
@@ -98,7 +90,7 @@ export function editManySessions(folder, tree) {
       head: `Für alle Sessions ändern – ${scopeName}`,
       wide: true,
       body: h("div", { class: "bulk" },
-        userRow.el, pwRow.el, authRow.el, keyRow.el, kaRow.el, colorRow.el,
+        userRow.el, pwRow.el, authRow.el, keyRow.el, kaRow.el, groupRow.el,
         h("label", { class: "check" }, recursive, folder ? "Unterordner einbeziehen" : "Auch Sessions in Ordnern (sonst nur oberste Ebene)"),
         count),
       foot: [h("button", { class: "btn", onclick: () => close(0) }, "Abbrechen"), okBtn],

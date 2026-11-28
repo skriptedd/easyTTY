@@ -14,9 +14,13 @@ export const openFile = (path) => api.OpenFile(path).catch(fail);
 export const revealFile = (path) => api.RevealLocal(path).catch(fail);
 
 /** Opens the list; select: a path to put the cursor on (e.g. this tab's log). */
+let opening = false; // Alt+L twice quickly must not stack two dialogs
+
 export async function showFiles({ select = "" } = {}) {
+  if (opening) return;
+  opening = true;
   let files;
-  try { files = await api.FileList(); } catch (e) { fail(e); return; }
+  try { files = await api.FileList(); } catch (e) { fail(e); return; } finally { opening = false; }
   let kind = "";
   let shown = [];
   let cursor = Math.max(0, files.findIndex((f) => f.path === select));

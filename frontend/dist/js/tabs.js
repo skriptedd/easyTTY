@@ -71,7 +71,7 @@ export class TabManager {
   showTabList() {
     const r = this.listBtn.getBoundingClientRect();
     contextMenu(r.left, r.bottom + 2, this.tabs.map((t) => {
-      const folder = t.session ? this.folderPath(t.session.folderId).join(" › ") || "oberste Ebene" : "Quick Connect";
+      const folder = t.session ? this.folderPath(t.session.folderId).join(" › ") || "oberste Ebene" : t.local ? "Lokal" : "Quick Connect";
       const dot = { connected: "● ", connecting: "◌ ", queued: "◌ " }[t.state] || "○ ";
       return { label: (t.id === this.active ? "▸ " : "") + dot + t.title, hint: folder, action: () => this.activate(t.id) };
     }));
@@ -134,8 +134,12 @@ export class TabManager {
     this.folders = new Map(folders.map((f) => [f.id, f]));
     const byId = new Map(sessions.map((s) => [s.id, s]));
     for (const t of this.tabs) {
-      if (t.session && byId.has(t.session.id)) t.session = { ...t.session, folderId: byId.get(t.session.id).folderId };
+      if (t.session && byId.has(t.session.id)) {
+        const { folderId, group, color } = byId.get(t.session.id);
+        t.session = { ...t.session, folderId, group, color };
+      }
       t.renderFolder();
+      t.paintColor();
     }
   }
 

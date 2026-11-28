@@ -48,6 +48,7 @@ export class StatusPanel {
   /** Called when the active tab or its state changes. */
   refresh() {
     clearTimeout(this.timer);
+    this.prune();
     if (!this.open) return;
     const tab = this.tabs.current();
     this.tabId = tab?.id || null;
@@ -61,6 +62,11 @@ export class StatusPanel {
     // Tab events can come in bursts; a device gets one query per 5 s at most.
     if (Date.now() - (this.polled.get(tab.id) || 0) >= POLL_MS) this.poll();
     else this.timer = setTimeout(() => this.poll(), POLL_MS);
+  }
+
+  /** Forgets snapshots of closed tabs. */
+  prune() {
+    for (const map of [this.last, this.polled]) for (const id of map.keys()) if (!this.tabs.byId(id)) map.delete(id);
   }
 
   async poll() {
@@ -78,7 +84,10 @@ export class StatusPanel {
     } finally {
       this.busy = false;
       if (this.open && id !== this.tabId) this.refresh(); // tab changed meanwhile: start polling the new one
-      else if (this.open && this.tabs.byId(id)?.state === "connected") this.timer = setTimeout(() => this.poll(), POLL_MS);
+      else if (this.open && this.tabs.byId(id)?.state === "connected") {
+        clearTimeout(this.timer); // refresh() may have started a timer while this poll ran
+        this.timer = setTimeout(() => this.poll(), POLL_MS);
+      }
     }
   }
 

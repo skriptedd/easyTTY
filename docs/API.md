@@ -160,6 +160,7 @@ MCP-Werkzeug hier steht.
 | `ConfigFiles` | – | `ConfigFile[], error` | Dateien im Config-Ordner und in `Ausgaben`, neueste zuerst, höchstens 500: `{name, path, size, modTime, device}` |
 | `DiffConfigs` | `oldPath, newPath: string, ignoreVolatile: bool` | `{lines[{kind (" "/"-"/"+"), text, oldNo?, newNo?}], removed, added}, error` | Zeilenvergleich zweier Dateien im Config-Ordner (je höchstens 5 MB). `ignoreVolatile` lässt Zeitstempel-Zeilen weg |
 | `DefaultHighlights` | – | `store.Highlight[]` | Standard-Hervorhebungen (IP, MAC, Fehler, OK) |
+| `DefaultDeviceGroups` | – | `store.DeviceGroup[]` | Standard-Gerätegruppen (Switch, Router, Firewall …, dazu die Protokollgruppen) |
 | `OpenConfigFile` | `path: string` | `error` | Öffnet eine gesicherte Config mit dem Standardprogramm; nur Dateien im Config-Ordner |
 | `SaveRunningConfig` | `tabID: string` | `string, error` | Tippt `show running-config` in den offenen Tab (SSH oder Seriell), blättert durch `--More--`, speichert als `<Tab>_<Datum>_<Zeit>.cfg`. Ergebnis: Pfad |
 
@@ -175,11 +176,11 @@ MCP-Werkzeug hier steht.
 
 | Typ | Felder |
 |---|---|
-| `store.Session` | `id, name, folderId, protocol (ssh/serial/rdp/local), host, port, user, auth (auto/password/key/agent), keyPath, hasPassword, serialPort, baud, dataBits, parity (none/odd/even/mark/space), stopBits (1/1.5/2), keepAlive, jumpId, forwards[{listen, host, port}], rdpDrives, rdpNoClipboard, shell (powershell/pwsh/cmd, nur bei local), startDir (nur bei local, leer = Benutzerverzeichnis), logPath, color, notes, lastUsed`. Lokale Sessions tauchen in `list_sessions` nicht auf, und weder Aufgaben noch KI-Zugriff können sie nutzen |
+| `store.Session` | `id, name, folderId, protocol (ssh/serial/rdp/local), host, port, user, auth (auto/password/key/agent), keyPath, hasPassword, serialPort, baud, dataBits, parity (none/odd/even/mark/space), stopBits (1/1.5/2), keepAlive, jumpId, forwards[{listen, host, port}], rdpDrives, rdpNoClipboard, shell (powershell/pwsh/cmd, nur bei local), startDir (nur bei local, leer = Benutzerverzeichnis), logPath, color (alte Einzelfarbe), group (ID einer Gerätegruppe, leer = automatisch; setzt color zurück), notes, lastUsed`. Lokale Sessions tauchen in `list_sessions` nicht auf, und weder Aufgaben noch KI-Zugriff können sie nutzen |
 | `store.Folder` | `id, name, parentId, layout?` |
 | `store.Layout` | `template (1/2v/2h/3m/4/6), slots: string[]` |
 | `store.Tree` | `folders, sessions` |
-| `store.SessionPatch` | Alle optional: `user, auth, keyPath, keepAlive, color, password` |
+| `store.SessionPatch` | Alle optional: `user, auth, keyPath, keepAlive, color, group, password` (group leert color) |
 | `store.ImportSummary` | `folders, sessions, skipped, settingsApplied` |
 | `ImportResult` | `imported, skipped` |
 | `SecureCRTResult` | `notFound, source, imported, existing, skipped: string[]` |
@@ -231,6 +232,7 @@ MCP-Werkzeug hier steht.
 | `typeSpeed` | `""` | `fast`, `slow` |
 | `updateCheck` | `true` | Beim Start nach einer neuen Version suchen |
 | `highlights` | IP, MAC, Fehler, OK | `[{name, kind (words/regex), pattern, color (red/green/yellow/blue/magenta/cyan), off}]`, höchstens 50; färbt nur die Anzeige |
+| `deviceGroups` | Switch, Router, Firewall, Konsolenserver, Access Point, Server + SSH, Seriell, Remotedesktop, Lokale Shell | `[{id, name, color (#rrggbb), match (Namensanfänge, Komma)}]`, höchstens 50; Protokollgruppen (ids ssh/serial/rdp/local) werden immer ergänzt. Farbe einer Session: gesetzte Gruppe, sonst erste Gruppe deren Namensanfang zu Name oder Host passt, sonst alte Einzelfarbe, sonst Protokoll |
 | `outputSplit`, `outputOpen` | `false` | Ausgabe in Datei: eine Datei pro Befehl, Dateien gleich öffnen |
 | `snippets` | `null` | `[{name, text, saveOutput?}]`, höchstens 200, Befehls-Schnipsel (Alt+J) |
 

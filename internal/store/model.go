@@ -63,7 +63,9 @@ type Session struct {
 	Shell    string `json:"shell,omitempty"`
 	StartDir string `json:"startDir,omitempty"`
 	LogPath  string `json:"logPath"`
+	// Color is the old per-session colour; Group (a DeviceGroup ID) replaces it.
 	Color    string `json:"color"`
+	Group    string `json:"group,omitempty"`
 	Notes    string `json:"notes"`
 	LastUsed int64  `json:"lastUsed"`
 }
@@ -122,6 +124,10 @@ func (s Session) Normalize() Session {
 	out.JumpID = strings.TrimSpace(out.JumpID)
 	out.Forwards = normalizeForwards(out.Forwards)
 	out.StartDir = strings.TrimSpace(out.StartDir)
+	out.Group = strings.ToLower(strings.TrimSpace(out.Group))
+	if out.Group != "" {
+		out.Color = "" // the group decides the colour
+	}
 	if out.Protocol == "" {
 		out.Protocol = ProtocolSSH
 	}

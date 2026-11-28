@@ -2,11 +2,11 @@
 import { api, errMsg } from "./api.js";
 import { h, icon, modal, toast } from "./ui.js";
 import { fontPicker } from "./fonts.js";
+import { groupFields, groupSelect } from "./groupEditor.js";
 import { highlightFields } from "./highlightEditor.js";
 import { mcpFields } from "./mcp.js";
 import { SHELLS } from "./sessionInfo.js";
 
-export const COLORS = ["", "#ff5d6c", "#f2b84b", "#3ccf91", "#4fb3ff", "#a68bff", "#ff8ad8", "#8a94a6"];
 const BAUDS = [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400];
 
 /** "COM6 – USB Serial Port · FTDI ★" (★ = typical console cable). */
@@ -151,19 +151,10 @@ export async function editSession(initial, folders, sessions = []) {
   const notes = h("textarea", { spellcheck: "false" }, s.notes || "");
   const logRow = field("Eigener Log-Pfad (optional – sonst automatisches Logging aus den Einstellungen)", h("div", { class: "row" }, logPath, logBtn), "full");
 
-  let color = s.color || "";
-  const swatches = h("div", { class: "swatches" }, COLORS.map((c) => h("span", {
-    class: "swatch" + (c ? "" : " none") + (c === color ? " on" : ""),
-    style: c ? { background: c } : {},
-    title: c || "keine Farbe",
-    onclick: (e) => {
-      color = c;
-      swatches.querySelectorAll(".swatch").forEach((x) => x.classList.remove("on"));
-      e.currentTarget.classList.add("on");
-    },
-  })));
-
   let protocol = s.protocol;
+  const group = groupSelect(s, () => ({ ...s, name: name.value, host: host.value, protocol }));
+  [name, host].forEach((el) => el.addEventListener("input", group.refresh));
+
   const sshBox = h("div", { class: "grid full" },
     field("Host", host), field("Port", port),
     field("Benutzer", user), field("Anmeldung", auth),
@@ -222,6 +213,7 @@ export async function editSession(initial, folders, sessions = []) {
     localBox.style.display = protocol === "local" ? "" : "none";
     logRow.style.display = protocol === "rdp" ? "none" : "";
     sshBox.querySelector(".key-row").style.display = auth.value === "key" ? "" : "none";
+    group.refresh();
   };
   seg.addEventListener("click", (e) => { if (e.target.dataset.p) { protocol = e.target.dataset.p; sync(); } });
   auth.addEventListener("change", sync);
@@ -252,7 +244,8 @@ export async function editSession(initial, folders, sessions = []) {
     startDir: startDir.value.trim(),
     logPath: logPath.value.trim(),
     notes: notes.value,
-    color,
+    group: group.value(),
+    color: "", // the device group decides the colour
   });
 
   const pwArg = () => {
@@ -288,7 +281,7 @@ export async function editSession(initial, folders, sessions = []) {
         h("div", { class: "field full" }, h("span", {}, "Protokoll"), seg),
         sshBox, serialBox, rdpBox, localBox,
         logRow,
-        h("div", { class: "field full" }, h("span", {}, "Farbe"), swatches),
+        field("Gerätegruppe (bestimmt die Farbe)", group.el, "full"),
         field("Notizen", notes, "full"),
       ),
       foot: [
@@ -479,6 +472,7 @@ export async function editSettings(current, onImport, onRenamed, share = {}) {
   const log = logFields(s);
   const ai = mcpFields(s);
   const hl = highlightFields(s);
+  const groups = groupFields(s, share.sessions || []);
   return modal((close) => ({
     head: "Einstellungen",
     sticky: true,
@@ -523,6 +517,8 @@ export async function editSettings(current, onImport, onRenamed, share = {}) {
       h("div", { class: "full hint" }, "Ordner, Hosts, Ports und Benutzer kommen mit, Passwörter nicht. Doppelte werden übersprungen."),
       h("div", { class: "field full section" }, h("span", {}, "Session-Logging")),
       log.elements,
+      h("div", { class: "field full section" }, h("span", {}, "Gerätegruppen und Farben")),
+      groups.elements,
       h("div", { class: "field full section" }, h("span", {}, "Hervorhebungen")),
       hl.elements,
       h("div", { class: "field full section" }, h("span", {}, "Configs und Ausgaben")),
@@ -544,7 +540,7 @@ export async function editSettings(current, onImport, onRenamed, share = {}) {
       h("button", { class: "btn primary", onclick: async () => {
         try {
           close(await api.SaveSettings({
-            ...s, ...log.collect(), ...ai.collect(), ...hl.collect(), mcpToken: "", fontFamily: font.value() || s.fontFamily, fontSize: parseInt(size.value, 10) || s.fontSize, theme: theme.value,
+            ...s, ...log.collect(), ...ai.collect(), ...hl.collect(), ...groups.collect(), mcpToken: "", fontFamily: font.value() || s.fontFamily, fontSize: parseInt(size.value, 10) || s.fontSize, theme: theme.value,
             scrollback: Number.isFinite(parseInt(scroll.value, 10)) ? parseInt(scroll.value, 10) : s.scrollback, pasteLineDelay: parseInt(pasteDelay.value, 10) || 0,
             nameCase: nameCase.value, nameSpaces: nameSpaces.value,
           }));

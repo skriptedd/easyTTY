@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+
+	"easytty/internal/fsutil"
 )
 
 // The window comes back where it was: maximised, or as a window at its last
@@ -54,7 +56,7 @@ func saveWindowState(dir string, s windowState) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, windowFile), b, 0o600)
+	return fsutil.WriteAtomic(filepath.Join(dir, windowFile), b) // a crash mid-write must not leave half a file
 }
 
 // fitWindow places win on a screen with work area work: unchanged when it

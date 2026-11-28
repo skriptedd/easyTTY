@@ -180,6 +180,9 @@ func (s *Store) SaveSession(in Session) (Session, error) {
 			return Session{}, ErrNotFound
 		}
 		sess.LastUsed = next.Sessions[i].LastUsed
+		if sess.Protocol == ProtocolLocal && next.Sessions[i].Protocol != ProtocolLocal {
+			delete(next.Secrets, sess.ID) // a shell on this PC has no login; drop the old one
+		}
 		next.Sessions[i] = sess
 	}
 	if err := next.checkJump(sess); err != nil {

@@ -1,5 +1,6 @@
 // Session tree in the sidebar: folders, filtering, drag & drop, context menus.
 import { sessionHow } from "./sessionInfo.js";
+import { allGroups, groupLabel, resolve } from "./groups.js";
 import { h, icon, store } from "./ui.js";
 
 export const DRAG_TYPE = "application/x-easytty";
@@ -23,12 +24,15 @@ function indent(depth) {
 
 const ROOT_CLOSED_KEY = "easytty.rootClosed";
 const RECENT_CLOSED_KEY = "easytty.recentClosed";
+const VIEW_KEY = "easytty.treeView"; // "folders" | "groups"
+const GROUP_PREFIX = "grp:"; // expanded-state key of a group node
 
 export class SessionTree {
   /**
    * @param {HTMLElement} el
    * @param {object} handlers {connect(s), menuSession(s,x,y), menuFolder(f,x,y), menuRoot(x,y),
-   *   dropSessions(ids, folderId, copy), moveFolder(id, parentId), edit(s), remove(item)}
+   *   dropSessions(ids, folderId, copy), moveFolder(id, parentId), edit(s), remove(item),
+   *   dropOnGroup(ids, groupId)}
    */
   constructor(el, filterInput, handlers) {
     this.el = el;
@@ -43,6 +47,7 @@ export class SessionTree {
     this.marked = new Set(); // extra sessions marked with Ctrl/Shift+click (multi-select)
     this.live = new Set(); // session ids with open tabs
     this.filter = "";
+    this.view = store.get(VIEW_KEY) === "groups" ? "groups" : "folders";
     filterInput.addEventListener("input", () => { this.filter = filterInput.value.trim().toLowerCase(); this.render(); });
     filterInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter") { const first = this.visibleSessions()[0]; if (first) this.open(e, [first]); }
@@ -78,7 +83,7 @@ export class SessionTree {
 
   matches(s) {
     if (!this.filter) return true;
-    return [s.name, s.host, s.user, s.serialPort, s.notes].some((v) => (v || "").toLowerCase().includes(this.filter));
+    return [s.name, s.host, s.user, s.serialPort, s.notes, resolve(s).group?.name].some((v) => (v || "").toLowerCase().includes(this.filter));
   }
 
   visibleSessions() {
@@ -94,7 +99,30 @@ export class SessionTree {
     this.render();
   }
 
+  /** "Ordner" or "Gerätegruppen" as the tree's top level. */
+  setView(view) {
+    this.view = view === "groups" ? "groups" : "folders";
+    store.set(VIEW_KEY, this.view);
+    this.render();
+  }
+
+  /** Whether anything below the root is open (decides what the button does). */
+  anyExpanded() {
+    const ids = this.view === "groups" ? allGroups().map((g) => GROUP_PREFIX + g.id) : this.data.folders.map((f) => f.id);
+    return ids.some((id) => this.expanded.has(id));
+  }
+
+  /** Closes every folder (or group) – or, when all are closed, opens them all. */
+  toggleAll() {
+    const ids = this.view === "groups" ? allGroups().map((g) => GROUP_PREFIX + g.id) : this.data.folders.map((f) => f.id);
+    const open = !this.anyExpanded();
+    for (const id of ids) if (open) this.expanded.add(id); else this.expanded.delete(id);
+    this.saveExpanded();
+    this.render();
+  }
+
   render() {
+    this.onRender?.();
     const { folders, sessions } = this.data;
     const kidsF = new Map();
     const kidsS = new Map();
@@ -131,11 +159,23 @@ export class SessionTree {
     }
     const rootOpen = !!this.filter || !this.rootClosed;
     frag.append(this.rootNode(sessions.length, rootOpen));
+    // Sessions below a folder, subfolders included (shown on closed folders).
+    const total = new Map();
+    const count = (fid) => {
+      if (!total.has(fid)) total.set(fid, (kidsS.get(fid) || []).length + (kidsF.get(fid) || []).reduce((n, f) => n + count(f.id), 0));
+      return total.get(fid);
+    };
+    if (rootOpen && this.view === "groups") {
+      this.walkGroups(frag, sessions, byName);
+      this.el.replaceChildren(frag);
+      if (this.filter && !this.el.querySelector(".node[data-type=session]")) this.el.append(h("div", { class: "tree-empty" }, "Keine Treffer."));
+      return;
+    }
     const walk = (parent, depth) => {
       for (const f of (kidsF.get(parent) || []).sort(byName)) {
         if (this.filter && !check(f.id)) continue;
         const open = this.filter ? true : this.expanded.has(f.id);
-        frag.append(this.folderNode(f, depth, open));
+        frag.append(this.folderNode(f, depth, open, count(f.id)));
         if (open) walk(f.id, depth + 1);
       }
       for (const s of (kidsS.get(parent) || []).sort(byName)) {
@@ -151,6 +191,55 @@ export class SessionTree {
     } else if (this.filter && !this.el.querySelector(".node")) {
       this.el.append(h("div", { class: "tree-empty" }, "Keine Treffer."));
     }
+  }
+
+  /** Top level by device group: one node per group that has sessions. */
+  walkGroups(frag, sessions, byName) {
+    const members = new Map();
+    for (const s of sessions) {
+      if (!this.matches(s)) continue;
+      const id = resolve(s).group?.id || "";
+      (members.get(id) || members.set(id, []).get(id)).push(s);
+    }
+    for (const g of allGroups()) {
+      const list = members.get(g.id);
+      if (!list?.length) continue;
+      const open = this.filter ? true : this.expanded.has(GROUP_PREFIX + g.id);
+      frag.append(this.groupNode(g, list.length, open));
+      if (open) list.sort(byName).forEach((s) => frag.append(this.sessionNode(s, 2, false, true)));
+    }
+  }
+
+  groupNode(g, count, open) {
+    const n = h("div", {
+      class: "node group", "data-type": "group", "data-id": g.id, style: indent(1),
+      title: `${g.name}${g.match ? ` – Namensanfänge: ${g.match}` : ""}\nSessions hierher ziehen setzt die Gruppe.`,
+    },
+    h("span", { class: "twisty" }, open ? "▾" : "▸"),
+    h("span", { class: "dot", style: { background: g.color } }),
+    h("span", { class: "label" }, g.name),
+    h("span", { class: "count" }, String(count)));
+    n.addEventListener("click", () => this.toggle(GROUP_PREFIX + g.id));
+    n.addEventListener("dragover", (e) => {
+      if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = "move";
+      n.classList.add("drop");
+    });
+    n.addEventListener("dragleave", () => n.classList.remove("drop"));
+    n.addEventListener("drop", (e) => {
+      n.classList.remove("drop");
+      const raw = e.dataTransfer.getData(DRAG_TYPE);
+      if (!raw) return;
+      e.preventDefault();
+      e.stopPropagation();
+      try {
+        const item = JSON.parse(raw);
+        if (item.type === "session") this.handlers.dropOnGroup?.(item.ids?.length ? item.ids : [item.id], g.id);
+      } catch { /* foreign drag data */ }
+    });
+    return n;
   }
 
   isSelected(type, id) {
@@ -229,7 +318,7 @@ export class SessionTree {
     return n;
   }
 
-  folderNode(f, depth, open) {
+  folderNode(f, depth, open, count = 0) {
     const n = h("div", {
       class: "node" + (this.isSelected("folder", f.id) ? " selected" : ""),
       "data-type": "folder", "data-id": f.id, draggable: "true",
@@ -241,7 +330,8 @@ export class SessionTree {
     f.layout ? h("button", {
       class: "play", title: "Fenster-Layout öffnen (alle Sessions in ihren Fenstern)",
       onclick: (e) => { e.stopPropagation(); this.handlers.openLayout(f); },
-    }, "▶ ▦") : null);
+    }, "▶ ▦") : null,
+    !open && count ? h("span", { class: "count", title: `${count} Session${count === 1 ? "" : "s"} darin` }, String(count)) : null);
     n.addEventListener("click", () => { this.select("folder", f.id); this.toggle(f.id); });
     n.addEventListener("contextmenu", (e) => { e.preventDefault(); this.select("folder", f.id); this.handlers.menuFolder(f, e.clientX, e.clientY); });
     this.bindDrag(n, "folder", f.id);
@@ -249,8 +339,18 @@ export class SessionTree {
     return n;
   }
 
-  sessionNode(s, depth, inRecent) {
-    const sub = s.protocol === "serial" ? `${s.serialPort} ${s.baud}` : sessionHow(s, { withPort: true });
+  /** "Rechenzentrum › Halle 3" for a session's folder ("" = top level). */
+  folderPath(id) {
+    const names = [];
+    for (let f = this.folder(id), n = 0; f && n < 20; f = this.folder(f.parentId), n++) names.unshift(f.name);
+    return names.join(" › ");
+  }
+
+  sessionNode(s, depth, inRecent, inGroups = false) {
+    const how = s.protocol === "serial" ? `${s.serialPort} ${s.baud}` : sessionHow(s, { withPort: true });
+    // Grouped by device, the host gives way to where the session lives.
+    const sub = inGroups ? this.folderPath(s.folderId) || how : how;
+    const color = resolve(s).color;
     // Jump host and port forwards: one small mark, the details in the tooltip.
     const route = [
       s.jumpId ? `Über Sprung-Host: ${this.session(s.jumpId)?.name || "?"}` : "",
@@ -261,10 +361,11 @@ export class SessionTree {
       "data-type": inRecent ? "recent" : "session", "data-id": s.id, draggable: inRecent ? "false" : "true",
       style: indent(depth),
       // Names are often cut off in the tree.
-      title: [s.name, ...route, s.notes].filter(Boolean).join("\n"),
+      title: [s.name, groupLabel(s), inGroups ? how : "", ...route, s.notes].filter(Boolean).join("\n"),
     },
     h("span", { class: "twisty" }),
-    s.color ? h("span", { class: "dot", style: { background: s.color } }) : h("span", { class: "ico", title: { rdp: "Remotedesktop", local: "Shell auf diesem PC" }[s.protocol] || null },
+    // The icon tells the protocol, its colour the device group.
+    h("span", { class: "ico", style: color ? { color } : {}, title: { rdp: "Remotedesktop", local: "Shell auf diesem PC" }[s.protocol] || null },
       { serial: "⏚", rdp: icon("monitor"), local: "›_" }[s.protocol] || "❯"),
     h("span", { class: "label" }, s.name),
     route.length ? h("span", { class: "route", title: route.join("\n") }, "↪") : null,
@@ -281,7 +382,7 @@ export class SessionTree {
     });
     if (!inRecent) {
       this.bindDrag(n, "session", s.id);
-      this.bindDrop(n, s.folderId); // dropping on a session = into its folder
+      if (!inGroups) this.bindDrop(n, s.folderId); // dropping on a session = into its folder
     }
     return n;
   }
@@ -405,6 +506,7 @@ export class SessionTree {
   }
 
   dropOn(item, folderId, copy = false) {
+    if (this.view === "groups") return; // no folders to drop into; group nodes take drops themselves
     if (item.type === "session") {
       const ids = Array.isArray(item.ids) && item.ids.length ? item.ids : [item.id];
       const moving = ids.filter((id) => copy || this.session(id)?.folderId !== folderId);

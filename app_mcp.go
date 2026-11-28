@@ -15,6 +15,7 @@ import (
 
 	"easytty/internal/approval"
 	"easytty/internal/automation"
+	"easytty/internal/conn"
 	"easytty/internal/fsutil"
 	"easytty/internal/mcpserver"
 	"easytty/internal/store"
@@ -118,8 +119,12 @@ func (b mcpBackend) Tabs() []mcpserver.TabInfo {
 		if b.a.localTabs[id] {
 			continue // a shell on this PC is never shown to an AI
 		}
-		if _, err := b.a.terms.Conn(id); err != nil {
+		c, err := b.a.terms.Conn(id)
+		if err != nil {
 			continue // not connected (any more)
+		}
+		if _, local := c.(*conn.LocalConn); local {
+			continue // a local tab being redialled as SSH still runs its shell
 		}
 		out = append(out, mcpserver.TabInfo{TabID: id, Title: automation.CleanLabel(m.title, maxTabTitle), SessionID: m.sessionID, Folder: folderOf[m.sessionID]})
 	}

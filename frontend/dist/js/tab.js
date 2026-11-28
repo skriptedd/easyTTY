@@ -1,4 +1,5 @@
 // One terminal tab: an xterm.js instance wired to a backend connection.
+import { sessionColor } from "./groups.js";
 import { api, b64ToBytes, clipboard, errMsg, events, openURL } from "./api.js";
 import { closeX, contextMenu, h, makeSplitter, modal, toast } from "./ui.js";
 import { keyAction } from "./keys.js";
@@ -180,7 +181,7 @@ export class Tab {
       h("span", { class: "state" }), h("span", { class: "pane-name" }, this.title));
     const view = h("div", { class: cls }, this.paneLabel, ...content);
     if (this.groupId) view.style.gridArea = "s" + this.slot;
-    if (this.session?.color) this.paneLabel.style.borderTopColor = this.session.color;
+    this.paintColor();
     this.paneLabel.addEventListener("contextmenu", (e) => { e.preventDefault(); this.menu(e.clientX, e.clientY); });
     // The label is the handle to move a tile within its layout.
     this.paneLabel.draggable = true;
@@ -197,7 +198,7 @@ export class Tab {
       this.folderEl = h("span", { class: "tab-folder" }),
       h("span", { class: "title" }, this.title),
       h("button", { class: "close", title: "Schließen (Alt+W)", onclick: (e) => { e.stopPropagation(); this.mgr.close(this.id); } }, "×"));
-    if (this.session?.color) this.tabEl.style.boxShadow = `inset 0 2px 0 ${this.session.color}`;
+    this.paintColor();
     this.tabEl.addEventListener("mousedown", (e) => { if (e.button === 1) { e.preventDefault(); this.mgr.close(this.id); } });
     this.tabEl.addEventListener("click", () => this.mgr.activate(this.id));
     this.tabEl.addEventListener("dblclick", () => this.mgr.duplicate(this.id));
@@ -318,8 +319,15 @@ export class Tab {
     this.session = session;
     this.setTitle(session.name);
     this.tabEl.title = this.subtitle() + (this.logPath ? `\nLog: ${this.logPath}` : "");
-    this.tabEl.style.boxShadow = session.color ? `inset 0 2px 0 ${session.color}` : "";
+    this.paintColor();
     this.mgr.changed();
+  }
+
+  /** The colour of the session's device group on the tab and the pane label. */
+  paintColor() {
+    const c = this.session ? sessionColor(this.session) : "";
+    if (this.tabEl) this.tabEl.style.boxShadow = c ? `inset 0 2px 0 ${c}` : "";
+    if (this.paneLabel) this.paneLabel.style.borderTopColor = c;
   }
 
   /** Banner while an AI client types into this tab (null = gone). */
@@ -421,6 +429,7 @@ export class Tab {
   async pasteText(text, { offset = 0, resume = false, edit = null } = {}) {
     // Control characters in the clipboard could end bracketed paste early or send Ctrl+C/Ctrl+D.
     text = (text || "").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "");
+    if (resume && this.state !== "connected") { toast("Tab ist nicht mehr verbunden – Einfügen nicht fortgesetzt.", "err"); return; }
     if (!text || this.state !== "connected" || this.pasting || this.pasteDialog) return;
     const multi = text.replace(/\r\n?/g, "\n").replace(/\n$/, "").includes("\n");
     if (!multi && !resume) { this.term.paste(text); return; }
@@ -527,6 +536,8 @@ export class Tab {
     const more = " Details: Rechtsklick auf den Tab → Einfüge-Bericht (steht auch im Log).";
     const rejected = p.errors?.length ? p.errors[p.errors.length - 1] : null;
     if (p.state === "error" && rejected && p.done === rejected.line) {
+      // The dialog's buttons act on this tab: show it, it may be a background one.
+      if (this.mgr.active !== this.id) this.mgr.activate(this.id);
       this.showPasteError(this.lastPaste); // stopped at the line the device rejected
     } else if (p.state === "done" && p.errorCount) {
       toast(`${p.total} Zeilen eingefügt – das Gerät hat ${p.errorCount} davon abgelehnt.`, "err", 15000,
@@ -563,7 +574,7 @@ export class Tab {
     const rest = lines.slice(idx);
     const line = offset + e.line;
     modal((close) => ({
-      head: `Einfügen angehalten: Das Gerät hat Zeile ${line} abgelehnt`,
+      head: `Einfügen angehalten: ${this.title} hat Zeile ${line} abgelehnt`,
       wide: true,
       body: h("div", { class: "paste-error" },
         h("div", { class: "pe-code" }, ctx),

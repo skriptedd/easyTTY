@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -69,5 +70,25 @@ func TestFileListFindsLogsConfigsAndOutput(t *testing.T) {
 		if !openable(p) {
 			t.Errorf("%s must be openable", p)
 		}
+	}
+}
+
+func TestWalkFilesStopsInAWideTreeWithoutFiles(t *testing.T) {
+	old := maxWalkedEntries
+	maxWalkedEntries = 50
+	t.Cleanup(func() { maxWalkedEntries = old })
+	root := t.TempDir()
+	for i := 0; i < 60; i++ {
+		if err := os.MkdirAll(filepath.Join(root, "a", strconv.Itoa(i)), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(root, "zz.log"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	walkFiles(root, func(ListedFile) { n++ })
+	if n != 0 {
+		t.Errorf("walk should have stopped before the last file, listed %d", n)
 	}
 }

@@ -1,5 +1,49 @@
 # Änderungen
 
+## Unveröffentlicht
+
+### Neu
+
+- Gerätegruppen bestimmen die Farbe: Switch, Router, Firewall, Konsolenserver, Access Point /
+  WLAN, Server und eigene Gruppen, jede mit Farbe und Namensanfängen (`sw, is` …). Eine
+  Session gehört zur im Editor gewählten Gruppe, sonst zur ersten, deren Namensanfang zum
+  Namen oder Host passt (auch ein Wort darin, `core-sw1`), sonst zu ihrem Protokoll (SSH,
+  Seriell, Remotedesktop, Lokal – ebenfalls mit eigener Farbe). Einstellungen →
+  „Gerätegruppen und Farben“. Das Protokoll-Icon im Baum trägt die Gruppenfarbe, Tabs und
+  Fensterköpfe auch.
+- Baum: Knopf neben dem Filter zeigt die Sessions nach Gerätegruppe statt nach Ordner,
+  Sessions auf eine Gruppe ziehen ordnet sie zu. Zweiter Knopf klappt alle Ordner ein bzw. aus.
+  Zugeklappte Ordner zeigen die Zahl ihrer Sessions (mit Unterordnern). Der Filter findet
+  auch den Gruppennamen („konsolen“).
+- „Für alle Sessions ändern“ setzt die Gerätegruppe statt einer Einzelfarbe.
+
+### Geändert
+
+- Einzelfarben pro Session gibt es nicht mehr. Alte Farben bleiben sichtbar, bis eine Gruppe
+  passt oder gesetzt wird; „Alte Einzelfarben entfernen“ in den Einstellungen räumt sie ab.
+  PuTTY- und SecureCRT-Import färben nicht mehr selbst, das machen die Gruppen.
+
+### Behoben
+
+- Server-Status: Ein Tab-Wechsel während einer laufenden Abfrage startete eine zweite
+  Abfrage-Kette, die Geräte wurden mit der Zeit öfter abgefragt. Daten geschlossener Tabs
+  werden verworfen.
+- Einfügen angehalten in einem Hintergrund-Tab: Das Fenster öffnet jetzt diesen Tab und nennt
+  ihn, „Überspringen“/„Korrigieren & weiter“ melden eine inzwischen getrennte Verbindung.
+- Alt+L zweimal schnell öffnete „Logs & Dateien“ doppelt.
+- Kürzel-Suche: „Alt +“ findet die Schriftgröße, statt jede Alt-Zeile.
+- Einfügen hielt fälschlich an, wenn eine eingefügte `show`-Ausgabe weiter unten „Error:“
+  enthielt oder das Gerät eine Zeile nicht zurückschickte (dann zählte die Zeile selbst samt
+  Banner als Antwort). Jetzt zählt nur die erste Antwortzeile direkt nach dem Echo bzw. die
+  Zeile unter der `^`-Markierung. Die Spalte der Markierung stimmt jetzt auch bei Umlauten.
+- MCP `list_tabs` zeigte einen lokalen Tab kurz, während er als SSH neu verbunden wurde.
+- „Logs & Dateien“ blieb hängen, wenn ein Log- oder Config-Ordner sehr viele Unterordner
+  ohne passende Dateien hatte (z. B. ein ganzes Laufwerk): höchstens 50 000 Einträge pro Ordner.
+- Fensterlage wird atomar gespeichert.
+- Tab-Liste nennt lokale Shells „Lokal“ statt „Quick Connect“; „Für alle Sessions ändern“
+  zählt lokale Sessions mit und speichert bei ihnen kein Passwort mehr. Wird eine Session zur
+  lokalen Shell, fällt ihr altes Passwort weg.
+
 ## 0.3.11 (2026-11-27)
 
 ### Neu

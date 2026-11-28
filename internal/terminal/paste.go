@@ -197,18 +197,13 @@ func (w *echoWatch) rejected(n int, line, tail string) (PasteError, bool) {
 			break
 		}
 	}
-	answer := out[start : len(out)-1]
 	if start == 0 {
-		answer = out[:len(out)-1] // no echo seen: all of it may be the answer
+		// No echo seen: the output may be the line itself, a late answer to
+		// the line before or a banner – nothing to pin on this line.
+		return PasteError{}, false
 	}
-	found := false
-	for _, l := range answer {
-		if deviceError.MatchString(l) && !syslogLine.MatchString(l) {
-			found = true
-			break
-		}
-	}
-	if !found {
+	answer := out[start : len(out)-1]
+	if !answerIsError(answer) {
 		return PasteError{}, false
 	}
 	e := PasteError{Line: n, Text: line}
@@ -218,7 +213,7 @@ func (w *echoWatch) rejected(n int, line, tail string) (PasteError, bool) {
 		case l == "" || syslogLine.MatchString(l):
 		case caretLine.MatchString(l):
 			if e.Column == 0 {
-				e.Column = caretColumn(before, echo, line, strings.IndexByte(l, '^'))
+				e.Column = caretColumn(before, echo, line, utf8.RuneCountInString(l[:strings.IndexByte(l, '^')]))
 			}
 		case len(e.Reply) < maxReplyLines:
 			e.Reply = append(e.Reply, l)
@@ -227,8 +222,24 @@ func (w *echoWatch) rejected(n int, line, tail string) (PasteError, bool) {
 	return e, true
 }
 
-// caretColumn turns the position of a '^' marker (counted from the start of
-// the prompt line) into a 1-based column of the sent line; 0 if it does not fit.
+// answerIsError: a CLI rejects a line right after its echo, with the
+// message as the first line of the answer – or under the '^' marker. Output
+// of a pasted show command that merely contains "Error:" further down does
+// not count, nor do syslog messages arriving in between.
+func answerIsError(answer []string) bool {
+	for _, l := range answer {
+		switch {
+		case strings.TrimSpace(l) == "" || syslogLine.MatchString(l) || caretLine.MatchString(strings.TrimRight(l, " \t")):
+			continue
+		default:
+			return deviceError.MatchString(l)
+		}
+	}
+	return false
+}
+
+// caretColumn turns the position of a '^' marker (in characters from the start
+// of the prompt line) into a 1-based column of the sent line; 0 if it does not fit.
 func caretColumn(prompt, echo, line string, caret int) int {
 	prompt, echo = ansiSeq.ReplaceAllString(prompt, ""), ansiSeq.ReplaceAllString(echo, "")
 	full := echo // a device that redraws the line prints its prompt again
@@ -240,8 +251,10 @@ func caretColumn(prompt, echo, line string, caret int) int {
 	if !strings.HasSuffix(full, sent) {
 		return 0 // the device shortened the echo (long lines scroll): no column
 	}
-	col := caret - (len(full) - len(sent))
-	if col < 0 || col > len(sent) {
+	// Columns count characters: a prompt or line with umlauts must not shift the marker.
+	nFull, nSent := utf8.RuneCountInString(full), utf8.RuneCountInString(sent)
+	col := caret - (nFull - nSent)
+	if col < 0 || col > nSent {
 		return 0
 	}
 	return col + 1

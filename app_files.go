@@ -14,6 +14,9 @@ import (
 // snippet output in one place, newest first, so nothing has to be looked
 // for in Explorer.
 
+// maxWalkedEntries limits the files and folders looked at per root (a var for tests).
+var maxWalkedEntries = 50000
+
 const (
 	maxListedFiles = 3000
 	maxFileDepth   = 4          // Logs\<Tag>\… or Configs\Ausgaben\…
@@ -77,9 +80,12 @@ func walkFiles(root string, fn func(ListedFile)) {
 	if root == "" {
 		return
 	}
-	found := 0
+	found, seen := 0, 0
 	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if found >= maxListedFiles {
+		// Folders count too: a log folder set to C:\ holds few matching files
+		// but would be walked for minutes.
+		seen++
+		if found >= maxListedFiles || seen > maxWalkedEntries {
 			return fs.SkipAll
 		}
 		if err != nil {

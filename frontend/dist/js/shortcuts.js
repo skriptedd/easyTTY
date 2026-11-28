@@ -72,7 +72,8 @@ const keyCombo = (keys) => keys.flatMap((k, i) => [i ? h("span", { class: "plus"
 
 // "log" searches the descriptions; "alt+l" or "strg f" (a modifier in the
 // query) looks for exactly these keys, so "l" does not hit every "l".
-const plain = (s) => s.toLowerCase().replace(/\s*\+\s*/g, " ");
+// A "+" between two keys separates them; on its own ("Alt +") it is the plus key.
+const plain = (s) => s.toLowerCase().replace(/(\S)\s*\+\s*(?=\S)/g, "$1 ");
 const words = (q) => plain(q).split(/\s+/).filter(Boolean).map((w) => (w === "ctrl" ? "strg" : w));
 const MODIFIERS = new Set(["alt", "strg", "shift"]);
 

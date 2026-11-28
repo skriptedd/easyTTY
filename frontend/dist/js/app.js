@@ -18,6 +18,7 @@ import { TAB_DRAG, TabManager } from "./tabs.js";
 import { confirmDialog, contextMenu, h, icon, inputDialog, makeSplitter, modal, setDragActive, store, toast } from "./ui.js";
 import { GLOBAL_IN_FIELDS, keyAction } from "./keys.js";
 import { SHELLS, sessionHow } from "./sessionInfo.js";
+import { sessionColor, setGroups } from "./groups.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -252,6 +253,7 @@ async function afterImport() {
   settings = await api.GetSettings();
   applyTheme();
   tabs.applySettings(settings);
+  applyGroups();
 }
 
 async function runImport() {
@@ -354,15 +356,59 @@ async function openSettings() {
     importShare: runImport,
     importSecureCRT: () => importSecureCRT(),
     checkUpdate: () => checkNow(() => tabs.tabs.length),
+    sessions: treeData.sessions,
   });
   if (!s) {
     // Cancelled, but "Schema jetzt anwenden" may have saved on its own meanwhile.
     settings = await api.GetSettings().catch(() => settings);
+    applyGroups(); // "Alte Einzelfarben entfernen" may have changed sessions
     return;
   }
   settings = s;
   applyTheme();
   tabs.applySettings(s);
+  applyGroups();
+}
+
+/** Sessions dragged onto a group in the "Gerätegruppen" view join it. */
+async function setGroupOf(ids, groupId) {
+  const proto = ["ssh", "serial", "rdp", "local"].includes(groupId);
+  let n = 0;
+  try {
+    for (const id of ids) {
+      const s = treeData.sessions.find((x) => x.id === id);
+      if (!s) continue;
+      // A protocol group means "no fixed group": the name or protocol decides again.
+      await api.SaveSession({ ...s, group: proto ? "" : groupId, color: "" }, null);
+      n++;
+    }
+    toast(`${n} Session${n === 1 ? "" : "s"} ${proto ? "auf automatische Gruppe gesetzt" : "der Gruppe zugeordnet"}.`, "ok");
+  } catch (e) { toast("Gruppe setzen: " + errMsg(e), "err"); }
+  await reloadTree();
+}
+
+/** The two small buttons beside the filter: view (folders/groups) and collapse all. */
+function bindTreeTools() {
+  const view = $("tree-view");
+  const all = $("tree-collapse");
+  view.append(icon("tag"));
+  all.append(icon("collapse"));
+  const paint = () => {
+    const groups = tree.view === "groups";
+    view.classList.toggle("on", groups);
+    view.title = groups ? "Ansicht: nach Gerätegruppe – zurück zu Ordnern" : "Nach Gerätegruppe anzeigen (Switch, Router, Seriell …)";
+    all.title = tree.anyExpanded() ? "Alle einklappen" : "Alle ausklappen";
+  };
+  tree.onRender = paint;
+  view.addEventListener("click", () => tree.setView(tree.view === "groups" ? "folders" : "groups"));
+  all.addEventListener("click", () => tree.toggleAll());
+  paint();
+}
+
+/** Device group colours changed: tree, tabs and cards repaint. */
+function applyGroups() {
+  setGroups(settings.deviceGroups);
+  reloadTree();
 }
 
 function applyTheme() {
@@ -373,7 +419,7 @@ function renderRecent() {
   const box = $("recent");
   const recent = tree.recent();
   box.replaceChildren(...recent.map((s) => h("div", { class: "recent-card", onclick: () => connect(s) },
-    h("div", { class: "t" }, s.color ? h("span", { style: { color: s.color } }, "● ") : null, s.name),
+    h("div", { class: "t" }, h("span", { style: { color: sessionColor(s) } }, "● "), s.name),
     h("div", { class: "h" }, sessionHow(s)))));
 }
 
@@ -626,6 +672,7 @@ function onKeyDown(e) {
 
 async function main() {
   settings = await api.GetSettings();
+  setGroups(settings.deviceGroups);
   applyTheme();
   if (!settings.firstRunDone) settings = await firstRunSetup(settings);
 
@@ -645,7 +692,9 @@ async function main() {
     menuSessions: sessionsMenu,
     leave: () => tabs.current()?.focus(),
     newFolder: (parentId) => newFolder(parentId),
+    dropOnGroup: setGroupOf,
   });
+  bindTreeTools();
   tabs = new TabManager($("tabbar"), $("tabviews"), $("tabtools"), settings, onTabsChanged, showShortcuts, saveTabAsSession);
   $("btn-shortcuts").addEventListener("click", showShortcuts);
   statusPanel = new StatusPanel($("infopanel"), tabs);

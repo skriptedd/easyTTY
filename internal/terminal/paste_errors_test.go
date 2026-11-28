@@ -181,3 +181,48 @@ func TestEchoPaceAdapts(t *testing.T) {
 		t.Errorf("never above the maximum: %v", got)
 	}
 }
+
+// watchWith returns a watch holding out as the output since the last reset,
+// after a prompt line.
+func watchWith(prompt, out string) *echoWatch {
+	w := newEchoWatch()
+	w.feed([]byte(prompt))
+	w.reset()
+	w.feed([]byte(out))
+	return w
+}
+
+func TestRejectedOnlyLooksAtTheAnswerRightAfterTheEcho(t *testing.T) {
+	cases := []struct {
+		name, line, out string
+		bad             bool
+	}{
+		{"cisco caret", "interface Gi1/0/99", "interface Gi1/0/99\n                   ^\n% Invalid input detected at '^' marker.\nsw1(config)#", true},
+		{"huawei first line", "foo", "foo\nError: Unrecognized command found at '^' position.\n[sw1]", true},
+		{"show output mentions Error further down", "show logging", "show logging\nSyslog logging: enabled\nError: unauthorized access (old message)\nsw1#", false},
+		{"no echo seen", "banner motd ^C", "Error: unauthorized access\nsw1(config)#", false},
+		{"syslog before the error", "vlan 5000", "vlan 5000\n%LINK-3-UPDOWN: Interface Gi1/0/1, changed state to up\n% Bad VLAN list\nsw1(config)#", true},
+	}
+	for _, c := range cases {
+		w := watchWith("sw1(config)#", c.out)
+		_, bad := w.rejected(1, c.line, echoTail(c.line))
+		if bad != c.bad {
+			t.Errorf("%s: rejected = %v, want %v", c.name, bad, c.bad)
+		}
+	}
+}
+
+func TestCaretColumnCountsCharacters(t *testing.T) {
+	// "description Größe" after a prompt with an umlaut: the marker sits under
+	// the 'G' (column 13), counted in characters, not bytes.
+	line := "description Größe"
+	out := line + "\n" + strings.Repeat(" ", len("Raum-Süd#")-1+12) + "^\n% Invalid input detected at '^' marker.\nRaum-Süd#"
+	w := watchWith("Raum-Süd#", out)
+	e, bad := w.rejected(1, line, echoTail(line))
+	if !bad {
+		t.Fatal("not rejected")
+	}
+	if e.Column != 13 {
+		t.Errorf("column = %d, want 13", e.Column)
+	}
+}

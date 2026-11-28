@@ -70,6 +70,9 @@ type Settings struct {
 
 	// Highlights colour words and patterns in terminal output (IPs, MACs …).
 	Highlights []Highlight `json:"highlights"`
+
+	// DeviceGroups colour sessions by kind of device (see DeviceGroup).
+	DeviceGroups []DeviceGroup `json:"deviceGroups"`
 }
 
 // Snippet is a named command or block of commands.
@@ -113,6 +116,7 @@ func DefaultSettings() Settings {
 		McpPort:         DefaultMcpPort,
 		UpdateCheck:     true,
 		Highlights:      DefaultHighlights(),
+		DeviceGroups:    DefaultDeviceGroups(),
 	}
 }
 
@@ -147,6 +151,7 @@ func (s Settings) Sanitize() Settings {
 	}
 	out.Snippets = cleanSnippets(out.Snippets)
 	out.Highlights = cleanHighlights(out.Highlights)
+	out.DeviceGroups = cleanDeviceGroups(out.DeviceGroups)
 	return out
 }
 

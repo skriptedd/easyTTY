@@ -10,18 +10,19 @@ import (
 // SessionPatch changes several sessions at once (folder or global level).
 // Nil fields stay as they are; set fields apply where the protocol has them:
 // User for SSH, serial and RDP; Auth, KeyPath and KeepAlive for SSH only;
-// Color and Password for all. An empty Password removes stored passwords.
+// Color, Group and Password for all. An empty Password removes stored passwords.
 type SessionPatch struct {
 	User      *string `json:"user"`
 	Auth      *string `json:"auth"`
 	KeyPath   *string `json:"keyPath"`
 	KeepAlive *int    `json:"keepAlive"`
 	Color     *string `json:"color"`
+	Group     *string `json:"group"`
 	Password  *string `json:"password"`
 }
 
 func (p SessionPatch) empty() bool {
-	return p.User == nil && p.Auth == nil && p.KeyPath == nil && p.KeepAlive == nil && p.Color == nil && p.Password == nil
+	return p.User == nil && p.Auth == nil && p.KeyPath == nil && p.KeepAlive == nil && p.Color == nil && p.Group == nil && p.Password == nil
 }
 
 // patchedUser keeps the line of a console server login (admin:6) on SSH
@@ -46,6 +47,9 @@ func (p SessionPatch) apply(s Session) Session {
 	}
 	if p.Color != nil {
 		out.Color = *p.Color
+	}
+	if p.Group != nil {
+		out.Group, out.Color = *p.Group, ""
 	}
 	if out.Protocol == ProtocolSSH || out.Protocol == "" {
 		if p.Auth != nil {
@@ -96,7 +100,7 @@ func (s *Store) PatchSessions(folderID string, recursive bool, p SessionPatch) (
 			return 0, fmt.Errorf("%s: %w", x.Name, err)
 		}
 		next.Sessions[i] = patched
-		if p.Password != nil {
+		if p.Password != nil && patched.Protocol != ProtocolLocal { // a shell on this PC logs in as nobody
 			if enc == "" {
 				delete(next.Secrets, x.ID)
 			} else {

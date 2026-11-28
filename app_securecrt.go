@@ -65,7 +65,6 @@ func (a *App) importSecureCRT(path string) (SecureCRTResult, error) {
 		}
 		b.Sessions = append(b.Sessions, a.applyNaming(s))
 	}
-	b.Sessions = autoColor(a.store.Tree().Sessions, b.Sessions)
 	sum, err := a.store.ImportOwn(b)
 	return SecureCRTResult{Source: path, Imported: sum.Sessions, Existing: sum.Skipped, Skipped: r.Skipped}, err
 }

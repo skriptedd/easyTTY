@@ -134,7 +134,6 @@ func (a *App) ImportPutty() (ImportResult, error) {
 	for i := range sessions {
 		sessions[i] = a.applyNaming(sessions[i])
 	}
-	sessions = autoColor(a.store.Tree().Sessions, sessions)
 	n, err := a.store.Import("PuTTY Import", sessions)
 	return ImportResult{Imported: n, Skipped: skipped + len(sessions) - n}, err
 }
@@ -253,3 +252,7 @@ func (a *App) PatchSessions(folderID string, recursive bool, p store.SessionPatc
 // DefaultHighlights returns the highlight rules of a fresh installation
 // ("Standard wiederherstellen" in the settings).
 func (a *App) DefaultHighlights() []store.Highlight { return store.DefaultHighlights() }
+
+// DefaultDeviceGroups returns the device groups of a fresh installation
+// ("Standard wiederherstellen" in the settings).
+func (a *App) DefaultDeviceGroups() []store.DeviceGroup { return store.DefaultDeviceGroups() }
