@@ -18,7 +18,7 @@ import (
 // Connect opens a saved session in tab tabID (the UI picks the id so it can
 // subscribe to output before any data arrives). Progress arrives as term:state.
 func (a *App) Connect(tabID, sessionID string, cols, rows int) error {
-	s, err := a.store.Session(sessionID)
+	s, err := a.store.ConnectSession(sessionID)
 	if err != nil {
 		return err
 	}

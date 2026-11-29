@@ -2,6 +2,7 @@
 import { api, errMsg } from "./api.js";
 import { h, icon, modal, toast } from "./ui.js";
 import { fontPicker } from "./fonts.js";
+import { inheritedFor } from "./folderDefaults.js";
 import { groupFields, groupSelect } from "./groupEditor.js";
 import { highlightFields } from "./highlightEditor.js";
 import { mcpFields } from "./mcp.js";
@@ -200,6 +201,28 @@ export async function editSession(initial, folders, sessions = []) {
     field("Shell", shell), field("Startordner", startDir),
     h("div", { class: "full hint" }, "Öffnet die Shell auf diesem PC als Tab. Lokale Tabs bleiben für KI-Zugriff und geplante Aufgaben gesperrt. Ohne gespeicherte Session: Alt+P."),
   );
+  // Folder defaults: what an empty field would take, shown as its placeholder.
+  const noInherit = h("input", { type: "checkbox", checked: !!s.noInherit });
+  const inheritRow = h("label", { class: "check full" }, noInherit, "Ordner-Vorgaben nicht verwenden (Benutzer, Passwort, Schlüssel, Sprung-Host)");
+  const base = { user: user.placeholder, password: password.placeholder, keyPath: keyPath.placeholder, serialUser: serialUser.placeholder, serialPw: serialPw.placeholder, jump: "Direkt verbinden" };
+  const paintInherited = () => {
+    const inh = noInherit.checked ? {} : inheritedFor(folder.value, folders, s.id || "");
+    const from = (x) => ` (Ordner ${x.from})`;
+    user.placeholder = inh.user ? `geerbt: ${inh.user.value}${from(inh.user)}` : base.user;
+    serialUser.placeholder = inh.user ? `geerbt: ${inh.user.value}${from(inh.user)}` : base.serialUser;
+    if (!s.hasPassword) {
+      password.placeholder = inh.password ? `geerbt aus Ordner ${inh.password.from}` : base.password;
+      serialPw.placeholder = inh.password ? `geerbt aus Ordner ${inh.password.from}` : base.serialPw;
+    }
+    keyPath.placeholder = inh.keyPath ? `geerbt: ${inh.keyPath.value}${from(inh.keyPath)}` : base.keyPath;
+    const j = inh.jumpId && sessions.find((x) => x.id === inh.jumpId.value);
+    jump.options[0].textContent = j ? `Vom Ordner ${inh.jumpId.from}: ${j.name}` : base.jump;
+    const any = Object.values(inheritedFor(folder.value, folders, s.id || "")).some(Boolean);
+    inheritRow.style.display = any && (protocol === "ssh" || protocol === "serial") ? "" : "none";
+  };
+  folder.addEventListener("change", paintInherited);
+  noInherit.addEventListener("change", paintInherited);
+
   const seg = h("div", { class: "seg" },
     h("button", { type: "button", "data-p": "ssh" }, "SSH"),
     h("button", { type: "button", "data-p": "serial" }, "Serial"),
@@ -215,6 +238,7 @@ export async function editSession(initial, folders, sessions = []) {
     logRow.style.display = protocol === "rdp" ? "none" : "";
     sshBox.querySelector(".key-row").style.display = auth.value === "key" ? "" : "none";
     group.refresh();
+    paintInherited();
   };
   seg.addEventListener("click", (e) => { if (e.target.dataset.p) { protocol = e.target.dataset.p; sync(); } });
   auth.addEventListener("change", sync);
@@ -246,6 +270,7 @@ export async function editSession(initial, folders, sessions = []) {
     logPath: logPath.value.trim(),
     notes: notes.value,
     tags: tags.value(),
+    noInherit: noInherit.checked,
     group: group.value(),
     color: "", // the protocol decides the colour
   });
@@ -281,7 +306,7 @@ export async function editSession(initial, folders, sessions = []) {
       body: h("div", { class: "grid" },
         h("label", { class: "field" }, h("span", {}, "Name"), name, nameHint), field("Ordner", folder),
         h("div", { class: "field full" }, h("span", {}, "Protokoll"), seg),
-        sshBox, serialBox, rdpBox, localBox,
+        sshBox, serialBox, rdpBox, localBox, inheritRow,
         logRow,
         field("Gerätetyp (Icon im Baum – die Farbe kommt vom Protokoll)", group.el, "full"),
         field("Tags (mit Komma getrennt – filtern den Baum über alle Ordner)", tags.el, "full"),

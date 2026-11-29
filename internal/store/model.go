@@ -67,9 +67,11 @@ type Session struct {
 	Color string `json:"color"`
 	Group string `json:"group,omitempty"`
 	// Tags label a session across folders (prod, halle3, cisco); the tree filters by them.
-	Tags     []string `json:"tags,omitempty"`
-	Notes    string   `json:"notes"`
-	LastUsed int64    `json:"lastUsed"`
+	Tags []string `json:"tags,omitempty"`
+	// NoInherit: the folders' defaults (login, key, jump host) do not apply.
+	NoInherit bool   `json:"noInherit,omitempty"`
+	Notes     string `json:"notes"`
+	LastUsed  int64  `json:"lastUsed"`
 }
 
 // Forward makes 127.0.0.1:Listen on this PC reach Host:Port as seen from
@@ -89,6 +91,10 @@ type Folder struct {
 	Name     string  `json:"name"`
 	ParentID string  `json:"parentId"`
 	Layout   *Layout `json:"layout,omitempty"`
+	// Defaults is the login handed down to the sessions inside (see FolderDefaults).
+	Defaults *FolderDefaults `json:"defaults,omitempty"`
+	// HasPassword: a folder password is stored (filled in for the UI, never saved).
+	HasPassword bool `json:"hasPassword,omitempty"`
 }
 
 // Layout is a window arrangement opened with one click: which session goes

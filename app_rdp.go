@@ -10,7 +10,7 @@ import (
 // ConnectRDP opens a saved RDP session in Windows' Remote Desktop (mstsc),
 // in a window of its own; mstsc asks for the password.
 func (a *App) ConnectRDP(id string) error {
-	s, err := a.store.Session(id)
+	s, err := a.store.ConnectSession(id)
 	if err != nil {
 		return err
 	}

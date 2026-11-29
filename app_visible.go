@@ -77,7 +77,7 @@ func (s aiStream) Close() error {
 // the UI opens one. key is what CancelAI cancels.
 func (a *App) visibleOpener(client, key string) automation.Opener {
 	return func(ctx context.Context, sessionID string) (automation.Target, error) {
-		s, err := a.store.Session(sessionID)
+		s, err := a.store.ConnectSession(sessionID)
 		if err != nil {
 			return automation.Target{}, err
 		}

@@ -31,6 +31,22 @@ func (a *App) SaveSession(s store.Session, password *string) (store.Session, err
 	return a.store.Session(saved.ID)
 }
 
+// SaveFolderDefaults sets the login a folder hands down to its SSH and serial
+// sessions (see store.FolderDefaults); password nil keeps, "" removes it.
+func (a *App) SaveFolderDefaults(folderID string, d store.FolderDefaults, password *string) (store.Folder, error) {
+	f, err := a.store.SaveFolderDefaults(folderID, d, password)
+	if err == nil {
+		a.emit("sessions:changed", nil)
+	}
+	return f, err
+}
+
+// InheritedFrom names, per field, the folder a session takes it from
+// ("user", "password", "keyPath", "jumpId" → folder name).
+func (a *App) InheritedFrom(sessionID string) store.Inherited {
+	return a.store.InheritedFrom(sessionID)
+}
+
 // DeleteSession removes a session.
 func (a *App) DeleteSession(id string) error { return a.store.DeleteSession(id) }
 

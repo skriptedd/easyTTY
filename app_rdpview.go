@@ -35,7 +35,7 @@ func (a *App) rdpHost() (*rdpview.Host, error) {
 
 // RDPOpen connects a saved RDP session inside the tab area r (physical pixels).
 func (a *App) RDPOpen(tabID, sessionID string, r rdpview.Rect) error {
-	s, err := a.store.Session(sessionID)
+	s, err := a.store.ConnectSession(sessionID)
 	if err != nil {
 		return err
 	}

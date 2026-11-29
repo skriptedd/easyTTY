@@ -44,7 +44,7 @@ func withJumps(cfg conn.SSHConfig, s store.Session, lookup sessionLookup) (conn.
 
 // lookupSession reads a session and its password from the store.
 func (a *App) lookupSession(id string) (store.Session, string, error) {
-	s, err := a.store.Session(id)
+	s, err := a.store.ConnectSession(id)
 	if err != nil {
 		return s, "", err
 	}

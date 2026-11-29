@@ -100,7 +100,8 @@ func (s *Store) Export(folderIDs, sessionIDs []string, all bool) Bundle {
 		if !folders[cp.ParentID] {
 			cp.ParentID = "" // exported subtree root
 		}
-		if cp.Layout != nil { // keep only slots that are part of the export
+		cp.Defaults, cp.HasPassword = nil, false // logins are personal
+		if cp.Layout != nil {                    // keep only slots that are part of the export
 			l := &Layout{Template: cp.Layout.Template, Slots: make([]string, len(cp.Layout.Slots))}
 			for i, sid := range cp.Layout.Slots {
 				if sessions[sid] {

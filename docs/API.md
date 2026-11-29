@@ -57,6 +57,8 @@ MCP-Werkzeug hier steht.
 | `ApplyNamingToAll` | – | `int, error` | Anzahl umbenannter Sessions |
 | `SaveFolder` | `f: store.Folder` | `store.Folder, error` | Anlegen oder umbenennen |
 | `SaveFolderLayout` | `id: string, l: *store.Layout` | `store.Folder, error` | `null` entfernt das Layout |
+| `SaveFolderDefaults` | `folderID: string, d: store.FolderDefaults, password: *string` | `store.Folder, error` | Ordner-Vorgaben; Passwort `null` = behalten, `""` = entfernen |
+| `InheritedFrom` | `sessionID: string` | `map[string]string` | Feld (`user`, `password`, `keyPath`, `jumpId`) → Ordnername, von dem die Session es erbt |
 | `MoveFolder` | `id, parentID: string` | `error` | |
 | `DeleteFolder` | `id: string, withSessions: bool` | `error` | `false` schiebt den Inhalt eine Ebene hoch |
 | `ListSerialPorts` | – | `conn.SerialPortInfo[], error` | |
@@ -176,8 +178,8 @@ MCP-Werkzeug hier steht.
 
 | Typ | Felder |
 |---|---|
-| `store.Session` | `id, name, folderId, protocol (ssh/serial/rdp/local), host, port, user, auth (auto/password/key/agent), keyPath, hasPassword, serialPort, baud, dataBits, parity (none/odd/even/mark/space), stopBits (1/1.5/2), keepAlive, jumpId, forwards[{listen, host, port}], rdpDrives, rdpNoClipboard, shell (powershell/pwsh/cmd, nur bei local), startDir (nur bei local, leer = Benutzerverzeichnis), logPath, color (alte Einzelfarbe), group (ID eines Gerätetyps, leer = automatisch nach Name; setzt color zurück), tags (höchstens 20, ohne #), notes, lastUsed`. Lokale Sessions tauchen in `list_sessions` nicht auf, und weder Aufgaben noch KI-Zugriff können sie nutzen |
-| `store.Folder` | `id, name, parentId, layout?` |
+| `store.Session` | `id, name, folderId, protocol (ssh/serial/rdp/local), host, port, user, auth (auto/password/key/agent), keyPath, hasPassword, serialPort, baud, dataBits, parity (none/odd/even/mark/space), stopBits (1/1.5/2), keepAlive, jumpId, forwards[{listen, host, port}], rdpDrives, rdpNoClipboard, shell (powershell/pwsh/cmd, nur bei local), startDir (nur bei local, leer = Benutzerverzeichnis), logPath, color (alte Einzelfarbe), group (ID eines Gerätetyps, leer = automatisch nach Name; setzt color zurück), tags (höchstens 20, ohne #), noInherit (Ordner-Vorgaben nicht verwenden), notes, lastUsed`. Lokale Sessions tauchen in `list_sessions` nicht auf, und weder Aufgaben noch KI-Zugriff können sie nutzen |
+| `store.Folder` | `id, name, parentId, layout?, defaults? {user, keyPath, jumpId}, hasPassword` (Vorgaben gelten für SSH- und serielle Sessions darin samt Unterordnern, die das Feld leer lassen; der nächste Ordner gewinnt; serielle nur Benutzer und Passwort) |
 | `store.Layout` | `template (1/2v/2h/3m/4/6), slots: string[]` |
 | `store.Tree` | `folders, sessions` |
 | `store.SessionPatch` | Alle optional: `user, auth, keyPath, keepAlive, color, group, password, addTags, removeTags` (group leert color) |

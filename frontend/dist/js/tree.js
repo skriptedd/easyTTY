@@ -1,5 +1,6 @@
 // Session tree in the sidebar: folders, filtering, drag & drop, context menus.
 import { sessionHow } from "./sessionInfo.js";
+import { defaultsSummary } from "./folderDefaults.js";
 import { PROTOCOL_GROUPS, allGroups, groupLabel, resolve } from "./groups.js";
 import { h, icon, store } from "./ui.js";
 
@@ -424,7 +425,7 @@ export class SessionTree {
     const n = h("div", {
       class: "node" + (this.isSelected("folder", f.id) ? " selected" : ""),
       "data-type": "folder", "data-id": f.id, draggable: "true",
-      style: indent(depth),
+      style: indent(depth), title: defaultsSummary(f, this.data.sessions) || null,
     },
     h("span", { class: "twisty" }, open ? "▾" : "▸"),
     h("span", { class: "ico" }, open ? "📂" : "📁"),

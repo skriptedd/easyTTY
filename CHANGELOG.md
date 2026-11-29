@@ -15,6 +15,13 @@
   aus den schon benutzten. Über dem Baum steht jeder Tag als Chip mit Anzahl, ein Klick filtert
   über alle Ordner, mehrere Chips zeigen nur Sessions mit allen. Im Filterfeld sucht `#pro`
   nur in Tags. „Für alle Sessions ändern“ fügt Tags hinzu oder entfernt sie.
+- Ordner-Vorgaben (Rechtsklick auf einen Ordner): Benutzer, Passwort, Schlüsseldatei und
+  Sprung-Host für alle SSH- und seriellen Sessions darin, auch in Unterordnern. Eine Session
+  nimmt sie nur für Felder, die sie leer lässt; der nächste Ordner gewinnt, Feld für Feld.
+  Serielle Sessions nehmen Benutzer und Passwort. Der Session-Editor zeigt geerbte Werte grau
+  mit dem Ordner, von dem sie kommen, und hat „Ordner-Vorgaben nicht verwenden“. Anders als
+  „Für alle Sessions ändern“ bleibt nichts in den Sessions stehen: Ändert man die Vorgabe,
+  gilt sie sofort für alle. Beim Teilen gehen Vorgaben nicht mit.
 
 ### Geändert
 

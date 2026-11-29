@@ -3,6 +3,7 @@ import { api, errMsg, events } from "./api.js";
 import { cancelPrompt, editSession, editSettings, firstRunSetup, handlePrompt } from "./dialogs.js";
 import { editLayout } from "./layoutEditor.js";
 import { editManySessions } from "./bulkEdit.js";
+import { editFolderDefaults } from "./folderDefaults.js";
 import { initFirmware, openFirmware } from "./firmware.js";
 import { editTask, initTasks, openTasks } from "./tasks.js";
 import { initMcp } from "./mcp.js";
@@ -285,6 +286,7 @@ function folderMenu(f, x, y) {
     { label: "Sessions hinzufügen…", action: () => addSessionsTo(f) },
     { label: "Neuer Unterordner…", action: () => newFolder(f.id) },
     { label: "Alle verbinden", action: () => treeData.sessions.filter((s) => s.folderId === f.id).forEach((s) => connect(s)) },
+    { label: f.defaults || f.hasPassword ? "Ordner-Vorgaben… ✓" : "Ordner-Vorgaben… (Login, Sprung-Host)", action: () => folderDefaults(f) },
     { label: "Für alle Sessions ändern… (Benutzer, Passwort …)", action: () => bulkEdit(f) },
     { label: "Umbenennen…", hint: "F2", action: () => renameFolder(f) },
     { label: "In Oberste Ebene verschieben", disabled: !f.parentId, action: () => act(api.MoveFolder, f.id, "") },
@@ -292,6 +294,11 @@ function folderMenu(f, x, y) {
     "-",
     { label: "Ordner löschen", hint: "Entf", danger: true, action: () => removeItem("folder", f) },
   ]);
+}
+
+/** Login and jump host a folder hands down to its sessions. */
+async function folderDefaults(folder) {
+  if (await editFolderDefaults(folder, treeData)) await reloadTree();
 }
 
 /** Folder (or null = all sessions): one change for all its sessions. */

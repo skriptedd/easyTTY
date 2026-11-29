@@ -1,0 +1,96 @@
+package store
+
+import (
+	"path/filepath"
+	"testing"
+)
+
+func TestFolderDefaultsAreInherited(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "s.json"), xorProtector{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	werk, _ := st.SaveFolder(Folder{Name: "Werk"})
+	halle, _ := st.SaveFolder(Folder{Name: "Halle 3", ParentID: werk.ID})
+	jump, _ := st.SaveSession(Session{Name: "jump01", Host: "j", FolderID: werk.ID})
+	pw := "geheim"
+	if _, err := st.SaveFolderDefaults(werk.ID, FolderDefaults{User: "admin", KeyPath: "C:/k", JumpID: jump.ID}, &pw); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.SaveFolderDefaults(halle.ID, FolderDefaults{User: "halle"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	sw, _ := st.SaveSession(Session{Name: "sw1", Host: "10.0.0.1", FolderID: halle.ID})
+	own, _ := st.SaveSession(Session{Name: "sw2", Host: "10.0.0.2", FolderID: halle.ID, User: "root"})
+	off, _ := st.SaveSession(Session{Name: "sw3", Host: "10.0.0.3", FolderID: halle.ID, NoInherit: true})
+	con, _ := st.SaveSession(Session{Name: "con", Protocol: ProtocolSerial, SerialPort: "COM6", FolderID: halle.ID})
+	rdp, _ := st.SaveSession(Session{Name: "ts", Protocol: ProtocolRDP, Host: "ts01", FolderID: halle.ID})
+
+	got, _ := st.ConnectSession(sw.ID)
+	if got.User != "halle" || got.KeyPath != "C:/k" || got.Auth != AuthKey || got.JumpID != jump.ID || !got.HasPassword {
+		t.Errorf("nearest folder wins per field: %+v", got)
+	}
+	if p, _ := st.Password(sw.ID); p != "geheim" {
+		t.Errorf("folder password: %q", p)
+	}
+	if raw, _ := st.Session(sw.ID); raw.User != "" || raw.JumpID != "" {
+		t.Errorf("the stored session must stay as it was: %+v", raw)
+	}
+	if got, _ := st.ConnectSession(own.ID); got.User != "root" {
+		t.Errorf("own value wins: %q", got.User)
+	}
+	if got, _ := st.ConnectSession(off.ID); got.User != "" || got.JumpID != "" {
+		t.Errorf("NoInherit: %+v", got)
+	}
+	if p, _ := st.Password(off.ID); p != "" {
+		t.Error("NoInherit must not take the folder password")
+	}
+	if got, _ := st.ConnectSession(con.ID); got.User != "halle" || got.KeyPath != "" || got.JumpID != "" {
+		t.Errorf("serial takes only the login: %+v", got)
+	}
+	if got, _ := st.ConnectSession(rdp.ID); got.User != "" {
+		t.Errorf("RDP inherits nothing: %+v", got)
+	}
+	if got, _ := st.ConnectSession(jump.ID); got.JumpID != "" {
+		t.Errorf("the jump host must not jump through itself: %q", got.JumpID)
+	}
+	if from := st.InheritedFrom(sw.ID); from["user"] != "Halle 3" || from["password"] != "Werk" {
+		t.Errorf("inherited from: %v", from)
+	}
+	// a rename keeps the defaults; deleting the jump session drops the inherited jump
+	if _, err := st.SaveFolder(Folder{ID: werk.ID, Name: "Werk Nord"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.DeleteSession(jump.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := st.ConnectSession(sw.ID); got.JumpID != "" || got.User != "halle" {
+		t.Errorf("after rename and jump delete: %+v", got)
+	}
+	// the folder password goes with the folder
+	if err := st.DeleteFolder(werk.ID); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := st.Password(sw.ID); p != "" {
+		t.Errorf("password of a deleted folder still used: %q", p)
+	}
+}
+
+func TestFolderDefaultsRejectBadJump(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "s.json"), xorProtector{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, _ := st.SaveFolder(Folder{Name: "F"})
+	con, _ := st.SaveSession(Session{Name: "con", Protocol: ProtocolSerial, SerialPort: "COM6"})
+	if _, err := st.SaveFolderDefaults(f.ID, FolderDefaults{JumpID: con.ID}, nil); err == nil {
+		t.Error("a serial session cannot be a jump host")
+	}
+	if _, err := st.SaveFolderDefaults(f.ID, FolderDefaults{JumpID: "nope"}, nil); err == nil {
+		t.Error("unknown jump host accepted")
+	}
+	got, err := st.SaveFolderDefaults(f.ID, FolderDefaults{User: "  "}, nil)
+	if err != nil || got.Defaults != nil {
+		t.Errorf("empty defaults are removed: %+v %v", got, err)
+	}
+}

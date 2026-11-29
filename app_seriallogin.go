@@ -204,7 +204,7 @@ func (a *App) SerialLogin(tabID string) error {
 	if !ok || m.sessionID == "" {
 		return errors.New("nur für gespeicherte Sessions")
 	}
-	s, err := a.store.Session(m.sessionID)
+	s, err := a.store.ConnectSession(m.sessionID)
 	if err != nil {
 		return err
 	}

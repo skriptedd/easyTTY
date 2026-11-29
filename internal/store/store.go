@@ -142,6 +142,9 @@ func (s *Store) Tree() Tree {
 		x.HasPassword = s.data.Secrets[x.ID] != ""
 		t.Sessions = append(t.Sessions, x)
 	}
+	for i, f := range t.Folders {
+		t.Folders[i].HasPassword = s.data.Secrets[folderSecret(f.ID)] != ""
+	}
 	return t
 }
 
@@ -361,6 +364,7 @@ func (s *Store) Touch(id string) error {
 // SaveFolder creates (empty ID) or renames/moves a folder.
 func (s *Store) SaveFolder(in Folder) (Folder, error) {
 	f := in
+	f.HasPassword = false // computed for the UI, never stored
 	f.Name = strings.TrimSpace(f.Name)
 	if f.Name == "" {
 		return Folder{}, errors.New("Ordnername fehlt")
@@ -373,7 +377,7 @@ func (s *Store) SaveFolder(in Folder) (Folder, error) {
 	next := s.data.clone()
 	if f.ID == "" {
 		f.ID = fsutil.NewID()
-		f.Layout = nil // layouts are set via SaveFolderLayout only
+		f.Layout, f.Defaults = nil, nil // set via SaveFolderLayout / SaveFolderDefaults only
 		next.Folders = append(next.Folders, f)
 	} else {
 		i := next.folderIndex(f.ID)
@@ -383,7 +387,8 @@ func (s *Store) SaveFolder(in Folder) (Folder, error) {
 		if next.isDescendant(f.ParentID, f.ID) {
 			return Folder{}, errors.New("Ordner kann nicht in sich selbst verschoben werden")
 		}
-		f.Layout = next.Folders[i].Layout // a rename must not drop the layout
+		f.Layout = next.Folders[i].Layout     // a rename must not drop the layout
+		f.Defaults = next.Folders[i].Defaults // nor the defaults (SaveFolderDefaults sets them)
 		next.Folders[i] = f
 	}
 	if err := s.commit(next); err != nil {
@@ -481,6 +486,9 @@ func (s *Store) DeleteFolderWithSessions(id string) error {
 		}
 	}
 	next.Folders = folders
+	for fid := range doomed {
+		delete(next.Secrets, folderSecret(fid))
+	}
 	return s.commit(next)
 }
 
@@ -494,6 +502,7 @@ func (s *Store) DeleteFolder(id string) error {
 	next := s.data.clone()
 	parent := next.Folders[i].ParentID
 	next.Folders = append(next.Folders[:i:i], next.Folders[i+1:]...)
+	delete(next.Secrets, folderSecret(id))
 	for j := range next.Folders {
 		if next.Folders[j].ParentID == id {
 			next.Folders[j].ParentID = parent
@@ -534,10 +543,11 @@ func (s *Store) SetPassword(id, password string) error {
 	return s.commit(next)
 }
 
-// Password returns the decrypted stored password ("" if none).
+// Password returns the decrypted password a session logs in with: its own,
+// else the one of its nearest folder that has one ("" if none).
 func (s *Store) Password(id string) (string, error) {
 	s.mu.Lock()
-	enc := s.data.Secrets[id]
+	enc := s.data.passwordSecret(id)
 	s.mu.Unlock()
 	if enc == "" {
 		return "", nil

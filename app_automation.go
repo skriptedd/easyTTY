@@ -52,7 +52,7 @@ func (a *App) engine() (*automation.Engine, error) {
 // keys and missing credentials fail with a clear message instead of a prompt
 // nobody answers at 2 a.m.
 func (a *App) openHeadless(ctx context.Context, sessionID string) (automation.Target, error) {
-	s, err := a.store.Session(sessionID)
+	s, err := a.store.ConnectSession(sessionID)
 	if err != nil {
 		return automation.Target{}, err
 	}
