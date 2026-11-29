@@ -1,6 +1,6 @@
 # Änderungen
 
-## Unveröffentlicht
+## 0.3.13 (2026-11-29)
 
 ### Neu
 
