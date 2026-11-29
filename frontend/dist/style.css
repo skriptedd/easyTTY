@@ -314,6 +314,9 @@ kbd {
 .tab .state.connected, .pane-label .state.connected { background: var(--ok); }
 .tab .state.connecting, .pane-label .state.connecting { background: var(--warn); animation: pulse 1s infinite; }
 .tab .state.error, .tab .state.closed, .pane-label .state.error, .pane-label .state.closed { background: var(--err); }
+/* Waiting for an answer (password, [confirm], --More--): steady yellow; new output out of sight: a ring. */
+.state.connected.waiting { background: var(--warn); animation: none; }
+.state.connected.unread { box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 40%, transparent); }
 .tab .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab .close { border: 0; background: transparent; cursor: pointer; color: var(--muted); border-radius: 4px; width: 18px; height: 18px; line-height: 16px; padding: 0; }
 .tab .close:hover { background: var(--bg-4); color: var(--text); }

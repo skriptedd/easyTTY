@@ -13,6 +13,10 @@
   wartet easyTTY auf den Prompt und tippt die Zeilen wie beim sicheren Einfügen, hält an einer
   abgelehnten Zeile an. Bei Konsole und Telnet nur, wenn wirklich ein Prompt kommt (nichts
   landet in „Username:“), höchstens eine Minute lang.
+- Status-Punkte am Tab, im Fensterkopf und im Layout-Block: ruhig gelb = das Gerät wartet auf
+  eine Eingabe (Passwort, Username, `[confirm]`, `(yes/no)`, `[startup-config]?`, `--More--`),
+  ein Ring um den grünen Punkt = neue Ausgabe in einem Tab, den man gerade nicht sieht.
+  Blinkend gelb bleibt „verbindet“, rot „Fehler“. Der Tooltip nennt die Frage.
 
 - In einen Ordner hineinzoomen: Doppelklick oder Enter auf einen Ordner zeigt nur noch seinen
   Inhalt, oben steht der Pfad (Alle › Werk Nord › Halle 3) mit der Zahl der Sessions. Ein

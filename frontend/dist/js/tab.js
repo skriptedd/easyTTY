@@ -38,6 +38,9 @@ const THEMES = {
 const RESIZE_DEBOUNCE = 40;
 const ACK_DELAY = 20;
 const ECHO_MS = 300; // output this soon after a key press may be its echo
+// A device waiting for an answer: password and login prompts, confirmations, pager.
+const WAITING = /((pass(word|phrase|wort)|user ?name|login)\s*:|\[confirm\]|\[(y(es)?\/no?|j\/n)\]\??|\((y(es)?\/no?|j\/n)\)\??|--more--|\(press enter[^)]*\)|\[[^\]\n]{0,80}\]\s*[?:])\s*$/i; // "[startup-config]?", "[yes/no]:"
+const WAIT_CHECK_MS = 150; // let xterm parse the chunk before reading the last line
 const GRAY = "\x1b[90m";
 const RED = "\x1b[31m";
 const RESET = "\x1b[0m";
@@ -71,11 +74,15 @@ export class Tab {
         const echo = performance.now() - (this.typedAt || 0) < ECHO_MS;
         this.term.write(this.hl.push(this.decoder.decode(bytes, { stream: true }), echo), () => this.ack(bytes.length));
         this.holdHighlight();
+        this.noteOutput();
         return;
       }
       this.flushHighlight(); // rules just switched off: the held word must not get lost
       this.term.write(bytes, () => this.ack(bytes.length));
+      this.noteOutput();
     })];
+    this.unread = false; // output arrived while the tab was out of sight
+    this.waiting = ""; // the device asks something ("Password:", "[confirm]" …)
   }
 
   /**
@@ -281,8 +288,39 @@ export class Tab {
     this.view.style.gridArea = gid ? "s" + slot : "";
   }
 
+  /** New output: unread when out of sight; a question on the last line marks the tab as waiting. */
+  noteOutput() {
+    if (!this.view?.classList.contains("active") && !this.unread) { this.unread = true; this.paintState(); }
+    clearTimeout(this.waitTimer);
+    this.waitTimer = setTimeout(() => {
+      const b = this.term.buffer.active;
+      const line = (b.getLine(b.baseY + b.cursorY)?.translateToString(true) || "").slice(0, 200);
+      const ask = WAITING.test(line) ? line.trim() : "";
+      if (ask !== this.waiting) { this.waiting = ask; this.paintState(); }
+    }, WAIT_CHECK_MS);
+  }
+
+  /** The tab is in sight again: nothing unread any more. */
+  seen() {
+    if (this.unread) { this.unread = false; this.paintState(); }
+  }
+
+  /** Dot on the tab, in the pane label and in the tab block: state plus unread/waiting. */
+  paintState() {
+    const waiting = this.state === "connected" && this.waiting;
+    const cls = "state " + this.state + (waiting ? " waiting" : "") + (this.unread && this.state === "connected" ? " unread" : "");
+    const title = waiting ? `Wartet auf Eingabe: ${this.waiting}` : this.unread && this.state === "connected" ? "Neue Ausgabe" : null;
+    for (const dot of [this.tabEl?.querySelector(".state"), this.paneLabel?.querySelector(".state")]) {
+      if (!dot) continue;
+      dot.className = cls;
+      if (title) dot.title = title; else dot.removeAttribute("title");
+    }
+    this.mgr.blockDotsChanged?.(this);
+  }
+
   /** Keyboard input: to this tab, and with broadcast on to every window of its view. */
   send(d) {
+    if (this.waiting) { this.waiting = ""; this.paintState(); }
     if (this.state === "connected") api.Write(this.id, d).catch(() => {});
     for (const t of this.mgr.broadcastTargets(this)) api.Write(t.id, d).catch(() => {});
   }
@@ -396,9 +434,8 @@ export class Tab {
     const prev = this.state;
     this.state = st.state;
     this.message = st.message || "";
-    const dot = this.tabEl.querySelector(".state");
-    dot.className = "state " + st.state;
-    this.paneLabel.querySelector(".state").className = "state " + st.state;
+    if (st.state !== "connected") this.waiting = "";
+    this.paintState();
     if (st.state === "connecting") {
       this.logPath = ""; // a reconnect gets its own log file
       if (prev !== "new") this.term.write("\r\n");

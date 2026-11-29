@@ -58,6 +58,11 @@ export class TabManager {
     new ResizeObserver(() => this.updateTabbar()).observe(bar);
   }
 
+  /** A tab's dot changed (unread, waiting): its layout block shows the dots too. */
+  blockDotsChanged(tab) {
+    if (this.groupOf(tab)) syncBlocks(this);
+  }
+
   /** Crowded bar: hide folder names; overflowing bar: show the tab list button. */
   updateTabbar() {
     const bar = this.tabbarEl;
@@ -349,6 +354,7 @@ export class TabManager {
     for (const t of this.tabs) {
       const visible = group ? t.groupId === group.id && (!group.zoomed || t === tab) : t === tab;
       t.view.classList.toggle("active", visible);
+      if (visible) t.seen?.();
       t.view.classList.toggle("focused", !!group && t === tab);
       t.view.classList.toggle("broadcast", !!this.groupOf(t)?.broadcast);
       t.tabEl.classList.toggle("active", t === tab);
