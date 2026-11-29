@@ -53,8 +53,8 @@ func TestImportSecureCRTIntoOwnFolder(t *testing.T) {
 		if top.Name != "SecureCRT Import" {
 			t.Errorf("%s not under SecureCRT Import (folder %q)", s.Name, f.Name)
 		}
-		if s.Color == "" {
-			t.Errorf("%s got no colour", s.Name)
+		if s.Color != "" {
+			t.Errorf("%s got an own colour %q; the device group gives the colour", s.Name, s.Color)
 		}
 		if s.Protocol == store.ProtocolSSH && (s.User != "admin" || f.Name != "RZ") {
 			t.Errorf("ssh session: %+v in %q", s, f.Name)
