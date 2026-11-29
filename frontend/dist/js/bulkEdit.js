@@ -56,6 +56,9 @@ export function editManySessions(folder, tree) {
   const keyRow = row("Schlüsseldatei", keyPath, "nur SSH");
   const kaRow = row("Keepalive (Sekunden)", keepAlive, "nur SSH");
   const groupRow = row("Gerätetyp", group, "Icon im Baum");
+  const identity = h("select", {}, h("option", { value: "" }, "Keine (eigene Felder, Ordner-Vorgaben)"),
+    (tree.identities || []).map((n) => h("option", { value: n.id }, `${n.name}${n.user ? ` (${n.user})` : ""}`)));
+  const identityRow = row("Anmeldedaten", identity, "SSH, Seriell, Telnet");
   const addTags = h("input", { placeholder: "z. B. prod, halle3", spellcheck: "false" });
   const removeTags = h("input", { placeholder: "z. B. alt", spellcheck: "false" });
   const addTagsRow = row("Tags hinzufügen", addTags, "mit Komma getrennt");
@@ -82,6 +85,7 @@ export function editManySessions(folder, tree) {
       if (keyRow.on.checked) p.keyPath = keyPath.value.trim();
       if (kaRow.on.checked) p.keepAlive = Math.max(0, parseInt(keepAlive.value, 10) || 0);
       if (groupRow.on.checked) p.group = group.value;
+      if (identityRow.on.checked) p.identityId = identity.value;
       if (addTagsRow.on.checked) p.addTags = parseTags(addTags.value);
       if (removeTagsRow.on.checked) p.removeTags = parseTags(removeTags.value);
       try {
@@ -97,7 +101,7 @@ export function editManySessions(folder, tree) {
       head: `Für alle Sessions ändern – ${scopeName}`,
       wide: true,
       body: h("div", { class: "bulk" },
-        userRow.el, pwRow.el, authRow.el, keyRow.el, kaRow.el, groupRow.el, addTagsRow.el, removeTagsRow.el,
+        identityRow.el, userRow.el, pwRow.el, authRow.el, keyRow.el, kaRow.el, groupRow.el, addTagsRow.el, removeTagsRow.el,
         h("label", { class: "check" }, recursive, folder ? "Unterordner einbeziehen" : "Auch Sessions in Ordnern (sonst nur oberste Ebene)"),
         count),
       foot: [h("button", { class: "btn", onclick: () => close(0) }, "Abbrechen"), okBtn],

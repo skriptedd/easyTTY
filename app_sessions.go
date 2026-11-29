@@ -41,6 +41,25 @@ func (a *App) SaveFolderDefaults(folderID string, d store.FolderDefaults, passwo
 	return f, err
 }
 
+// SaveIdentity creates or changes saved credentials (see store.Identity);
+// password nil keeps, "" removes the stored one.
+func (a *App) SaveIdentity(in store.Identity, password *string) (store.Identity, error) {
+	n, err := a.store.SaveIdentity(in, password)
+	if err == nil {
+		a.emit("sessions:changed", nil)
+	}
+	return n, err
+}
+
+// DeleteIdentity removes saved credentials; their sessions fall back to their folders.
+func (a *App) DeleteIdentity(id string) error {
+	err := a.store.DeleteIdentity(id)
+	if err == nil {
+		a.emit("sessions:changed", nil)
+	}
+	return err
+}
+
 // InheritedFrom names, per field, the folder a session takes it from
 // ("user", "password", "keyPath", "jumpId" → folder name).
 func (a *App) InheritedFrom(sessionID string) store.Inherited {

@@ -3,22 +3,32 @@
 // real work when connecting; this shows and edits them.
 import { api, errMsg } from "./api.js";
 import { h, modal, toast } from "./ui.js";
+import { identityPicker } from "./identities.js";
 
 /**
- * What a session in folderId would take from its folders:
- * { user, keyPath, jumpId: {value, from} | null, password: {from} | null }.
- * The nearest folder with a value wins, field by field.
+ * What a session would take from its identity and folders (same order as
+ * store sources in Go): { user, startCommand, keyPath, jumpId: {value, from} | null,
+ * password: {from} | null }, from = "Ordner Halle 3" or "Anmeldedaten Admin".
  */
-export function inheritedFor(folderId, folders, selfId = "") {
+export function inheritedFor(folderId, folders, selfId = "", identities = [], identityId = "") {
   const byId = new Map(folders.map((f) => [f.id, f]));
-  const out = { user: null, startCommand: null, keyPath: null, jumpId: null, password: null };
+  const ids = new Map(identities.map((i) => [i.id, i]));
+  const sources = [];
+  const identity = (id) => {
+    const n = id && ids.get(id);
+    if (n) sources.push({ from: "Anmeldedaten " + n.name, user: n.user, keyPath: n.keyPath, password: n.hasPassword });
+  };
+  identity(identityId);
   for (let f = byId.get(folderId), n = 0; f && n < 100; f = byId.get(f.parentId), n++) {
     const d = f.defaults || {};
-    if (!out.user && d.user) out.user = { value: d.user, from: f.name };
-    if (!out.startCommand && d.startCommand) out.startCommand = { value: d.startCommand, from: f.name };
-    if (!out.keyPath && d.keyPath) out.keyPath = { value: d.keyPath, from: f.name };
-    if (!out.jumpId && d.jumpId && d.jumpId !== selfId) out.jumpId = { value: d.jumpId, from: f.name };
-    if (!out.password && f.hasPassword) out.password = { from: f.name };
+    sources.push({ from: "Ordner " + f.name, user: d.user, startCommand: d.startCommand, keyPath: d.keyPath, jumpId: d.jumpId, password: f.hasPassword });
+    identity(d.identityId);
+  }
+  const out = { user: null, startCommand: null, keyPath: null, jumpId: null, password: null };
+  for (const src of sources) {
+    for (const k of ["user", "startCommand", "keyPath"]) if (!out[k] && src[k]) out[k] = { value: src[k], from: src.from };
+    if (!out.jumpId && src.jumpId && src.jumpId !== selfId) out.jumpId = { value: src.jumpId, from: src.from };
+    if (!out.password && src.password) out.password = { from: src.from };
   }
   return out;
 }
@@ -27,7 +37,7 @@ export function inheritedFor(folderId, folders, selfId = "") {
 export function defaultsSummary(f, sessions) {
   const d = f.defaults || {};
   const jump = d.jumpId ? sessions.find((s) => s.id === d.jumpId)?.name || "?" : "";
-  const parts = [d.user && `Benutzer ${d.user}`, f.hasPassword && "Passwort", d.startCommand && "Startbefehl", d.keyPath && "Schlüssel", jump && `Sprung-Host ${jump}`].filter(Boolean);
+  const parts = [d.identityId && "Anmeldedaten", d.user && `Benutzer ${d.user}`, f.hasPassword && "Passwort", d.startCommand && "Startbefehl", d.keyPath && "Schlüssel", jump && `Sprung-Host ${jump}`].filter(Boolean);
   return parts.length ? "Vorgaben für Sessions darin: " + parts.join(", ") : "";
 }
 
@@ -44,10 +54,10 @@ function reached(folder, tree) {
 /** The dialog behind "Ordner-Vorgaben…". Resolves with true when saved. */
 export function editFolderDefaults(folder, tree) {
   const d = folder.defaults || {};
-  const above = inheritedFor(folder.parentId, tree.folders);
-  const hintOf = (x, fallback) => (x ? `geerbt: ${x.value || "ja"} (Ordner ${x.from})` : fallback);
+  const above = inheritedFor(folder.parentId, tree.folders, "", tree.identities || []);
+  const hintOf = (x, fallback) => (x ? `geerbt: ${x.value || "ja"} (${x.from})` : fallback);
   const user = h("input", { value: d.user || "", placeholder: hintOf(above.user, "z. B. admin"), spellcheck: "false" });
-  const password = h("input", { type: "password", placeholder: folder.hasPassword ? "gespeichert – leer lassen zum Behalten" : above.password ? `geerbt aus Ordner ${above.password.from}` : "optional" });
+  const password = h("input", { type: "password", placeholder: folder.hasPassword ? "gespeichert – leer lassen zum Behalten" : above.password ? `geerbt (${above.password.from})` : "optional" });
   const clearPw = h("input", { type: "checkbox" });
   const keyPath = h("input", { value: d.keyPath || "", placeholder: hintOf(above.keyPath, "optional, z. B. ~/.ssh/id_ed25519"), spellcheck: "false" });
   const keyBtn = h("button", { class: "btn", type: "button", onclick: async () => {
@@ -56,10 +66,11 @@ export function editFolderDefaults(folder, tree) {
   } }, "…");
   const jumps = tree.sessions.filter((x) => (x.protocol || "ssh") === "ssh").sort((a, b) => a.name.localeCompare(b.name, "de"));
   const aboveJump = above.jumpId ? tree.sessions.find((s) => s.id === above.jumpId.value)?.name : "";
-  const jump = h("select", {}, h("option", { value: "" }, aboveJump ? `Vom Ordner ${above.jumpId.from}: ${aboveJump}` : "Keiner"),
+  const jump = h("select", {}, h("option", { value: "" }, aboveJump ? `Geerbt (${above.jumpId.from}): ${aboveJump}` : "Keiner"),
     jumps.map((x) => h("option", { value: x.id }, `${x.name} (${x.host})`)));
   jump.value = d.jumpId || "";
-  const startCommand = h("textarea", { rows: 2, spellcheck: "false", placeholder: above.startCommand ? `geerbt (Ordner ${above.startCommand.from}): ${above.startCommand.value.replace(/\n/g, " · ")}` : "z. B. terminal length 0  (eine Zeile pro Befehl)" }, d.startCommand || "");
+  const startCommand = h("textarea", { rows: 2, spellcheck: "false", placeholder: above.startCommand ? `geerbt (${above.startCommand.from}): ${above.startCommand.value.replace(/\n/g, " · ")}` : "z. B. terminal length 0  (eine Zeile pro Befehl)" }, d.startCommand || "");
+  const identity = identityPicker(tree.identities || [], d.identityId);
   const n = reached(folder, tree).length;
 
   return modal((close) => ({
@@ -67,6 +78,7 @@ export function editFolderDefaults(folder, tree) {
     wide: true,
     body: h("div", { class: "grid" },
       h("div", { class: "full hint" }, `Gilt für die SSH-, Telnet- und seriellen Sessions in diesem Ordner und seinen Unterordnern (jetzt ${n}), wo das Feld in der Session leer ist. Ein eigener Wert der Session gewinnt, ebenso Vorgaben eines tieferen Ordners. Schlüssel und Sprung-Host gelten nur für SSH. Gespeicherte Sessions bleiben unverändert.`),
+      h("div", { class: "field full" }, h("span", {}, "Anmeldedaten (für Felder, die hier leer bleiben)"), identity.el),
       h("label", { class: "field" }, h("span", {}, "Benutzer"), user),
       h("label", { class: "field" }, h("span", {}, "Passwort (verschlüsselt)"), password),
       folder.hasPassword ? h("label", { class: "check full" }, clearPw, "Gespeichertes Ordner-Passwort entfernen") : null,
@@ -78,7 +90,7 @@ export function editFolderDefaults(folder, tree) {
       h("button", { class: "btn primary", onclick: async () => {
         const pw = folder.hasPassword && clearPw.checked ? "" : password.value ? password.value : null;
         try {
-          await api.SaveFolderDefaults(folder.id, { user: user.value.trim(), startCommand: startCommand.value, keyPath: keyPath.value.trim(), jumpId: jump.value }, pw);
+          await api.SaveFolderDefaults(folder.id, { user: user.value.trim(), startCommand: startCommand.value, keyPath: keyPath.value.trim(), jumpId: jump.value, identityId: identity.value() }, pw);
           toast(`Vorgaben für „${folder.name}“ gespeichert.`, "ok");
           close(true);
         } catch (e) { toast(errMsg(e), "err"); }

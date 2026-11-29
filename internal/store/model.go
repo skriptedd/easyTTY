@@ -75,6 +75,8 @@ type Session struct {
 	// StartCommand is typed once the device shows its prompt after connecting
 	// (one command per line, e.g. "terminal length 0"); "" = the folder's.
 	StartCommand string `json:"startCommand,omitempty"`
+	// IdentityID: saved credentials (see Identity) for the login fields left empty.
+	IdentityID string `json:"identityId,omitempty"`
 	// NoInherit: the folders' defaults (login, key, jump host) do not apply.
 	NoInherit bool   `json:"noInherit,omitempty"`
 	Notes     string `json:"notes"`
@@ -125,6 +127,8 @@ var LayoutTemplates = map[string]int{
 type Tree struct {
 	Folders  []Folder  `json:"folders"`
 	Sessions []Session `json:"sessions"`
+	// Identities: saved logins (names, users, whether a password is stored – never the password).
+	Identities []Identity `json:"identities"`
 }
 
 // Normalize returns a copy of s with defaults applied and whitespace trimmed.
@@ -142,8 +146,9 @@ func (s Session) Normalize() Session {
 	out.Group = strings.ToLower(strings.TrimSpace(out.Group))
 	out.Tags = CleanTags(out.Tags)
 	out.StartCommand = cleanCommand(out.StartCommand)
+	out.IdentityID = strings.TrimSpace(out.IdentityID)
 	if out.Protocol == ProtocolRDP || out.Protocol == ProtocolLocal {
-		out.StartCommand = "" // no device prompt to type into
+		out.StartCommand, out.IdentityID = "", "" // no device prompt to type into
 	}
 	if out.Group != "" {
 		out.Color = "" // the group decides the colour

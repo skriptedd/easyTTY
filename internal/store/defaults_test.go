@@ -55,7 +55,7 @@ func TestFolderDefaultsAreInherited(t *testing.T) {
 	if got, _ := st.ConnectSession(jump.ID); got.JumpID != "" {
 		t.Errorf("the jump host must not jump through itself: %q", got.JumpID)
 	}
-	if from := st.InheritedFrom(sw.ID); from["user"] != "Halle 3" || from["password"] != "Werk" {
+	if from := st.InheritedFrom(sw.ID); from["user"] != "Ordner Halle 3" || from["password"] != "Ordner Werk" {
 		t.Errorf("inherited from: %v", from)
 	}
 	// a rename keeps the defaults; deleting the jump session drops the inherited jump

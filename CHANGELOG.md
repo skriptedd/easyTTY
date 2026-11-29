@@ -17,6 +17,14 @@
   eine Eingabe (Passwort, Username, `[confirm]`, `(yes/no)`, `[startup-config]?`, `--More--`),
   ein Ring um den grünen Punkt = neue Ausgabe in einem Tab, den man gerade nicht sieht.
   Blinkend gelb bleibt „verbindet“, rot „Fehler“. Der Tooltip nennt die Frage.
+- Anmeldedaten (wie Identities in Termius): Benutzer mit Passwort und/oder Schlüssel einmal
+  speichern (Einstellungen → „Anmeldedaten verwalten…“ oder „Verwalten…“ im Session-Editor)
+  und in beliebig vielen SSH-, Telnet- und seriellen Sessions oder als Ordner-Vorgabe wählen.
+  Ändert sich das Passwort, ändert man es einmal. Rangfolge pro Feld: eigener Wert der Session,
+  ihre Anmeldedaten, dann die Ordner-Vorgaben (je Ordner: eigene Felder, dann seine
+  Anmeldedaten). „Ordner-Vorgaben nicht verwenden“ lässt die gewählten Anmeldedaten gelten.
+  Gelöschte Anmeldedaten verschwinden aus Sessions und Ordnern; beim Teilen gehen sie nie mit.
+  „Für alle Sessions ändern“ setzt sie für einen ganzen Ordner.
 
 - In einen Ordner hineinzoomen: Doppelklick oder Enter auf einen Ordner zeigt nur noch seinen
   Inhalt, oben steht der Pfad (Alle › Werk Nord › Halle 3) mit der Zahl der Sessions. Ein

@@ -18,6 +18,8 @@ type SessionPatch struct {
 	KeepAlive *int    `json:"keepAlive"`
 	Color     *string `json:"color"`
 	Group     *string `json:"group"`
+	// IdentityID sets the saved credentials ("" = none).
+	IdentityID *string `json:"identityId"`
 	// AddTags and RemoveTags change the tags of every session in scope.
 	AddTags    []string `json:"addTags"`
 	RemoveTags []string `json:"removeTags"`
@@ -25,7 +27,7 @@ type SessionPatch struct {
 }
 
 func (p SessionPatch) empty() bool {
-	return p.User == nil && p.Auth == nil && p.KeyPath == nil && p.KeepAlive == nil && p.Color == nil && p.Group == nil && p.Password == nil &&
+	return p.User == nil && p.Auth == nil && p.KeyPath == nil && p.KeepAlive == nil && p.Color == nil && p.Group == nil && p.IdentityID == nil && p.Password == nil &&
 		len(CleanTags(p.AddTags)) == 0 && len(CleanTags(p.RemoveTags)) == 0
 }
 
@@ -54,6 +56,9 @@ func (p SessionPatch) apply(s Session) Session {
 	}
 	if p.Group != nil {
 		out.Group, out.Color = *p.Group, ""
+	}
+	if p.IdentityID != nil {
+		out.IdentityID = *p.IdentityID
 	}
 	if len(p.AddTags) > 0 || len(p.RemoveTags) > 0 {
 		out.Tags = withTags(out.Tags, p.AddTags, p.RemoveTags)
@@ -95,6 +100,9 @@ func (s *Store) PatchSessions(folderID string, recursive bool, p SessionPatch) (
 	defer s.mu.Unlock()
 	if !s.data.folderExists(folderID) {
 		return 0, fmt.Errorf("Ordner: %w", ErrNotFound)
+	}
+	if p.IdentityID != nil && *p.IdentityID != "" && s.data.identityIndex(*p.IdentityID) < 0 {
+		return 0, fmt.Errorf("Anmeldedaten: %w", ErrNotFound)
 	}
 	next := s.data.clone()
 	n := 0

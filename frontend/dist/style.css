@@ -894,3 +894,8 @@ kbd {
 .tabviews.grid .tabview.broadcast.focused { box-shadow: 0 0 0 1px var(--warn); }
 .tabviews.grid .tabview.broadcast .pane-label::after { content: "EINGABE AN ALLE"; margin-left: auto; color: var(--warn); font-size: 10.5px; letter-spacing: .6px; font-weight: 600; }
 .hint.warn-hint { color: var(--warn); }
+
+.identity-list { display: flex; flex-direction: column; gap: 6px; }
+.identity-row { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; }
+.identity-main { flex: 1; min-width: 0; }
+.identity-name { font-weight: 600; }

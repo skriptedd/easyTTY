@@ -30,18 +30,21 @@ type Protector interface {
 }
 
 type snapshot struct {
-	Version  int               `json:"version"`
-	Folders  []Folder          `json:"folders"`
-	Sessions []Session         `json:"sessions"`
-	Secrets  map[string]string `json:"secrets,omitempty"`
+	Version  int       `json:"version"`
+	Folders  []Folder  `json:"folders"`
+	Sessions []Session `json:"sessions"`
+	// Identities are logins used by many sessions (see Identity).
+	Identities []Identity        `json:"identities,omitempty"`
+	Secrets    map[string]string `json:"secrets,omitempty"`
 }
 
 func (s snapshot) clone() snapshot {
 	out := snapshot{
-		Version:  s.Version,
-		Folders:  append([]Folder(nil), s.Folders...),
-		Sessions: append([]Session(nil), s.Sessions...),
-		Secrets:  make(map[string]string, len(s.Secrets)),
+		Version:    s.Version,
+		Folders:    append([]Folder(nil), s.Folders...),
+		Sessions:   append([]Session(nil), s.Sessions...),
+		Identities: append([]Identity(nil), s.Identities...),
+		Secrets:    make(map[string]string, len(s.Secrets)),
 	}
 	for k, v := range s.Secrets {
 		out.Secrets[k] = v
@@ -145,6 +148,11 @@ func (s *Store) Tree() Tree {
 	for i, f := range t.Folders {
 		t.Folders[i].HasPassword = s.data.Secrets[folderSecret(f.ID)] != ""
 	}
+	t.Identities = make([]Identity, 0, len(s.data.Identities))
+	for _, x := range s.data.Identities {
+		x.HasPassword = s.data.Secrets[identitySecret(x.ID)] != ""
+		t.Identities = append(t.Identities, x)
+	}
 	return t
 }
 
@@ -187,6 +195,9 @@ func (s *Store) SaveSession(in Session) (Session, error) {
 			delete(next.Secrets, sess.ID) // a shell on this PC has no login; drop the old one
 		}
 		next.Sessions[i] = sess
+	}
+	if sess.IdentityID != "" && next.identityIndex(sess.IdentityID) < 0 {
+		return Session{}, fmt.Errorf("Anmeldedaten: %w", ErrNotFound)
 	}
 	if err := next.checkJump(sess); err != nil {
 		return Session{}, err

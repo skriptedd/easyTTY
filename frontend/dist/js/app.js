@@ -80,7 +80,7 @@ function openLocal(shell) {
 }
 
 async function newSession(folderId = "", preset = {}) {
-  const res = await editSession({ folderId, ...preset }, treeData.folders, treeData.sessions);
+  const res = await editSession({ folderId, ...preset }, treeData.folders, treeData.sessions, treeData.identities);
   if (!res) return;
   await reloadTree();
   tree.select("session", res.session.id);
@@ -91,7 +91,7 @@ async function newSession(folderId = "", preset = {}) {
 async function saveTabAsSession(tab) {
   const t = tab.quickTarget || {};
   const host = t.host || tab.target;
-  const res = await editSession({ name: host, host, user: t.user || "", port: t.port || 22 }, treeData.folders, treeData.sessions);
+  const res = await editSession({ name: host, host, user: t.user || "", port: t.port || 22 }, treeData.folders, treeData.sessions, treeData.identities);
   if (!res) return;
   tab.adoptSession(res.session);
   await reloadTree();
@@ -101,7 +101,7 @@ async function saveTabAsSession(tab) {
 }
 
 async function editExisting(s) {
-  const res = await editSession(s, treeData.folders, treeData.sessions);
+  const res = await editSession(s, treeData.folders, treeData.sessions, treeData.identities);
   if (!res) return;
   await reloadTree();
   if (res.connect) connect(res.session);

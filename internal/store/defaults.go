@@ -17,11 +17,13 @@ type FolderDefaults struct {
 	StartCommand string `json:"startCommand,omitempty"`
 	KeyPath      string `json:"keyPath,omitempty"` // SSH only
 	JumpID       string `json:"jumpId,omitempty"`  // SSH only
+	// IdentityID: saved credentials for whatever the fields above leave empty.
+	IdentityID string `json:"identityId,omitempty"`
 }
 
 func (d FolderDefaults) clean() FolderDefaults {
 	return FolderDefaults{User: strings.TrimSpace(d.User), StartCommand: cleanCommand(d.StartCommand),
-		KeyPath: strings.TrimSpace(d.KeyPath), JumpID: strings.TrimSpace(d.JumpID)}
+		KeyPath: strings.TrimSpace(d.KeyPath), JumpID: strings.TrimSpace(d.JumpID), IdentityID: strings.TrimSpace(d.IdentityID)}
 }
 
 func (d FolderDefaults) empty() bool { return d == FolderDefaults{} }
@@ -40,21 +42,62 @@ func cleanCommand(c string) string {
 // folderSecret is the key of a folder's password in Secrets (session IDs never contain ':').
 func folderSecret(id string) string { return "folder:" + id }
 
-// inherits reports whether folder defaults apply to s at all.
+// inherits reports whether identities and folder defaults can apply to s at all.
 func inherits(s Session) bool {
 	switch s.Protocol {
 	case ProtocolSSH, ProtocolSerial, ProtocolTelnet, "":
-		return !s.NoInherit
+		return true
 	}
 	return false
 }
 
-// Inherited says where the values a session takes from its folders come from:
-// field ("user", "password", "startCommand", "keyPath", "jumpId") → folder name.
+// Inherited says where the values a session takes from its identity and folders
+// come from: field ("user", "password", "startCommand", "keyPath", "jumpId") →
+// "Ordner Halle 3" or "Anmeldedaten Netzwerk-Admin".
 type Inherited map[string]string
 
-// resolve fills the empty login fields of s from the folders above it and
-// reports which folder gave which field. Must run under the store lock.
+// credSource is one place login fields can come from: the session's
+// identity, a folder's defaults or a folder's identity.
+type credSource struct {
+	label                        string // "Ordner Halle 3", "Anmeldedaten Netzwerk-Admin"
+	user, keyPath, start, jumpID string
+	secretKey                    string // where its password is stored
+}
+
+// sources lists, nearest first, where an empty field of s is filled from.
+func (d snapshot) sources(s Session) []credSource {
+	var out []credSource
+	identity := func(id string) {
+		if i := d.identityIndex(id); id != "" && i >= 0 {
+			n := d.Identities[i]
+			out = append(out, credSource{label: "Anmeldedaten " + n.Name, user: n.User, keyPath: n.KeyPath, secretKey: identitySecret(n.ID)})
+		}
+	}
+	identity(s.IdentityID)
+	if s.NoInherit {
+		return out // the session's own identity still counts, its folders do not
+	}
+	for id, n := s.FolderID, 0; id != "" && n < 100; n++ {
+		i := d.folderIndex(id)
+		if i < 0 {
+			break
+		}
+		f := d.Folders[i]
+		src := credSource{label: "Ordner " + f.Name, secretKey: folderSecret(f.ID)}
+		if f.Defaults != nil {
+			src.user, src.keyPath, src.start, src.jumpID = f.Defaults.User, f.Defaults.KeyPath, f.Defaults.StartCommand, f.Defaults.JumpID
+		}
+		out = append(out, src)
+		if f.Defaults != nil {
+			identity(f.Defaults.IdentityID)
+		}
+		id = f.ParentID
+	}
+	return out
+}
+
+// resolve fills the empty login fields of s from its identity and the
+// folders above it, and reports where each came from. Must run under the lock.
 func (d snapshot) resolve(s Session) (Session, Inherited) {
 	from := Inherited{}
 	if !inherits(s) {
@@ -63,35 +106,26 @@ func (d snapshot) resolve(s Session) (Session, Inherited) {
 	out := s
 	ssh := s.Protocol == ProtocolSSH || s.Protocol == ""
 	needPw := d.Secrets[s.ID] == ""
-	for id, n := s.FolderID, 0; id != "" && n < 100; n++ {
-		i := d.folderIndex(id)
-		if i < 0 {
-			break
+	for _, src := range d.sources(s) {
+		if out.User == "" && src.user != "" {
+			out.User, from["user"] = src.user, src.label
 		}
-		f := d.Folders[i]
-		if f.Defaults != nil {
-			def := *f.Defaults
-			if out.User == "" && def.User != "" {
-				out.User, from["user"] = def.User, f.Name
-			}
-			if out.StartCommand == "" && def.StartCommand != "" {
-				out.StartCommand, from["startCommand"] = def.StartCommand, f.Name
-			}
-			if ssh && out.KeyPath == "" && def.KeyPath != "" {
-				out.KeyPath, from["keyPath"] = def.KeyPath, f.Name
-				if out.Auth == AuthAuto || out.Auth == "" {
-					out.Auth = AuthKey
-				}
-			}
-			// A jump host never jumps through itself.
-			if ssh && out.JumpID == "" && def.JumpID != "" && def.JumpID != s.ID && d.sessionIndex(def.JumpID) >= 0 {
-				out.JumpID, from["jumpId"] = def.JumpID, f.Name
+		if out.StartCommand == "" && src.start != "" {
+			out.StartCommand, from["startCommand"] = src.start, src.label
+		}
+		if ssh && out.KeyPath == "" && src.keyPath != "" {
+			out.KeyPath, from["keyPath"] = src.keyPath, src.label
+			if out.Auth == AuthAuto || out.Auth == "" {
+				out.Auth = AuthKey
 			}
 		}
-		if needPw && d.Secrets[folderSecret(f.ID)] != "" {
-			needPw, from["password"] = false, f.Name
+		// A jump host never jumps through itself.
+		if ssh && out.JumpID == "" && src.jumpID != "" && src.jumpID != s.ID && d.sessionIndex(src.jumpID) >= 0 {
+			out.JumpID, from["jumpId"] = src.jumpID, src.label
 		}
-		id = f.ParentID
+		if needPw && d.Secrets[src.secretKey] != "" {
+			needPw, from["password"] = false, src.label
+		}
 	}
 	if from["password"] != "" {
 		out.HasPassword = true
@@ -100,7 +134,7 @@ func (d snapshot) resolve(s Session) (Session, Inherited) {
 }
 
 // passwordSecret is the stored secret a session logs in with: its own, else
-// the one of the nearest folder above that has one.
+// the first one along its identity and folders.
 func (d snapshot) passwordSecret(id string) string {
 	if enc := d.Secrets[id]; enc != "" {
 		return enc
@@ -109,15 +143,10 @@ func (d snapshot) passwordSecret(id string) string {
 	if i < 0 || !inherits(d.Sessions[i]) {
 		return ""
 	}
-	for fid, n := d.Sessions[i].FolderID, 0; fid != "" && n < 100; n++ {
-		if enc := d.Secrets[folderSecret(fid)]; enc != "" {
+	for _, src := range d.sources(d.Sessions[i]) {
+		if enc := d.Secrets[src.secretKey]; enc != "" {
 			return enc
 		}
-		j := d.folderIndex(fid)
-		if j < 0 {
-			break
-		}
-		fid = d.Folders[j].ParentID
 	}
 	return ""
 }
@@ -175,6 +204,9 @@ func (s *Store) SaveFolderDefaults(id string, d FolderDefaults, password *string
 	i := s.data.folderIndex(id)
 	if i < 0 {
 		return Folder{}, ErrNotFound
+	}
+	if d.IdentityID != "" && s.data.identityIndex(d.IdentityID) < 0 {
+		return Folder{}, fmt.Errorf("Anmeldedaten: %w", ErrNotFound)
 	}
 	if d.JumpID != "" {
 		j := s.data.sessionIndex(d.JumpID)

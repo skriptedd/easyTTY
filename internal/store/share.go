@@ -47,6 +47,7 @@ func shareable(s Session) Session {
 	// A start folder is this PC's; from a file it could point a shell at a
 	// share holding planted programs (cmd runs the current folder first).
 	out.StartDir = ""
+	out.IdentityID = "" // saved logins are personal and never exported
 	if out.Auth == AuthKey {
 		out.Auth = AuthAuto // key path is personal; colleagues pick their own
 	}

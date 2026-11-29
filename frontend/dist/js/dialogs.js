@@ -3,6 +3,7 @@ import { api, errMsg } from "./api.js";
 import { h, icon, modal, toast } from "./ui.js";
 import { fontPicker } from "./fonts.js";
 import { inheritedFor } from "./folderDefaults.js";
+import { identityPicker, manageIdentities } from "./identities.js";
 import { groupFields, groupSelect } from "./groupEditor.js";
 import { highlightFields } from "./highlightEditor.js";
 import { mcpFields } from "./mcp.js";
@@ -48,7 +49,7 @@ export function folderOptions(folders, selected) {
  * Opens the session editor. Resolves with {session, connect} or null.
  * sessions: all saved sessions (to pick a jump host from).
  */
-export async function editSession(initial, folders, sessions = []) {
+export async function editSession(initial, folders, sessions = [], identities = []) {
   const s = {
     protocol: "ssh", port: 22, auth: "auto", baud: 9600, dataBits: 8, parity: "none", stopBits: "1",
     keepAlive: 30, color: "", folderId: "", ...initial,
@@ -219,25 +220,29 @@ export async function editSession(initial, folders, sessions = []) {
   );
   // Folder defaults: what an empty field would take, shown as its placeholder.
   const noInherit = h("input", { type: "checkbox", checked: !!s.noInherit });
-  const inheritRow = h("label", { class: "check full" }, noInherit, "Ordner-Vorgaben nicht verwenden (Benutzer, Passwort, Startbefehl, Schlüssel, Sprung-Host)");
+  let idents = identities;
+  const identity = identityPicker(identities, s.identityId, (list) => { idents = list; paintInherited(); });
+  const identityRow = field("Anmeldedaten – gespeicherter Login für mehrere Sessions (eigene Felder gehen vor)", identity.el, "full");
+  const inheritRow = h("label", { class: "check full" }, noInherit, "Ordner-Vorgaben nicht verwenden (Benutzer, Passwort, Startbefehl, Schlüssel, Sprung-Host) – gewählte Anmeldedaten gelten weiter");
   const base = { user: user.placeholder, password: password.placeholder, keyPath: keyPath.placeholder, serialUser: serialUser.placeholder, serialPw: serialPw.placeholder,
     telnetUser: telnetUser.placeholder, telnetPw: telnetPw.placeholder, startCommand: startCommand.placeholder, jump: "Direkt verbinden" };
   const paintInherited = () => {
-    const inh = noInherit.checked ? {} : inheritedFor(folder.value, folders, s.id || "");
-    const from = (x) => ` (Ordner ${x.from})`;
+    const inh = inheritedFor(noInherit.checked ? "" : folder.value, folders, s.id || "", idents, identity.value());
+    const from = (x) => ` (${x.from})`;
     user.placeholder = inh.user ? `geerbt: ${inh.user.value}${from(inh.user)}` : base.user;
     serialUser.placeholder = inh.user ? `geerbt: ${inh.user.value}${from(inh.user)}` : base.serialUser;
     telnetUser.placeholder = inh.user ? `geerbt: ${inh.user.value}${from(inh.user)}` : base.telnetUser;
     startCommand.placeholder = inh.startCommand ? `geerbt${from(inh.startCommand)}: ${inh.startCommand.value.replace(/\n/g, " · ")}` : base.startCommand;
     if (!s.hasPassword) {
-      password.placeholder = inh.password ? `geerbt aus Ordner ${inh.password.from}` : base.password;
-      serialPw.placeholder = inh.password ? `geerbt aus Ordner ${inh.password.from}` : base.serialPw;
-      telnetPw.placeholder = inh.password ? `geerbt aus Ordner ${inh.password.from}` : base.telnetPw;
+      password.placeholder = inh.password ? `geerbt (${inh.password.from})` : base.password;
+      serialPw.placeholder = inh.password ? `geerbt (${inh.password.from})` : base.serialPw;
+      telnetPw.placeholder = inh.password ? `geerbt (${inh.password.from})` : base.telnetPw;
     }
     keyPath.placeholder = inh.keyPath ? `geerbt: ${inh.keyPath.value}${from(inh.keyPath)}` : base.keyPath;
     const j = inh.jumpId && sessions.find((x) => x.id === inh.jumpId.value);
-    jump.options[0].textContent = j ? `Vom Ordner ${inh.jumpId.from}: ${j.name}` : base.jump;
+    jump.options[0].textContent = j ? `Geerbt (${inh.jumpId.from}): ${j.name}` : base.jump;
     const any = Object.values(inheritedFor(folder.value, folders, s.id || "")).some(Boolean);
+    identityRow.style.display = ["ssh", "serial", "telnet"].includes(protocol) ? "" : "none";
     inheritRow.style.display = any && ["ssh", "serial", "telnet"].includes(protocol) ? "" : "none";
   };
   folder.addEventListener("change", paintInherited);
@@ -295,6 +300,7 @@ export async function editSession(initial, folders, sessions = []) {
     notes: notes.value,
     tags: tags.value(),
     noInherit: noInherit.checked,
+    identityId: ["ssh", "serial", "telnet"].includes(protocol) ? identity.value() : "",
     group: group.value(),
     color: "", // the protocol decides the colour
   });
@@ -334,7 +340,7 @@ export async function editSession(initial, folders, sessions = []) {
       body: h("div", { class: "grid" },
         h("label", { class: "field" }, h("span", {}, "Name"), name, nameHint), field("Ordner", folder),
         h("div", { class: "field full" }, h("span", {}, "Protokoll"), seg),
-        sshBox, serialBox, telnetBox, rdpBox, localBox, startRow, inheritRow,
+        identityRow, sshBox, serialBox, telnetBox, rdpBox, localBox, startRow, inheritRow,
         logRow,
         field("Gerätetyp (Icon im Baum – die Farbe kommt vom Protokoll)", group.el, "full"),
         field("Tags (mit Komma getrennt – filtern den Baum über alle Ordner)", tags.el, "full"),
@@ -560,6 +566,10 @@ export async function editSettings(current, onImport, onRenamed, share = {}) {
             onRenamed?.();
           } catch (e) { toast(errMsg(e), "err"); }
         } }, "Schema jetzt auf alle bestehenden Sessions anwenden")),
+      h("div", { class: "field full section" }, h("span", {}, "Anmeldedaten")),
+      h("div", { class: "full share-row" },
+        h("button", { class: "btn", type: "button", onclick: () => manageIdentities().then((c) => c && onRenamed?.()) }, "Anmeldedaten verwalten…")),
+      h("div", { class: "full hint" }, "Benutzer mit Passwort und/oder Schlüssel einmal speichern und in vielen Sessions oder als Ordner-Vorgabe wählen. Ändert sich das Passwort, nur hier ändern."),
       h("div", { class: "field full section" }, h("span", {}, "Teilen")),
       h("div", { class: "full share-row" },
         h("button", { class: "btn", type: "button", onclick: () => share.exportAll?.() }, "📤 Alles exportieren…"),
