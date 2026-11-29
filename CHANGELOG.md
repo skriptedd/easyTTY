@@ -2,6 +2,16 @@
 
 ## Unveröffentlicht
 
+### Neu
+
+- In einen Ordner hineinzoomen: Doppelklick oder Enter auf einen Ordner zeigt nur noch seinen
+  Inhalt, oben steht der Pfad (Alle › Werk Nord › Halle 3) mit der Zahl der Sessions. Ein
+  Klick auf einen Teil des Pfads oder die Rücktaste geht zurück, Sessions lassen sich auf den
+  Pfad ziehen. Der Fokus bleibt über einen Neustart erhalten. Auch im Ordner-Rechtsklick.
+- Beim Scrollen bleiben die Köpfe der offenen Ordner oben stehen, gestaffelt nach Ebene: man
+  sieht immer, in welchem Ordner man gerade ist.
+- Pfeil rechts/links klappen Ordner auf und zu (Enter zoomt jetzt hinein).
+
 ### Geändert
 
 - Die Farbe kommt jetzt nur noch vom Protokoll: SSH blau, Seriell orange, Remotedesktop

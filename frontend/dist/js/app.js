@@ -277,6 +277,7 @@ async function setupLayout(folder) {
 
 function folderMenu(f, x, y) {
   contextMenu(x, y, [
+    { label: "Hineinzoomen (nur dieser Ordner)", hint: "Enter", action: () => tree.setFocus(f.id) },
     { label: "▶ Fenster-Layout öffnen", disabled: !f.layout, action: () => openLayout(f) },
     { label: f.layout ? "▦ Fenster-Layout bearbeiten…" : "▦ Fenster-Layout einrichten…", action: () => setupLayout(f) },
     "-",

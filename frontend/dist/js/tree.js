@@ -26,6 +26,9 @@ const ROOT_CLOSED_KEY = "easytty.rootClosed";
 const RECENT_CLOSED_KEY = "easytty.recentClosed";
 const VIEW_KEY = "easytty.treeView"; // "folders" | "groups"
 const GROUP_PREFIX = "grp:"; // expanded-state key of a group node
+const FOCUS_KEY = "easytty.treeFocus"; // folder the tree is zoomed into ("" = all)
+const ROW = 26; // px, height of a node (sticky folder heads stack by it)
+const CRUMBS = 30; // px, height of the path bar while zoomed in
 
 export class SessionTree {
   /**
@@ -48,6 +51,8 @@ export class SessionTree {
     this.live = new Set(); // session ids with open tabs
     this.filter = "";
     this.view = store.get(VIEW_KEY) === "groups" ? "groups" : "folders";
+    const focus = store.get(FOCUS_KEY, "");
+    this.focusId = typeof focus === "string" ? focus : "";
     filterInput.addEventListener("input", () => { this.filter = filterInput.value.trim().toLowerCase(); this.render(); });
     filterInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter") { const first = this.visibleSessions()[0]; if (first) this.open(e, [first]); }
@@ -106,6 +111,40 @@ export class SessionTree {
     this.render();
   }
 
+  /** Zooms into a folder: only its content shows, a path bar leads back ("" = all). */
+  setFocus(id) {
+    this.focusId = id && this.folder(id) ? id : "";
+    store.set(FOCUS_KEY, this.focusId);
+    if (this.focusId) { this.expanded.add(this.focusId); this.saveExpanded(); }
+    this.render();
+    this.el.scrollTop = 0;
+  }
+
+  /** The folders from the top down to id. */
+  pathTo(id) {
+    const out = [];
+    for (let f = this.folder(id), n = 0; f && n < 50; f = this.folder(f.parentId), n++) out.unshift(f);
+    return out;
+  }
+
+  /** Path bar while zoomed in: "Alle › Rechenzentrum › Halle 3", each part a way back. */
+  crumbs(count) {
+    const part = (label, id, last) => {
+      const b = h("button", {
+        type: "button", class: "crumb" + (last ? " here" : ""),
+        title: last ? "Hier bist du" : id ? `Zu „${label}“` : "Alle Sessions zeigen (Rücktaste geht eine Ebene hoch)",
+        onclick: () => { if (!last) this.setFocus(id); },
+      }, label);
+      this.bindDrop(b, id); // dropping on a part moves into that folder
+      return b;
+    };
+    const path = this.pathTo(this.focusId);
+    const parts = [part("Alle", "", false)];
+    path.forEach((f, i) => parts.push(h("span", { class: "sep" }, "›"), part(f.name, f.id, i === path.length - 1)));
+    return h("div", { class: "crumbs", style: { height: CRUMBS + "px" } }, ...parts,
+      h("span", { class: "count", title: "Sessions in diesem Ordner, mit Unterordnern" }, String(count)));
+  }
+
   /** Whether anything below the root is open (decides what the button does). */
   anyExpanded() {
     const ids = this.view === "groups" ? allGroups().map((g) => GROUP_PREFIX + g.id) : this.data.folders.map((f) => f.id);
@@ -139,8 +178,10 @@ export class SessionTree {
       return r;
     };
 
+    if (this.focusId && !this.folder(this.focusId)) this.focusId = ""; // deleted meanwhile
+    const focused = this.view === "folders" ? this.focusId : "";
     const frag = document.createDocumentFragment();
-    if (!this.filter) {
+    if (!this.filter && !focused) {
       const rec = this.recent();
       if (rec.length) {
         const open = !this.recentClosed;
@@ -157,32 +198,42 @@ export class SessionTree {
         if (open) rec.forEach((s) => frag.append(this.sessionNode(s, 0, true)));
       }
     }
-    const rootOpen = !!this.filter || !this.rootClosed;
-    frag.append(this.rootNode(sessions.length, rootOpen));
+    const rootOpen = !!this.filter || !this.rootClosed || !!focused;
     // Sessions below a folder, subfolders included (shown on closed folders).
     const total = new Map();
     const count = (fid) => {
       if (!total.has(fid)) total.set(fid, (kidsS.get(fid) || []).length + (kidsF.get(fid) || []).reduce((n, f) => n + count(f.id), 0));
       return total.get(fid);
     };
+    if (focused) frag.append(this.crumbs(count(focused)));
+    else frag.append(this.rootNode(sessions.length, rootOpen));
     if (rootOpen && this.view === "groups") {
       this.walkGroups(frag, sessions, byName);
       this.el.replaceChildren(frag);
       if (this.filter && !this.el.querySelector(".node[data-type=session]")) this.el.append(h("div", { class: "tree-empty" }, "Keine Treffer."));
       return;
     }
-    const walk = (parent, depth) => {
+    // Each open folder is a box with its content, so its head can stick to
+    // the top while its sessions scroll by (one row lower per level).
+    const top = focused ? CRUMBS : 0;
+    const walk = (parent, depth, into) => {
       for (const f of (kidsF.get(parent) || []).sort(byName)) {
         if (this.filter && !check(f.id)) continue;
         const open = this.filter ? true : this.expanded.has(f.id);
-        frag.append(this.folderNode(f, depth, open, count(f.id)));
-        if (open) walk(f.id, depth + 1);
+        const head = this.folderNode(f, depth, open, count(f.id));
+        if (!open) { into.append(head); continue; }
+        head.classList.add("sticky");
+        head.style.top = top + (depth - 1) * ROW + "px";
+        head.style.zIndex = String(20 - Math.min(depth, 19));
+        const box = h("div", { class: "fbox" }, head);
+        walk(f.id, depth + 1, box);
+        into.append(box);
       }
       for (const s of (kidsS.get(parent) || []).sort(byName)) {
-        if (this.matches(s)) frag.append(this.sessionNode(s, depth, false));
+        if (this.matches(s)) into.append(this.sessionNode(s, depth, false));
       }
     };
-    if (rootOpen) walk("", 1);
+    if (rootOpen) walk(focused || "", 1, frag);
 
     this.el.replaceChildren(frag);
     if (!sessions.length && !folders.length) {
@@ -337,6 +388,7 @@ export class SessionTree {
     }, "▶ ▦") : null,
     !open && count ? h("span", { class: "count", title: `${count} Session${count === 1 ? "" : "s"} darin` }, String(count)) : null);
     n.addEventListener("click", () => { this.select("folder", f.id); this.toggle(f.id); });
+    n.addEventListener("dblclick", () => this.setFocus(f.id)); // the two clicks before toggled it back
     n.addEventListener("contextmenu", (e) => { e.preventDefault(); this.select("folder", f.id); this.handlers.menuFolder(f, e.clientX, e.clientY); });
     this.bindDrag(n, "folder", f.id);
     this.bindDrop(n, f.id);
@@ -436,6 +488,7 @@ export class SessionTree {
   onKey(e) {
     if (e.key === "Escape") { e.preventDefault(); this.handlers.leave?.(); return; }
     if (e.key === "F7") { e.preventDefault(); this.handlers.newFolder?.(this.folderForNew()); return; }
+    if (e.key === "Backspace" && this.focusId) { e.preventDefault(); this.setFocus(this.folder(this.focusId)?.parentId || ""); return; }
     const sel = this.selected;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); this.moveSelection(e.key === "ArrowDown" ? 1 : -1); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") { e.preventDefault(); this.markAll(); return; }
@@ -445,7 +498,7 @@ export class SessionTree {
     if (e.key === "Enter") {
       e.preventDefault();
       if (sel.type === "session") this.open(e, e.shiftKey || e.ctrlKey ? this.markedSessions() : [item]);
-      else this.toggle(item.id);
+      else this.setFocus(item.id); // Enter zooms in, arrows open and close
     } else if (e.key === " " && sel.type === "session") {
       e.preventDefault();
       this.toggleMark(sel.id);
