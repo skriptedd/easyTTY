@@ -65,7 +65,7 @@ export function groupFields(s, sessions = []) {
       const name = h("input", { value: g.name, placeholder: "Name", spellcheck: "false", class: "group-name", disabled: fixed });
       name.addEventListener("input", () => { g.name = name.value; });
       const match = fixed
-        ? h("span", { class: "hint group-match" }, "alle übrigen Sessions mit diesem Protokoll")
+        ? h("span", { class: "hint group-match" }, "alle übrigen mit diesem Protokoll")
         : h("input", { value: g.match || "", placeholder: "Namensanfänge, z. B. sw, is", spellcheck: "false", class: "group-match" });
       if (!fixed) match.addEventListener("change", () => { g.match = match.value; render(); });
       const i = rows.indexOf(g);

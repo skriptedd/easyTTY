@@ -42,7 +42,7 @@ func DefaultDeviceGroups() []DeviceGroup {
 		{ID: "switch", Name: "Switch", Color: "#4fb3ff", Match: "sw, switch, is"},
 		{ID: "router", Name: "Router", Color: "#f2b84b", Match: "rt, rtr, router, gw"},
 		{ID: "firewall", Name: "Firewall", Color: "#ff5d6c", Match: "fw, firewall, asa, fgt"},
-		{ID: "console", Name: "Konsolenserver", Color: "#a68bff", Match: "con, cs, ts, oob"},
+		{ID: "console", Name: "Konsolenserver", Color: "#a68bff", Match: "con, cs, oob"},
 		{ID: "ap", Name: "Access Point / WLAN", Color: "#3ccf91", Match: "ap, wlc"},
 		{ID: "server", Name: "Server", Color: "#ff8ad8", Match: "srv, server, esx, vm"},
 	}

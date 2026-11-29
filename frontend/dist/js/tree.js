@@ -349,7 +349,8 @@ export class SessionTree {
   sessionNode(s, depth, inRecent, inGroups = false) {
     const how = s.protocol === "serial" ? `${s.serialPort} ${s.baud}` : sessionHow(s, { withPort: true });
     // Grouped by device, the host gives way to where the session lives.
-    const sub = inGroups ? this.folderPath(s.folderId) || how : how;
+    const path = inGroups ? this.folderPath(s.folderId) : "";
+    const sub = inGroups ? path.split(" › ").pop() || how : how;
     const color = resolve(s).color;
     // Jump host and port forwards: one small mark, the details in the tooltip.
     const route = [
@@ -361,7 +362,7 @@ export class SessionTree {
       "data-type": inRecent ? "recent" : "session", "data-id": s.id, draggable: inRecent ? "false" : "true",
       style: indent(depth),
       // Names are often cut off in the tree.
-      title: [s.name, groupLabel(s), inGroups ? how : "", ...route, s.notes].filter(Boolean).join("\n"),
+      title: [s.name, groupLabel(s), inGroups ? [how, path].filter(Boolean).join(" · ") : "", ...route, s.notes].filter(Boolean).join("\n"),
     },
     h("span", { class: "twisty" }),
     // The icon tells the protocol, its colour the device group.
