@@ -49,8 +49,31 @@
   Orange Rahmen und „EINGABE AN ALLE“ zeigen es an, Alt+X schaltet es wieder aus. Mehrzeiliges
   Einfügen und KI-Befehle gehen weiter nur an ihr eigenes Fenster.
 
+### Sicherheit
+
+- Aus einer geteilten `.easytty.json` importierte Sessions erben nie Login, Passwort oder
+  Startbefehl lokaler Ordner und Anmeldedaten („Ordner-Vorgaben nicht verwenden“ ist gesetzt).
+  Sonst hätte eine Datei mit einem Ordner namens wie ein eigener („Halle 3“) und einer Session
+  auf den Host des Absenders dessen Ordner-Passwort bekommen. Startbefehle gehen beim Teilen
+  nicht mehr mit.
+- Ein geerbtes Passwort geht nur noch mit dem Benutzer, zu dem es gehört: Hat die Session (oder
+  ein näherer Ordner) einen anderen Benutzer, wird das Passwort eines Ordners oder der
+  Anmeldedaten mit eigenem Benutzer nicht verwendet.
+- Startbefehl nur noch, wenn wirklich ein Prompt erkannt wurde, auch bei SSH (vorher nach 5 s
+  auch ohne), und nie, solange eine Anmeldung oder Aufgabe den Tab bedient.
+- Broadcast schickt nur Getipptes: kein Einfügen (etwa ein Passwort aus der Zwischenablage),
+  keine automatischen Antworten des Terminals auf Abfragen eines Geräts, nichts aus einem
+  getrennten Tab und nichts an Fenster, die hinter einem vergrößerten verborgen sind.
+- Telnet: Ein Server, der nicht mehr liest, kann das Tippen nicht mehr blockieren
+  (Antworten ohne Sperre, Schreib-Timeout 10 s).
+
 ### Behoben
 
+- Im gezoomten Ordner landeten neue Sessions und Ordner („+ Session“, F7, leerer Bereich) und
+  auf freie Fläche gezogene Sessions ganz oben statt im gezeigten Ordner. Nach dem Hineinzoomen
+  blieb der unsichtbare Ordner markiert (Entf/F2 wirkten auf ihn). Markierte Zeilen rutschen
+  beim Blättern nicht mehr unter die stehenden Ordnerköpfe.
+- Session-Editor: Host und Benutzer gehen beim Wechsel zwischen SSH, Telnet, RDP mit.
 - Hinter den Tag-Chips stand „null“, wenn ein Tag-Filter aktiv war.
 - Rechtsklick auf eine serielle Session bietet „Anmelden“ jetzt auch an, wenn der Login vom
   Ordner kommt.

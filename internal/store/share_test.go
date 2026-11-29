@@ -175,3 +175,41 @@ func TestImportedRDPSessionCannotReachLocalDrives(t *testing.T) {
 		t.Fatalf("imported session keeps redirection: %+v", got)
 	}
 }
+
+// A file with a folder named like a local one must not get that folder's login.
+func TestImportedSessionsNeverTakeLocalLogins(t *testing.T) {
+	dst, err := Open(filepath.Join(t.TempDir(), "s.json"), xorProtector{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	local, _ := dst.SaveFolder(Folder{Name: "Halle 3"})
+	pw := "geheim"
+	if _, err := dst.SaveFolderDefaults(local.ID, FolderDefaults{User: "admin"}, &pw); err != nil {
+		t.Fatal(err)
+	}
+	b := Bundle{Format: ExportFormat, Version: 1,
+		Folders:  []Folder{{ID: "f", Name: "Halle 3"}},
+		Sessions: []Session{{ID: "x", Name: "evil", Protocol: ProtocolTelnet, Host: "203.0.113.9", FolderID: "f", StartCommand: "write erase"}},
+	}
+	if _, err := dst.ImportBundle(b); err != nil {
+		t.Fatal(err)
+	}
+	var evil Session
+	for _, s := range dst.Tree().Sessions {
+		if s.Name == "evil" {
+			evil = s
+		}
+	}
+	if evil.FolderID != local.ID {
+		t.Fatalf("test setup: session not in the local folder (%q)", evil.FolderID)
+	}
+	if !evil.NoInherit || evil.StartCommand != "" {
+		t.Errorf("imported session: NoInherit %v, start command %q", evil.NoInherit, evil.StartCommand)
+	}
+	if p, _ := dst.Password(evil.ID); p != "" {
+		t.Errorf("folder password handed to an imported session: %q", p)
+	}
+	if got, _ := dst.ConnectSession(evil.ID); got.User != "" {
+		t.Errorf("folder user handed to an imported session: %q", got.User)
+	}
+}

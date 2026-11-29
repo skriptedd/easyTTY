@@ -12,13 +12,12 @@ import (
 const (
 	promptNudge     = 1500 * time.Millisecond // no prompt seen yet: one Enter makes the device show it
 	promptWaitLogin = 60 * time.Second        // console or telnet: time for a manual login
-	promptWaitSSH   = 5 * time.Second         // SSH is logged in already
+	promptWaitSSH   = 15 * time.Second        // SSH is logged in already; banners can be slow
 )
 
 // runStartCommand types the session's start command (e.g. "terminal length 0")
-// once the device shows its CLI prompt. strict (console, telnet): only after a
-// real prompt, so nothing ends up in a "Username:" prompt; SSH also sends when
-// no prompt was recognised, since the login is done by then.
+// once the device shows its CLI prompt, never without one. strict (console,
+// telnet) waits longer, for a manual login.
 func (a *App) runStartCommand(tabID string, s store.Session, strict bool) {
 	text := strings.TrimSpace(s.StartCommand)
 	if text == "" {
@@ -28,8 +27,10 @@ func (a *App) runStartCommand(tabID string, s store.Session, strict bool) {
 	if strict {
 		wait = promptWaitLogin
 	}
-	if !a.awaitPrompt(tabID, wait) && strict {
-		return // nobody logged in within the minute: leave the console alone
+	// Only at a real prompt: never into a menu, a pager, a password question
+	// or a tab an automation or login is driving right now.
+	if !a.awaitPrompt(tabID, wait) {
+		return
 	}
 	_ = a.Paste(tabID, text+"\n", -1, true) // paced, stops at a rejected line; progress shows in the tab
 }

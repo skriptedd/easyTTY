@@ -99,14 +99,26 @@ func (d snapshot) sources(s Session) []credSource {
 // resolve fills the empty login fields of s from its identity and the
 // folders above it, and reports where each came from. Must run under the lock.
 func (d snapshot) resolve(s Session) (Session, Inherited) {
+	out, from, _ := d.resolveLogin(s)
+	return out, from
+}
+
+// resolveLogin is resolve plus the key of the secret the session logs in with
+// ("" = none). A password is only taken from a source whose user is the one
+// the session ends up with (or that names no user): the folder admin's
+// password never goes out as another user's.
+func (d snapshot) resolveLogin(s Session) (Session, Inherited, string) {
 	from := Inherited{}
 	if !inherits(s) {
-		return s, from
+		if d.Secrets[s.ID] != "" {
+			return s, from, s.ID
+		}
+		return s, from, ""
 	}
 	out := s
 	ssh := s.Protocol == ProtocolSSH || s.Protocol == ""
-	needPw := d.Secrets[s.ID] == ""
-	for _, src := range d.sources(s) {
+	srcs := d.sources(s)
+	for _, src := range srcs {
 		if out.User == "" && src.user != "" {
 			out.User, from["user"] = src.user, src.label
 		}
@@ -123,32 +135,32 @@ func (d snapshot) resolve(s Session) (Session, Inherited) {
 		if ssh && out.JumpID == "" && src.jumpID != "" && src.jumpID != s.ID && d.sessionIndex(src.jumpID) >= 0 {
 			out.JumpID, from["jumpId"] = src.jumpID, src.label
 		}
-		if needPw && d.Secrets[src.secretKey] != "" {
-			needPw, from["password"] = false, src.label
+	}
+	if d.Secrets[s.ID] != "" {
+		return out, from, s.ID
+	}
+	for _, src := range srcs {
+		if d.Secrets[src.secretKey] == "" || (src.user != "" && src.user != out.User) {
+			continue
 		}
-	}
-	if from["password"] != "" {
+		from["password"] = src.label
 		out.HasPassword = true
+		return out, from, src.secretKey
 	}
-	return out, from
+	return out, from, ""
 }
 
-// passwordSecret is the stored secret a session logs in with: its own, else
-// the first one along its identity and folders.
+// passwordSecret is the stored secret a session logs in with (see resolveLogin).
 func (d snapshot) passwordSecret(id string) string {
-	if enc := d.Secrets[id]; enc != "" {
-		return enc
-	}
 	i := d.sessionIndex(id)
-	if i < 0 || !inherits(d.Sessions[i]) {
+	if i < 0 {
+		return d.Secrets[id] // not a session: nothing to resolve
+	}
+	_, _, key := d.resolveLogin(d.Sessions[i])
+	if key == "" {
 		return ""
 	}
-	for _, src := range d.sources(d.Sessions[i]) {
-		if enc := d.Secrets[src.secretKey]; enc != "" {
-			return enc
-		}
-	}
-	return ""
+	return d.Secrets[key]
 }
 
 // ConnectSession is a session as it connects: its empty login fields filled

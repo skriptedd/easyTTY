@@ -227,7 +227,8 @@ export async function editSession(initial, folders, sessions = [], identities = 
   const base = { user: user.placeholder, password: password.placeholder, keyPath: keyPath.placeholder, serialUser: serialUser.placeholder, serialPw: serialPw.placeholder,
     telnetUser: telnetUser.placeholder, telnetPw: telnetPw.placeholder, startCommand: startCommand.placeholder, jump: "Direkt verbinden" };
   const paintInherited = () => {
-    const inh = inheritedFor(noInherit.checked ? "" : folder.value, folders, s.id || "", idents, identity.value());
+    const own = (protocol === "serial" ? serialUser : protocol === "telnet" ? telnetUser : user).value.trim();
+    const inh = inheritedFor(noInherit.checked ? "" : folder.value, folders, s.id || "", idents, identity.value(), own);
     const from = (x) => ` (${x.from})`;
     user.placeholder = inh.user ? `geerbt: ${inh.user.value}${from(inh.user)}` : base.user;
     serialUser.placeholder = inh.user ? `geerbt: ${inh.user.value}${from(inh.user)}` : base.serialUser;
@@ -246,6 +247,7 @@ export async function editSession(initial, folders, sessions = [], identities = 
     inheritRow.style.display = any && ["ssh", "serial", "telnet"].includes(protocol) ? "" : "none";
   };
   folder.addEventListener("change", paintInherited);
+  [user, serialUser, telnetUser].forEach((el) => el.addEventListener("input", paintInherited));
   noInherit.addEventListener("change", paintInherited);
 
   const seg = h("div", { class: "seg" },
@@ -268,7 +270,21 @@ export async function editSession(initial, folders, sessions = [], identities = 
     group.refresh();
     paintInherited();
   };
-  seg.addEventListener("click", (e) => { if (e.target.dataset.p) { protocol = e.target.dataset.p; sync(); } });
+  // Host, port and user typed for one protocol come along when switching to another.
+  const hostFields = { ssh: [host, port, user], telnet: [telnetHost, telnetPort, telnetUser], rdp: [rdpHost, rdpPort, rdpUser], serial: [null, null, serialUser] };
+  const carryOver = (from, to) => {
+    const a = hostFields[from], b = hostFields[to];
+    if (!a || !b) return;
+    if (a[0] && b[0] && !b[0].value.trim()) b[0].value = a[0].value;
+    if (a[2] && b[2] && !b[2].value.trim()) b[2].value = a[2].value;
+  };
+  seg.addEventListener("click", (e) => {
+    const to = e.target.dataset.p;
+    if (!to || to === protocol) return;
+    carryOver(protocol, to);
+    protocol = to;
+    sync();
+  });
   auth.addEventListener("change", sync);
   sync();
 
@@ -281,7 +297,7 @@ export async function editSession(initial, folders, sessions = [], identities = 
     host: (protocol === "rdp" ? rdpHost : protocol === "telnet" ? telnetHost : host).value.trim(),
     port: protocol === "rdp" ? parseInt(rdpPort.value, 10) || 3389 : protocol === "telnet" ? parseInt(telnetPort.value, 10) || 23 : parseInt(port.value, 10) || 22,
     user: (protocol === "serial" ? serialUser : protocol === "rdp" ? rdpUser : protocol === "telnet" ? telnetUser : user).value.trim(),
-    startCommand: startCommand.value,
+    startCommand: ["ssh", "serial", "telnet"].includes(protocol) ? startCommand.value : "",
     rdpDrives: rdpDrives.checked,
     rdpNoClipboard: !rdpClip.checked,
     auth: auth.value,

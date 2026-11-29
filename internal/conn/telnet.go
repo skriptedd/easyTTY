@@ -34,8 +34,9 @@ const (
 	ttypeIs   = 0
 	ttypeSend = 1
 
-	telnetDialTimeout = 10 * time.Second
-	maxSubneg         = 256 // bytes; longer subnegotiations are dropped
+	telnetDialTimeout  = 10 * time.Second
+	telnetWriteTimeout = 10 * time.Second
+	maxSubneg          = 256 // bytes; longer subnegotiations are dropped
 )
 
 // TelnetConfig says where to connect.
@@ -191,6 +192,13 @@ func (t *TelnetConn) step(b byte) (byte, bool) {
 // negotiate answers WILL/WONT/DO/DONT. Each option is answered only when its
 // state changes, so two sides can never ping-pong forever.
 func (t *TelnetConn) negotiate(cmd, opt byte) {
+	// Sent after the lock is gone: a server that stops reading must not block typing.
+	if reply := t.answer(cmd, opt); reply != nil {
+		_ = t.send(reply) // a broken socket shows up on the next Read
+	}
+}
+
+func (t *TelnetConn) answer(cmd, opt byte) []byte {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	var reply []byte
@@ -231,9 +239,7 @@ func (t *TelnetConn) negotiate(cmd, opt byte) {
 			t.naws = false
 		}
 	}
-	if reply != nil {
-		_ = t.send(reply) // a broken socket shows up on the next Read
-	}
+	return reply
 }
 
 func (t *TelnetConn) subnegotiation(sub []byte) {
@@ -263,6 +269,7 @@ func clampSize(n int) int { return min(max(n, 0), 0xFFFF) }
 func (t *TelnetConn) send(b []byte) error {
 	t.wmu.Lock()
 	defer t.wmu.Unlock()
+	_ = t.conn.SetWriteDeadline(time.Now().Add(telnetWriteTimeout)) // a stalled server fails the write, not the app
 	_, err := t.conn.Write(b)
 	return err
 }

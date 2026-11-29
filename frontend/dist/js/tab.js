@@ -41,6 +41,7 @@ const ECHO_MS = 300; // output this soon after a key press may be its echo
 // A device waiting for an answer: password and login prompts, confirmations, pager.
 const WAITING = /((pass(word|phrase|wort)|user ?name|login)\s*:|\[confirm\]|\[(y(es)?\/no?|j\/n)\]\??|\((y(es)?\/no?|j\/n)\)\??|--more--|\(press enter[^)]*\)|\[[^\]\n]{0,80}\]\s*[?:])\s*$/i; // "[startup-config]?", "[yes/no]:"
 const WAIT_CHECK_MS = 150; // let xterm parse the chunk before reading the last line
+const BROADCAST_KEY_MS = 100; // input this soon after a key press is the user's typing
 const GRAY = "\x1b[90m";
 const RED = "\x1b[31m";
 const RESET = "\x1b[0m";
@@ -225,6 +226,7 @@ export class Tab {
   wireTerminal() {
     const t = this.term;
     t.attachCustomKeyEventHandler((e) => {
+      if (e.type === "keydown" || e.type === "keypress") this.keyAt = performance.now(); // see send()
       if (this.pasting) { // keystrokes would interleave with the pasted lines
         if (e.type === "keydown" && e.key === "Escape") api.CancelPaste(this.id).catch(() => {});
         return false;
@@ -321,8 +323,19 @@ export class Tab {
   /** Keyboard input: to this tab, and with broadcast on to every window of its view. */
   send(d) {
     if (this.waiting) { this.waiting = ""; this.paintState(); }
-    if (this.state === "connected") api.Write(this.id, d).catch(() => {});
+    if (this.state !== "connected") return;
+    api.Write(this.id, d).catch(() => {});
+    // Broadcast only what the user just typed: never a paste (a password from
+    // the clipboard), never xterm's own answers to a device's queries
+    // (cursor position, device attributes), which arrive without a key press.
+    if (this.pastingLocal || performance.now() - (this.keyAt || 0) > BROADCAST_KEY_MS) return;
     for (const t of this.mgr.broadcastTargets(this)) api.Write(t.id, d).catch(() => {});
+  }
+
+  /** A paste into this tab only, also while broadcast is on. */
+  localPaste(text) {
+    this.pastingLocal = true;
+    try { this.term.paste(text); } finally { this.pastingLocal = false; }
   }
 
   menu(x, y) {
@@ -480,7 +493,7 @@ export class Tab {
     if (resume && this.state !== "connected") { toast("Tab ist nicht mehr verbunden – Einfügen nicht fortgesetzt.", "err"); return; }
     if (!text || this.state !== "connected" || this.pasting || this.pasteDialog) return;
     const multi = text.replace(/\r\n?/g, "\n").replace(/\n$/, "").includes("\n");
-    if (!multi && !resume) { this.term.paste(text); return; }
+    if (!multi && !resume) { this.localPaste(text); return; }
     const fastDefault = !resume && !!this.term.modes.bracketedPasteMode;
     let mode = fastDefault ? "fast" : "paced";
     let delay = -1; // backend default from the settings
@@ -493,7 +506,7 @@ export class Tab {
       if (!res || this.state !== "connected") return;
       ({ text, mode, delay, stopOnError } = res);
     }
-    if (mode === "fast") { this.term.paste(text); return; }
+    if (mode === "fast") { this.localPaste(text); return; }
     if (mode === "file") {
       toast("Befehle laufen, die Ausgabe kommt in eine Datei …");
       await this.toFile(() => api.RunSnippetToFile(this.id, "Ausgabe", text), "Ausgabe gespeichert");
@@ -730,6 +743,7 @@ export class Tab {
     this.subs.forEach((off) => off && off());
     this.ro.disconnect();
     clearTimeout(this.hlTimer); // a held word must not reach a disposed terminal
+    clearTimeout(this.waitTimer); // nor a look at its last line
     this.term.dispose();
     this.view.remove();
     this.tabEl.remove();

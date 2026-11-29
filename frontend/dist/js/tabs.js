@@ -340,7 +340,8 @@ export class TabManager {
   broadcastTargets(tab) {
     const g = this.groupOf(tab);
     if (!g?.broadcast) return [];
-    return this.tabs.filter((t) => t !== tab && t.groupId === g.id && t.term && t.state === "connected");
+    // Only windows in sight: a pane hidden behind a zoomed one gets nothing unseen.
+    return this.tabs.filter((t) => t !== tab && t.groupId === g.id && t.term && t.state === "connected" && t.view.classList.contains("active"));
   }
 
   /** Lays out the views: the active tab alone, or its whole group as tiles. */

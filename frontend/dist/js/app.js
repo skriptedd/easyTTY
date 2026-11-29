@@ -308,8 +308,8 @@ async function bulkEdit(folder) {
 
 function rootMenu(x, y) {
   contextMenu(x, y, [
-    { label: "Neue Session…", action: () => newSession("") },
-    { label: "Neuer Ordner…", action: () => newFolder("") },
+    { label: "Neue Session…", action: () => newSession(tree.here()) },
+    { label: "Neuer Ordner…", action: () => newFolder(tree.here()) },
     { label: "Für alle Sessions ändern… (Benutzer, Passwort …)", action: () => bulkEdit(null) },
     "-",
     { label: "📤 Alles exportieren zum Teilen…", action: () => exportShare({ all: true, label: "alle Sessions und Ordner" }) },
@@ -749,8 +749,8 @@ async function main() {
     e.preventDefault();
     contextMenu(e.clientX, e.clientY, SHELLS.map(([v, l]) => ({ label: l, action: () => openLocal(v) })));
   });
-  $("btn-new-session").addEventListener("click", () => newSession(tree.selected?.type === "folder" ? tree.selected.id : ""));
-  $("btn-new-folder").addEventListener("click", () => newFolder(""));
+  $("btn-new-session").addEventListener("click", () => newSession(tree.folderForNew()));
+  $("btn-new-folder").addEventListener("click", () => newFolder(tree.here()));
   $("btn-settings").addEventListener("click", openSettings);
   $("btn-tasks").append(icon("tasks"));
   $("btn-tasks").addEventListener("click", openTasks);

@@ -10,7 +10,7 @@ import { identityPicker } from "./identities.js";
  * store sources in Go): { user, startCommand, keyPath, jumpId: {value, from} | null,
  * password: {from} | null }, from = "Ordner Halle 3" or "Anmeldedaten Admin".
  */
-export function inheritedFor(folderId, folders, selfId = "", identities = [], identityId = "") {
+export function inheritedFor(folderId, folders, selfId = "", identities = [], identityId = "", ownUser = "") {
   const byId = new Map(folders.map((f) => [f.id, f]));
   const ids = new Map(identities.map((i) => [i.id, i]));
   const sources = [];
@@ -28,8 +28,11 @@ export function inheritedFor(folderId, folders, selfId = "", identities = [], id
   for (const src of sources) {
     for (const k of ["user", "startCommand", "keyPath"]) if (!out[k] && src[k]) out[k] = { value: src[k], from: src.from };
     if (!out.jumpId && src.jumpId && src.jumpId !== selfId) out.jumpId = { value: src.jumpId, from: src.from };
-    if (!out.password && src.password) out.password = { from: src.from };
   }
+  // A password only goes with its own user (or a source naming no user), as in Go.
+  const user = ownUser || out.user?.value || "";
+  const pw = sources.find((src) => src.password && (!src.user || src.user === user));
+  if (pw) out.password = { from: pw.from };
   return out;
 }
 

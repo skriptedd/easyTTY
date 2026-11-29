@@ -28,11 +28,19 @@ func TestFolderDefaultsAreInherited(t *testing.T) {
 	rdp, _ := st.SaveSession(Session{Name: "ts", Protocol: ProtocolRDP, Host: "ts01", FolderID: halle.ID})
 
 	got, _ := st.ConnectSession(sw.ID)
-	if got.User != "halle" || got.KeyPath != "C:/k" || got.Auth != AuthKey || got.JumpID != jump.ID || !got.HasPassword {
-		t.Errorf("nearest folder wins per field: %+v", got)
+	if got.User != "halle" || got.KeyPath != "C:/k" || got.Auth != AuthKey || got.JumpID != jump.ID || got.HasPassword {
+		t.Errorf("nearest folder wins per field, no password of another user: %+v", got)
 	}
-	if p, _ := st.Password(sw.ID); p != "geheim" {
-		t.Errorf("folder password: %q", p)
+	// Werk's password belongs to its user "admin", not to "halle" from Halle 3.
+	if p, _ := st.Password(sw.ID); p != "" {
+		t.Errorf("password of another user taken: %q", p)
+	}
+	adm, _ := st.SaveSession(Session{Name: "sw4", Host: "10.0.0.4", FolderID: werk.ID})
+	if p, _ := st.Password(adm.ID); p != "geheim" {
+		t.Errorf("folder password with its own user: %q", p)
+	}
+	if p, _ := st.Password(own.ID); p != "" {
+		t.Errorf("session user root must not get admin's password: %q", p)
 	}
 	if raw, _ := st.Session(sw.ID); raw.User != "" || raw.JumpID != "" {
 		t.Errorf("the stored session must stay as it was: %+v", raw)
@@ -55,7 +63,7 @@ func TestFolderDefaultsAreInherited(t *testing.T) {
 	if got, _ := st.ConnectSession(jump.ID); got.JumpID != "" {
 		t.Errorf("the jump host must not jump through itself: %q", got.JumpID)
 	}
-	if from := st.InheritedFrom(sw.ID); from["user"] != "Ordner Halle 3" || from["password"] != "Ordner Werk" {
+	if from := st.InheritedFrom(adm.ID); from["user"] != "Ordner Werk" || from["password"] != "Ordner Werk" {
 		t.Errorf("inherited from: %v", from)
 	}
 	// a rename keeps the defaults; deleting the jump session drops the inherited jump

@@ -48,6 +48,8 @@ func shareable(s Session) Session {
 	// share holding planted programs (cmd runs the current folder first).
 	out.StartDir = ""
 	out.IdentityID = "" // saved logins are personal and never exported
+	// Commands typed by themselves after the login are never taken from a file.
+	out.StartCommand = ""
 	if out.Auth == AuthKey {
 		out.Auth = AuthAuto // key path is personal; colleagues pick their own
 	}
@@ -129,7 +131,17 @@ func (s *Store) Export(folderIDs, sessionIDs []string, all bool) Bundle {
 // ImportBundle merges a share file: folders are matched by name and parent
 // (so re-importing an update does not duplicate them), sessions already
 // present in the same folder are skipped, IDs and layouts are remapped.
-func (s *Store) ImportBundle(b Bundle) (ImportSummary, error) { return s.importBundle(b, shareable) }
+//
+// Sessions from a file never take logins from local folders or identities
+// (NoInherit): a file with a folder named like a local one ("Halle 3") and a
+// session pointing at the sender's host must not get that folder's password.
+func (s *Store) ImportBundle(b Bundle) (ImportSummary, error) {
+	return s.importBundle(b, func(in Session) Session {
+		out := shareable(in)
+		out.NoInherit = true
+		return out
+	})
+}
 
 // ImportOwn merges sessions from the user's own other tools (SecureCRT):
 // like ImportBundle, but user name and key path stay. Passwords never come along.

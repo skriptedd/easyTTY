@@ -53,7 +53,7 @@ export class SessionTree {
     this.live = new Set(); // session ids with open tabs
     this.filter = "";
     const tags = store.get(TAGS_KEY, []);
-    this.tags = new Set(Array.isArray(tags) ? tags : []); // active tag chips (all must match)
+    this.tags = new Set(Array.isArray(tags) ? tags.filter((t) => typeof t === "string") : []); // active tag chips (all must match)
     this.tagBar = el.parentElement?.querySelector(".tree-tags") || null;
     this.view = store.get(VIEW_KEY) === "groups" ? "groups" : "folders";
     const focus = store.get(FOCUS_KEY, "");
@@ -163,6 +163,8 @@ export class SessionTree {
     this.focusId = id && this.folder(id) ? id : "";
     store.set(FOCUS_KEY, this.focusId);
     if (this.focusId) { this.expanded.add(this.focusId); this.saveExpanded(); }
+    // The zoomed folder has no row of its own: F2, Entf or arrows must not act on it unseen.
+    if (this.selected?.type === "folder" && this.selected.id === this.focusId) this.selected = null;
     this.render();
     this.el.scrollTop = 0;
   }
@@ -269,6 +271,7 @@ export class SessionTree {
         if (this.filtering && !check(f.id)) continue;
         const open = this.filtering ? true : this.expanded.has(f.id);
         const head = this.folderNode(f, depth, open, count(f.id));
+        head.style.scrollMarginTop = top + (depth - 1) * ROW + "px";
         if (!open) { into.append(head); continue; }
         head.classList.add("sticky");
         head.style.top = top + (depth - 1) * ROW + "px";
@@ -278,7 +281,10 @@ export class SessionTree {
         into.append(box);
       }
       for (const s of (kidsS.get(parent) || []).sort(byName)) {
-        if (this.matches(s)) into.append(this.sessionNode(s, depth, false));
+        if (!this.matches(s)) continue;
+        const row = this.sessionNode(s, depth, false);
+        row.style.scrollMarginTop = top + (depth - 1) * ROW + "px"; // stays below the stuck folder heads
+        into.append(row);
       }
     };
     if (rootOpen) walk(focused || "", 1, frag);
@@ -530,13 +536,16 @@ export class SessionTree {
     const sel = this.selected;
     if (sel?.type === "folder" && this.folder(sel.id)) return sel.id;
     if (sel?.type === "session") return this.session(sel.id)?.folderId || "";
-    return "";
+    return this.here();
   }
+
+  /** The folder the tree shows as its top: the zoomed one, else the top level. */
+  here() { return this.view === "folders" ? this.focusId : ""; }
 
   onKey(e) {
     if (e.key === "Escape") { e.preventDefault(); this.handlers.leave?.(); return; }
     if (e.key === "F7") { e.preventDefault(); this.handlers.newFolder?.(this.folderForNew()); return; }
-    if (e.key === "Backspace" && this.focusId) { e.preventDefault(); this.setFocus(this.folder(this.focusId)?.parentId || ""); return; }
+    if (e.key === "Backspace" && this.focusId && this.view === "folders") { e.preventDefault(); this.setFocus(this.folder(this.focusId)?.parentId || ""); return; }
     const sel = this.selected;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); this.moveSelection(e.key === "ArrowDown" ? 1 : -1); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") { e.preventDefault(); this.markAll(); return; }
@@ -606,7 +615,7 @@ export class SessionTree {
       const raw = e.dataTransfer.getData(DRAG_TYPE);
       if (!raw) return;
       e.preventDefault();
-      try { this.dropOn(JSON.parse(raw), "", e.ctrlKey); } catch { /* foreign drag data */ }
+      try { this.dropOn(JSON.parse(raw), this.here(), e.ctrlKey); } catch { /* foreign drag data */ } // empty space = the shown folder
     });
     addEventListener("dragend", () => this.el.classList.remove("drop-root"));
   }
