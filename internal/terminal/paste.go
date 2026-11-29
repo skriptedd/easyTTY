@@ -83,6 +83,7 @@ type PasteProgress struct {
 const (
 	maxMissList   = 100
 	maxErrList    = 50
+	primeTail     = 512 // bytes of earlier output that hold the prompt before the first line
 	maxReplyLines = 6
 )
 
@@ -454,6 +455,11 @@ func (m *Manager) Paste(ctx context.Context, id, text string, opts PasteOptions,
 		return err
 	}
 	w := newEchoWatch()
+	// The prompt the first line is typed after was printed before this paste:
+	// take it from the recent output, or the first '^' column is off by its length.
+	t.tailMu.Lock()
+	w.feed(t.tail[max(0, len(t.tail)-primeTail):])
+	t.tailMu.Unlock()
 	if !t.watch.CompareAndSwap(nil, w) {
 		return ErrPasteBusy
 	}

@@ -187,7 +187,8 @@ async function removeFolder(f) {
     body: h("div", {},
       h("p", {}, `„${f.name}“ enthält ${n} Session${n === 1 ? "" : "s"} (mit Unterordnern):`),
       h("div", { class: "del-list" }, inside.slice(0, 12).map((s) => h("div", {}, s.name)), n > 12 ? h("div", { class: "muted" }, `… und ${n - 12} weitere`) : null),
-      h("p", { class: "hint" }, "„Nur Ordner“: die Sessions wandern eine Ebene nach oben. Beim Mitlöschen gehen auch ihre gespeicherten Passwörter verloren.")),
+      h("p", { class: "hint" }, "„Nur Ordner“: die Sessions wandern eine Ebene nach oben. Beim Mitlöschen gehen auch ihre gespeicherten Passwörter verloren."),
+      f.defaults || f.hasPassword ? h("p", { class: "hint warn-hint" }, "Die Ordner-Vorgaben (Login, Passwort, Startbefehl, Sprung-Host) gehen mit dem Ordner verloren – Sessions, die sie geerbt haben, melden sich danach nicht mehr damit an.") : null),
     foot: [
       h("button", { class: "btn left", onclick: () => close(null) }, "Abbrechen"),
       h("button", { class: "btn", onclick: () => close("keep") }, "Nur Ordner"),

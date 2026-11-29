@@ -1,6 +1,8 @@
 package store
 
 import (
+	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -137,5 +139,52 @@ func TestTelnetSessionAndStartCommand(t *testing.T) {
 	rdp, _ := st.SaveSession(Session{Name: "r", Protocol: ProtocolRDP, Host: "h", StartCommand: "x"})
 	if rdp.StartCommand != "" {
 		t.Error("RDP keeps no start command")
+	}
+}
+
+func TestFileVersionRisesOnlyWithNewLogins(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "s.json")
+	st, err := Open(path, xorProtector{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, _ := st.SaveFolder(Folder{Name: "F"})
+	version := func() int {
+		raw, _ := os.ReadFile(path)
+		var v struct{ Version int }
+		_ = json.Unmarshal(raw, &v)
+		return v.Version
+	}
+	if v := version(); v != 1 {
+		t.Errorf("plain file: version %d, want 1 (0.3.12 can still read it)", v)
+	}
+	if _, err := st.SaveFolderDefaults(f.ID, FolderDefaults{User: "admin"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if v := version(); v != 2 {
+		t.Errorf("with folder defaults: version %d, want 2", v)
+	}
+	if _, err := Open(path, xorProtector{}); err != nil {
+		t.Errorf("this build must read version 2: %v", err)
+	}
+}
+
+func TestInheritedJumpHostMustBeSSH(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "s.json"), xorProtector{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, _ := st.SaveFolder(Folder{Name: "F"})
+	j, _ := st.SaveSession(Session{Name: "j", Host: "j"})
+	if _, err := st.SaveFolderDefaults(f.ID, FolderDefaults{JumpID: j.ID}, nil); err != nil {
+		t.Fatal(err)
+	}
+	s, _ := st.SaveSession(Session{Name: "s", Host: "h", FolderID: f.ID})
+	j.Protocol, j.SerialPort = ProtocolSerial, "COM1"
+	if _, err := st.SaveSession(j); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := st.ConnectSession(s.ID); got.JumpID != "" {
+		t.Errorf("a jump host that became serial is still used: %q", got.JumpID)
 	}
 }

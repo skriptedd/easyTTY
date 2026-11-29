@@ -60,6 +60,7 @@ type TelnetConn struct {
 	weDo       map[byte]bool // options we asked or allowed the server to perform
 	lastCR     bool          // last data byte from the server was a CR (drop the NUL after it)
 	sentCR     bool          // last byte we sent was a lone CR (a following LF is part of it)
+	swallowLF  bool          // a CR ended the last write and went out as CR NUL: drop an LF right after
 	state      int
 	cmd        byte
 	sub        []byte
@@ -277,8 +278,13 @@ func (t *TelnetConn) send(b []byte) error {
 // Write sends typed input: 0xFF is doubled, and a lone CR (Enter) goes out
 // as CR NUL as the protocol wants; CR LF stays as it is.
 func (t *TelnetConn) Write(p []byte) (int, error) {
+	n := len(p) // reported as written, also when a leading LF is dropped
 	out := make([]byte, 0, len(p)+8)
 	t.mu.Lock()
+	if t.swallowLF && len(p) > 0 && p[0] == '\n' {
+		p = p[1:] // CR LF split over two writes: the CR NUL already was the Enter
+	}
+	t.swallowLF = false
 	for _, b := range p {
 		if t.sentCR && b != '\n' {
 			out = append(out, 0)
@@ -291,13 +297,16 @@ func (t *TelnetConn) Write(p []byte) (int, error) {
 	}
 	if t.sentCR { // Enter at the end of this write: finish it now, do not wait for more input
 		out = append(out, 0)
-		t.sentCR = false
+		t.sentCR, t.swallowLF = false, true
 	}
 	t.mu.Unlock()
+	if len(out) == 0 {
+		return n, nil
+	}
 	if err := t.send(out); err != nil {
 		return 0, err
 	}
-	return len(p), nil
+	return n, nil
 }
 
 // Resize reports the new window size once the server asked for it.

@@ -16,6 +16,7 @@ import (
 const (
 	serialLoginWindow = 30 * time.Second // console prompts are answered only this long after connecting
 	serialLoginStep   = 10 * time.Second // after the user name, the password prompt must follow quickly
+	loginNudge        = 1500 * time.Millisecond
 )
 
 var (
@@ -128,7 +129,8 @@ const (
 )
 
 var (
-	cliPrompt   = regexp.MustCompile(`^[\w.\-@:~/()\[\] ]{1,100}[#>$%]\s*$`)
+	// cliPrompt: "sw1#", "sw1(config)#", "user@host:~$", and Huawei/H3C "<sw1>" / "[sw1]".
+	cliPrompt   = regexp.MustCompile(`^([\w.\-@:~/()\[\] ]{1,100}[#>$%]|[<\[][\w.\-@:~/ ]{1,100}[>\]])\s*$`)
 	loginFailed = regexp.MustCompile(`(?i)(login invalid|authentication failed|access denied|login incorrect|bad password)`)
 )
 
@@ -144,8 +146,27 @@ func consoleLogin(ctx context.Context, rw *chanConn, user, pw string, wake bool)
 	var seen []byte
 	sentUser, sentPw := false, false
 	var stepDeadline time.Time
+	nudged := wake
 	for {
-		p, ok := rw.next(ctx)
+		var p []byte
+		var ok bool
+		if nudged {
+			p, ok = rw.next(ctx)
+		} else {
+			// A telnet greeting may have come before this watch started: if the
+			// device stays quiet, one Enter brings its prompt back.
+			nudged = true
+			quiet, cancel := context.WithTimeout(ctx, loginNudge)
+			p, ok = rw.next(quiet)
+			timedOut := quiet.Err() != nil && ctx.Err() == nil
+			cancel()
+			if !ok && timedOut {
+				if _, err := rw.Write([]byte("\r")); err != nil {
+					return loginNone
+				}
+				p, ok = rw.next(ctx)
+			}
+		}
 		if !ok {
 			if sentPw && ctx.Err() != nil {
 				return loginOK // password accepted without complaint, the device just stayed quiet

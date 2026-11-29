@@ -18,7 +18,11 @@ import (
 	"easytty/internal/fsutil"
 )
 
-const fileVersion = 1
+// fileVersion is the newest sessions.json this build reads. A file is written
+// as version 2 only when it holds logins an older easyTTY would drop on its
+// next save (identities, folder defaults, identity references); otherwise 1,
+// so going back to 0.3.12 keeps working.
+const fileVersion = 2
 
 // ErrNotFound is returned when a session or folder id does not exist.
 var ErrNotFound = errors.New("nicht gefunden")
@@ -623,9 +627,32 @@ func importKey(s Session) string {
 	return fmt.Sprintf("%s|%s|%s|%s|%d|%s", s.Name, s.Protocol, s.User, s.Host, s.Port, s.SerialPort)
 }
 
+// neededVersion: 2 as soon as the file holds something version 1 cannot keep.
+func (s snapshot) neededVersion() int {
+	if len(s.Identities) > 0 {
+		return 2
+	}
+	for _, f := range s.Folders {
+		if f.Defaults != nil {
+			return 2
+		}
+	}
+	for _, x := range s.Sessions {
+		if x.IdentityID != "" {
+			return 2
+		}
+	}
+	for k := range s.Secrets {
+		if strings.HasPrefix(k, "folder:") {
+			return 2
+		}
+	}
+	return 1
+}
+
 // commit writes next atomically and swaps it in. Caller holds s.mu.
 func (s *Store) commit(next snapshot) error {
-	next.Version = fileVersion
+	next.Version = next.neededVersion()
 	raw, err := json.MarshalIndent(next, "", "  ")
 	if err != nil {
 		return err

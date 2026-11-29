@@ -7,11 +7,12 @@ import (
 
 	"easytty/internal/automation"
 	"easytty/internal/store"
+	"easytty/internal/terminal"
 )
 
 const (
 	promptNudge     = 1500 * time.Millisecond // no prompt seen yet: one Enter makes the device show it
-	promptWaitLogin = 60 * time.Second        // console or telnet: time for a manual login
+	promptWaitLogin = 25 * time.Second        // console or telnet: time for a manual login; below serialLoginWindow, so an AI run waiting for the tab still gets it
 	promptWaitSSH   = 15 * time.Second        // SSH is logged in already; banners can be slow
 )
 
@@ -32,7 +33,15 @@ func (a *App) runStartCommand(tabID string, s store.Session, strict bool) {
 	if !a.awaitPrompt(tabID, wait) {
 		return
 	}
-	_ = a.Paste(tabID, text+"\n", -1, true) // paced, stops at a rejected line; progress shows in the tab
+	// Someone else (an AI run, a task) may have taken the tab meanwhile: then not.
+	if stream, err := a.terms.Tap(tabID); err != nil {
+		return
+	} else {
+		stream.Close()
+	}
+	if err := a.Paste(tabID, text+"\n", -1, true); err != nil { // paced, stops at a rejected line
+		a.emit(terminal.EventNotify, terminal.Notice{Kind: "err", Message: s.Name + ": Startbefehl nicht gesendet – " + err.Error()})
+	}
 }
 
 // awaitPrompt watches the tab's output for a CLI prompt; after a quiet start

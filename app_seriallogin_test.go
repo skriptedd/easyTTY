@@ -187,3 +187,31 @@ func TestLoginThenCommandsShareReader(t *testing.T) {
 		t.Error("wrong password must fail the run")
 	}
 }
+
+// Telnet: the greeting came before the login watch started; after a quiet
+// moment one Enter brings the prompt back and the login goes through.
+func TestConsoleLoginNudgesWhenTheGreetingWasMissed(t *testing.T) {
+	c := newFakeConsole("local", "admin", "geheim")
+	defer c.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	if r := consoleLogin(ctx, newChanConn(closer{c}), "admin", "geheim", false); r != loginOK {
+		t.Fatalf("result %v", r)
+	}
+	if got := strings.Join(c.typed(), "|"); got != "|admin|geheim" {
+		t.Errorf("typed %q", got)
+	}
+}
+
+func TestCliPromptKnowsHuaweiAndH3C(t *testing.T) {
+	for _, p := range []string{"<HUAWEI>", "[HUAWEI]", "[~HUAWEI-GigabitEthernet0/0/1]", "<H3C>", "sw1#", "sw1(config-if)#"} {
+		if !cliPrompt.MatchString(p) {
+			t.Errorf("%q not seen as a prompt", p)
+		}
+	}
+	for _, p := range []string{"Username:", "Password:", "login:"} {
+		if atPrompt(p) {
+			t.Errorf("%q seen as a prompt", p)
+		}
+	}
+}

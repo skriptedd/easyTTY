@@ -99,6 +99,9 @@ func (b mcpBackend) Sessions() []mcpserver.SessionInfo {
 		if s.Protocol == store.ProtocolSerial || s.Protocol == store.ProtocolTelnet {
 			info.HasCredentials = true
 		} else {
+			if r, err := b.a.store.ConnectSession(s.ID); err == nil {
+				s = r // login fields may come from identities and folders
+			}
 			info.HasCredentials = s.User != "" && (s.HasPassword || s.Auth != store.AuthPassword)
 		}
 		out = append(out, info)

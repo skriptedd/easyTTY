@@ -74,6 +74,20 @@
   blieb der unsichtbare Ordner markiert (Entf/F2 wirkten auf ihn). Markierte Zeilen rutschen
   beim Blättern nicht mehr unter die stehenden Ordnerköpfe.
 - Session-Editor: Host und Benutzer gehen beim Wechsel zwischen SSH, Telnet, RDP mit.
+- Telnet-Anmeldung: Kam „Username:“ schon, bevor easyTTY mitlas (im LAN fast immer), wartete
+  die automatische Anmeldung vergeblich. Jetzt holt nach kurzer Stille ein Enter den Prompt
+  zurück. Enter aus zwei getrennten Schreibvorgängen (CR, dann LF) gab ein doppeltes Enter.
+- Startbefehl erkennt Huawei/H3C-Prompts (`<sw1>`, `[sw1]`), meldet, wenn er nicht gesendet
+  werden konnte, und hält einen Tab höchstens 25 s fest, damit eine KI-Aufgabe ihn danach
+  bekommt. Ein geerbter Sprung-Host, der inzwischen keine SSH-Session mehr ist, wird nicht
+  mehr verwendet.
+- Sicheres Einfügen: Die Spalte der `^`-Markierung war bei der ersten Zeile oft um die Länge
+  des Prompts verschoben (der Prompt stand schon vor dem Einfügen auf dem Schirm).
+- MCP `list_sessions` meldet Zugangsdaten jetzt auch, wenn sie von Anmeldedaten oder Ordnern
+  kommen. Ordner löschen warnt, wenn der Ordner Vorgaben hat.
+- `sessions.json` wird nur dann als Version 2 geschrieben, wenn sie Anmeldedaten oder
+  Ordner-Vorgaben enthält. Ein älteres easyTTY lehnt sie dann ab, statt sie beim nächsten
+  Speichern stillschweigend zu verlieren; ohne die neuen Funktionen bleibt der Weg zurück offen.
 - Hinter den Tag-Chips stand „null“, wenn ein Tag-Filter aktiv war.
 - Rechtsklick auf eine serielle Session bietet „Anmelden“ jetzt auch an, wenn der Login vom
   Ordner kommt.

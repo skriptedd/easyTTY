@@ -132,7 +132,7 @@ func (d snapshot) resolveLogin(s Session) (Session, Inherited, string) {
 			}
 		}
 		// A jump host never jumps through itself.
-		if ssh && out.JumpID == "" && src.jumpID != "" && src.jumpID != s.ID && d.sessionIndex(src.jumpID) >= 0 {
+		if ssh && out.JumpID == "" && src.jumpID != "" && src.jumpID != s.ID && d.isSSHSession(src.jumpID) {
 			out.JumpID, from["jumpId"] = src.jumpID, src.label
 		}
 	}
@@ -148,6 +148,12 @@ func (d snapshot) resolveLogin(s Session) (Session, Inherited, string) {
 		return out, from, src.secretKey
 	}
 	return out, from, ""
+}
+
+// isSSHSession: id names a saved SSH session (a possible jump host).
+func (d snapshot) isSSHSession(id string) bool {
+	i := d.sessionIndex(id)
+	return i >= 0 && (d.Sessions[i].Protocol == ProtocolSSH || d.Sessions[i].Protocol == "")
 }
 
 // passwordSecret is the stored secret a session logs in with (see resolveLogin).

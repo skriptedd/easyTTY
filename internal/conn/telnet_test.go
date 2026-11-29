@@ -140,3 +140,16 @@ func TestTelnetResizeOnlyAfterServerAsked(t *testing.T) {
 		t.Errorf("resize sent %v, want %v", got, want)
 	}
 }
+
+func TestTelnetCRLFSplitOverTwoWrites(t *testing.T) {
+	tc, _, collect := pipeTelnet(t)
+	if n, err := tc.Write([]byte("a\r")); err != nil || n != 2 {
+		t.Fatal(n, err)
+	}
+	if n, err := tc.Write([]byte("\nb")); err != nil || n != 2 {
+		t.Fatalf("write must report the full length: %d %v", n, err)
+	}
+	if got := collect(); !bytes.Equal(got, []byte("a\r\x00b")) {
+		t.Errorf("sent %q, want one Enter", got)
+	}
+}
