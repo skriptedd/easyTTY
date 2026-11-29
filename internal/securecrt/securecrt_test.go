@@ -49,12 +49,13 @@ func TestLoadSessionFolder(t *testing.T) {
 	write(t, dir, "RZ/Nord/__FolderData__.ini", "")
 	write(t, dir, "Alt/telnet-router.ini", iniTelnet)
 	write(t, dir, "Windows/srv01.ini", iniRDP)
+	write(t, dir, "Alt/rlogin.ini", "S:\"Protocol Name\"=RLogin\r\nS:\"Hostname\"=old\r\n")
 
 	r, err := Load(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Sessions) != 3 || len(r.Skipped) != 1 || !strings.Contains(r.Skipped[0], "Telnet") {
+	if len(r.Sessions) != 4 || len(r.Skipped) != 1 || !strings.Contains(r.Skipped[0], "RLogin") {
 		t.Fatalf("sessions %+v skipped %v", r.Sessions, r.Skipped)
 	}
 	byName := map[string]store.Session{}
@@ -64,6 +65,9 @@ func TestLoadSessionFolder(t *testing.T) {
 	ssh := byName["core-sw1"]
 	if ssh.Protocol != store.ProtocolSSH || ssh.Host != "10.0.0.1" || ssh.User != "admin" || ssh.Port != 22 || ssh.KeyPath != "" {
 		t.Errorf("ssh: %+v", ssh)
+	}
+	if tn := byName["telnet-router"]; tn.Protocol != store.ProtocolTelnet || tn.Host != "old-router" || tn.Port != 23 {
+		t.Errorf("telnet: %+v", tn)
 	}
 	ser := byName["console"]
 	if ser.Protocol != store.ProtocolSerial || ser.SerialPort != "COM6" || ser.Baud != 115200 || ser.Parity != "even" || ser.StopBits != "2" {

@@ -380,7 +380,7 @@ async function openSettings() {
 
 /** Sessions dragged onto a device type in the grouped view get that type. */
 async function setGroupOf(ids, groupId) {
-  const proto = ["ssh", "serial", "rdp", "local"].includes(groupId);
+  const proto = ["ssh", "serial", "telnet", "rdp", "local"].includes(groupId);
   let n = 0;
   try {
     for (const id of ids) {

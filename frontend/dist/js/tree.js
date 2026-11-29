@@ -471,7 +471,7 @@ export class SessionTree {
     h("span", { class: "twisty" }),
     // The colour tells the protocol; the icon the device type, else the protocol.
     h("span", { class: "ico", style: color ? { color } : {}, title: type ? null : { rdp: "Remotedesktop", local: "Shell auf diesem PC" }[s.protocol] || null },
-      type ? icon("dev-" + type.icon) : { serial: "⏚", rdp: icon("monitor"), local: "›_" }[s.protocol] || "❯"),
+      type ? icon("dev-" + type.icon) : { serial: "⏚", telnet: "T", rdp: icon("monitor"), local: "›_" }[s.protocol] || "❯"),
     h("span", { class: "label" }, s.name),
     route.length ? h("span", { class: "route", title: route.join("\n") }, "↪") : null,
     this.live.has(s.id) ? h("span", { class: "live", title: "verbunden" }) : null,

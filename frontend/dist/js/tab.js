@@ -269,6 +269,7 @@ export class Tab {
     if (this.local) return shellName(this.local) + " auf diesem PC";
     if (!s) return "SSH " + this.target;
     if (s.protocol === "serial") return `Serial ${s.serialPort} @ ${s.baud}`;
+    if (s.protocol === "telnet") return `Telnet ${s.host}:${s.port || 23} (unverschlüsselt)`;
     if (s.protocol === "local") return shellName(s.shell) + " auf diesem PC" + (s.startDir ? ` (${s.startDir})` : "");
     return `SSH ${s.user ? s.user + "@" : ""}${s.host}:${s.port}`;
   }
@@ -292,14 +293,14 @@ export class Tab {
       ...(this.session || this.local ? [] : [{ label: "💾 Als Session speichern…", action: () => this.mgr.onSaveSession?.(this) }]),
       { label: "Duplizieren", hint: "Alt+D", action: () => this.mgr.duplicate(this.id) },
       // The login may also come from the folder's defaults, so every saved console offers it.
-      ...(this.protocol === "serial" && this.session
+      ...((this.protocol === "serial" || this.protocol === "telnet") && this.session
         ? [{ label: "Anmelden (Benutzer + Passwort senden)", disabled: this.state !== "connected", action: () => api.SerialLogin(this.id).catch((e) => toast(errMsg(e), "err")) }]
         : []),
       ...(this.groupId ? [
         { label: this.mgr.groupOf(this)?.broadcast ? "Eingabe an alle Fenster: aus" : "Eingabe an alle Fenster dieser Ansicht", hint: "Alt+X", action: () => this.mgr.toggleBroadcast(this) },
         { label: "Aus der Ansicht lösen (eigener Tab)", action: () => this.mgr.detach(this.id) },
       ] : []),
-      ...(this.protocol === "serial"
+      ...(this.protocol === "serial" || this.protocol === "telnet"
         ? [{ label: "Break senden", disabled: this.state !== "connected", action: () => api.SendBreak(this.id).catch((e) => toast(errMsg(e), "err")) }]
         : []),
       { label: "SFTP-Browser", hint: "Alt+B", action: () => this.toggleSftp(), disabled: this.protocol !== "ssh" },

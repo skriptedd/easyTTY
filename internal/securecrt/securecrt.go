@@ -22,7 +22,7 @@ import (
 type Result struct {
 	Folders  []store.Folder  // IDs are local to the result, ParentID links them
 	Sessions []store.Session // FolderID refers to Folders
-	Skipped  []string        // "name (Telnet)" …
+	Skipped  []string        // "name (RLogin)" …
 }
 
 // values are the settings of one session (name → raw value).
@@ -120,6 +120,11 @@ func (b *builder) add(path []string, name string, v values, hex bool) {
 		if key := strings.TrimSpace(strings.SplitN(v["Identity Filename V2"], "::", 2)[0]); key != "" && !isNetworkPath(key) {
 			s.KeyPath, s.Auth = key, store.AuthKey
 		}
+	case proto == "telnet":
+		s.Protocol = store.ProtocolTelnet
+		s.Host = strings.TrimSpace(v["Hostname"])
+		s.User = strings.TrimSpace(v["Username"])
+		s.Port = num("Port", 23)
 	case proto == "rdp":
 		s.Protocol = store.ProtocolRDP
 		s.Host = strings.TrimSpace(v["Hostname"])

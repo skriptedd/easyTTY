@@ -2,6 +2,7 @@ package store
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -92,5 +93,41 @@ func TestFolderDefaultsRejectBadJump(t *testing.T) {
 	got, err := st.SaveFolderDefaults(f.ID, FolderDefaults{User: "  "}, nil)
 	if err != nil || got.Defaults != nil {
 		t.Errorf("empty defaults are removed: %+v %v", got, err)
+	}
+}
+
+func TestTelnetSessionAndStartCommand(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "s.json"), xorProtector{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, _ := st.SaveFolder(Folder{Name: "Altbestand"})
+	if _, err := st.SaveFolderDefaults(f.ID, FolderDefaults{User: "admin", StartCommand: " terminal length 0 \r\n\n show clock "}, nil); err != nil {
+		t.Fatal(err)
+	}
+	tn, err := st.SaveSession(Session{Name: "c2950", Protocol: ProtocolTelnet, Host: "10.0.0.9", FolderID: f.ID, KeyPath: "x", Auth: AuthKey})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tn.Port != 23 || tn.KeyPath != "" || tn.Auth != "" {
+		t.Errorf("telnet defaults: %+v", tn)
+	}
+	got, _ := st.ConnectSession(tn.ID)
+	if got.User != "admin" || got.StartCommand != "terminal length 0\nshow clock" {
+		t.Errorf("telnet inherits login and start command: %q %q", got.User, got.StartCommand)
+	}
+	own, _ := st.SaveSession(Session{Name: "sw", Host: "h", FolderID: f.ID, StartCommand: "enable"})
+	if got, _ := st.ConnectSession(own.ID); got.StartCommand != "enable" {
+		t.Errorf("own start command wins: %q", got.StartCommand)
+	}
+	if _, err := st.SaveSession(Session{Name: "x", Host: "h", StartCommand: strings.Repeat("a", MaxStartCommand+1)}); err == nil {
+		t.Error("overlong start command accepted")
+	}
+	if _, err := st.SaveSession(Session{Name: "t", Protocol: ProtocolTelnet}); err == nil {
+		t.Error("telnet without host accepted")
+	}
+	rdp, _ := st.SaveSession(Session{Name: "r", Protocol: ProtocolRDP, Host: "h", StartCommand: "x"})
+	if rdp.StartCommand != "" {
+		t.Error("RDP keeps no start command")
 	}
 }

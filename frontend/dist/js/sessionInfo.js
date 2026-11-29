@@ -8,6 +8,6 @@ export const shellName = (shell) => (SHELLS.find(([v]) => v === shell) || SHELLS
 export function sessionHow(s, { withPort = false } = {}) {
   if (s.protocol === "serial") return s.serialPort;
   if (s.protocol === "local") return shellName(s.shell) + " lokal";
-  const defPort = s.protocol === "rdp" ? 3389 : 22;
+  const defPort = s.protocol === "rdp" ? 3389 : s.protocol === "telnet" ? 23 : 22;
   return (s.user ? s.user + "@" : "") + s.host + (withPort && s.port && s.port !== defPort ? ":" + s.port : "");
 }

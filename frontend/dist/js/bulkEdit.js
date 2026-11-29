@@ -66,7 +66,7 @@ export function editManySessions(folder, tree) {
   function update() {
     const list = inScope(tree, folderId, recursive.checked);
     const by = (p) => list.filter((s) => (s.protocol || "ssh") === p).length;
-    const parts = [["SSH", by("ssh")], ["Seriell", by("serial")], ["RDP", by("rdp")], ["Lokal", by("local")]].filter(([, n]) => n).map(([l, n]) => `${n} ${l}`);
+    const parts = [["SSH", by("ssh")], ["Seriell", by("serial")], ["Telnet", by("telnet")], ["RDP", by("rdp")], ["Lokal", by("local")]].filter(([, n]) => n).map(([l, n]) => `${n} ${l}`);
     count.textContent = `Betrifft ${list.length} Session${list.length === 1 ? "" : "s"}${parts.length ? ` (${parts.join(", ")})` : ""}. Nur angehakte Felder werden geändert.`;
     okBtn.disabled = !list.length || !rows.some((r) => r.checked);
   }

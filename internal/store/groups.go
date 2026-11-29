@@ -29,6 +29,7 @@ var protocolGroups = []DeviceGroup{
 	{ID: ProtocolSerial, Name: "Seriell", Color: "#ff9f43"},
 	{ID: ProtocolRDP, Name: "Remotedesktop", Color: "#a68bff"},
 	{ID: ProtocolLocal, Name: "Lokale Shell", Color: "#ff8ad8"},
+	{ID: ProtocolTelnet, Name: "Telnet", Color: "#ffd166"},
 }
 
 // oldProtocolColors were the defaults of 0.3.12; still stored, they move to

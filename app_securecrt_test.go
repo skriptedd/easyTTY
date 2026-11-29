@@ -36,7 +36,7 @@ func TestImportSecureCRTIntoOwnFolder(t *testing.T) {
 	}
 
 	r, err := a.importSecureCRT(src)
-	if err != nil || r.Imported != 2 || len(r.Skipped) != 1 {
+	if err != nil || r.Imported != 3 || len(r.Skipped) != 0 {
 		t.Fatalf("%+v %v", r, err)
 	}
 	tree := st.Tree()
@@ -62,7 +62,7 @@ func TestImportSecureCRTIntoOwnFolder(t *testing.T) {
 	}
 
 	again, err := a.importSecureCRT(src)
-	if err != nil || again.Imported != 0 || again.Existing != 2 {
+	if err != nil || again.Imported != 0 || again.Existing != 3 {
 		t.Errorf("second import must not duplicate: %+v %v", again, err)
 	}
 }

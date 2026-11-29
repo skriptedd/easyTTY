@@ -19,7 +19,7 @@ SFTP and RDP in one app. The user interface and the documentation are in German.
 
 | | |
 |---|---|
-| **Verbinden** | SSH, serielle Konsole, Konsolenserver, RDP als Tab, Quick Connect |
+| **Verbinden** | SSH, Telnet, serielle Konsole, Konsolenserver, RDP als Tab, Quick Connect |
 | **Ordnen** | Sessions in Ordnern, Farbe nach Protokoll, Icon nach Gerätetyp, Notizen, Suche, „Zuletzt verwendet“ |
 | **Arbeiten** | Tabs, Fenster-Layouts als Blöcke in der Tableiste, sicheres Einfügen ganzer Configs |
 | **Dateien** | SFTP-Browser, Firmware-Server für Switche (HTTP, TFTP, SCP/SFTP) |
@@ -69,6 +69,8 @@ Aus SecureCRT kommst du genauso, siehe Einstellungen → „Aus anderen Programm
 - **SSH**: Passwort, Keyboard-Interactive, Schlüsseldatei mit Passphrase, Windows-OpenSSH-Agent, Standard-Keys (`~/.ssh/id_*`).
 - **Sprung-Host und Port-Weiterleitungen**: eine gespeicherte SSH-Session als Sprung-Host (wie `ssh -J`, bis zu drei hintereinander) und lokale Weiterleitungen auf `127.0.0.1` (wie `ssh -L`).
 - **Hostkeys**: Trust-on-first-use mit Fingerprint-Dialog, deutliche Warnung bei geändertem Schlüssel mit Anzeige des alten Schlüssels.
+- **Telnet**: für alte Geräte und Konsolenserver, mit automatischer Anmeldung wie an der seriellen Konsole. Unverschlüsselt, daher nur im eigenen Netz.
+- **Startbefehl**: pro Session oder Ordner, z. B. `terminal length 0`. Wird nach dem Login getippt, sobald der Prompt da ist.
 - **Serial**: COM-Port, Baud, Datenbits, Parität, Stoppbits, Break. Erkennt typische Konsolenkabel und sendet nach dem Öffnen auf Wunsch ein Enter.
 - **Konsolenserver und alte Geräte** (Opengear, Avocent, Lantronix): Port im Benutzernamen, zum Beispiel `admin:6`. Alte Verfahren wie CBC und SHA-1 kommen nur zum Zug, wenn der Server nichts Neueres kann.
 - **RDP**: läuft als Tab in easyTTY mit dem Remotedesktop-Steuerelement von Windows. Auflösung folgt dem Tab, Zwischenablage für die aktive Session (pro Session abschaltbar), auf Wunsch lokale Laufwerke. Rechtsklick auf die Session öffnet stattdessen mstsc.

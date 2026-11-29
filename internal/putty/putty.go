@@ -33,7 +33,7 @@ func DecodeName(raw string) string {
 	return raw
 }
 
-// Convert maps one PuTTY session; ok=false for unsupported ones (telnet, raw, defaults).
+// Convert maps one PuTTY session; ok=false for unsupported ones (raw, rlogin, defaults).
 func Convert(rawName string, v Values) (store.Session, bool) {
 	name := DecodeName(rawName)
 	if name == "Default Settings" {
@@ -66,6 +66,18 @@ func Convert(rawName string, v Values) (store.Session, bool) {
 		}
 		if ka := v.num("PingIntervalSecs"); ka > 0 {
 			s.KeepAlive = ka
+		}
+	case "telnet":
+		host := v.str("HostName")
+		if at := strings.LastIndex(host, "@"); at >= 0 {
+			s.User, host = host[:at], host[at+1:]
+		}
+		if host == "" {
+			return store.Session{}, false
+		}
+		s.Protocol, s.Host, s.Port = store.ProtocolTelnet, host, v.num("PortNumber")
+		if u := v.str("UserName"); u != "" {
+			s.User = u
 		}
 	case "serial":
 		s.Protocol = store.ProtocolSerial

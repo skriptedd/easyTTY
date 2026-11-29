@@ -32,10 +32,18 @@ func TestConvertSerial(t *testing.T) {
 	}
 }
 
+func TestConvertTelnet(t *testing.T) {
+	s, ok := Convert("old%20sw", Values{"Protocol": "telnet", "HostName": "admin@10.0.0.9", "PortNumber": uint64(2323)})
+	if !ok || s.Protocol != store.ProtocolTelnet || s.Host != "10.0.0.9" || s.User != "admin" || s.Port != 2323 || s.Name != "old sw" {
+		t.Fatalf("got %+v %v", s, ok)
+	}
+}
+
 func TestConvertSkips(t *testing.T) {
 	for name, v := range map[string]Values{
 		"Default%20Settings": {"HostName": "h"},
-		"telnet":             {"Protocol": "telnet", "HostName": "h"},
+		"raw":                {"Protocol": "raw", "HostName": "h"},
+		"telnet-nohost":      {"Protocol": "telnet"},
 		"nohost":             {"Protocol": "ssh"},
 	} {
 		if _, ok := Convert(name, v); ok {

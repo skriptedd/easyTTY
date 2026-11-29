@@ -185,6 +185,22 @@ export async function editSession(initial, folders, sessions = []) {
     s.protocol === "serial" && s.hasPassword ? h("label", { class: "check full" }, serialClearPw, "Gespeichertes Passwort entfernen") : null,
     h("div", { class: "full hint" }, "Nach dem Verbinden tippt easyTTY bei „Username:“/„login:“ den Benutzer und beim folgenden „Password:“ das Passwort (verschlüsselt gespeichert). Nur in den ersten 30 Sekunden – ein späteres „Password:“ (z. B. nach enable) bekommt es nie. Nach einem Timeout: Tab-Rechtsklick → „Anmelden“."),
   );
+  // Telnet: host, port and the login at the device's prompt (like a console).
+  const isTelnet = s.protocol === "telnet";
+  const telnetHost = h("input", { value: isTelnet ? s.host || "" : "", placeholder: "10.0.0.1 oder host.example", spellcheck: "false" });
+  const telnetPort = h("input", { value: isTelnet ? s.port || 23 : 23, type: "number", min: 1, max: 65535 });
+  const telnetUser = h("input", { value: isTelnet ? s.user || "" : "", placeholder: "z. B. admin", spellcheck: "false" });
+  const telnetPw = h("input", { type: "password", placeholder: isTelnet && s.hasPassword ? "gespeichert – leer lassen zum Behalten" : "optional" });
+  const telnetClearPw = h("input", { type: "checkbox" });
+  const telnetBox = h("div", { class: "grid full" },
+    field("Host", telnetHost), field("Port", telnetPort),
+    field("Benutzer", telnetUser), field("Passwort", telnetPw),
+    isTelnet && s.hasPassword ? h("label", { class: "check full" }, telnetClearPw, "Gespeichertes Passwort entfernen") : null,
+    h("div", { class: "full hint warn-hint" }, "Telnet überträgt alles unverschlüsselt, auch das Passwort. Nur für alte Geräte und Konsolenserver im eigenen Netz. Benutzer und Passwort tippt easyTTY wie bei der seriellen Konsole bei „Username:“ und „Password:“ in den ersten 30 Sekunden."),
+  );
+  // Start command: typed once the device shows its prompt (SSH, serial, telnet).
+  const startCommand = h("textarea", { rows: 2, spellcheck: "false", placeholder: "z. B. terminal length 0  (eine Zeile pro Befehl)" }, s.startCommand || "");
+  const startRow = field("Startbefehl – nach dem Login, sobald der Prompt da ist (Zeile für Zeile, hält bei abgelehnter Zeile an)", startCommand, "full");
   const rdpBox = h("div", { class: "grid full" },
     field("Host", rdpHost), field("Port", rdpPort),
     field("Benutzer", rdpUser), field("Passwort", rdpPw),
@@ -203,22 +219,26 @@ export async function editSession(initial, folders, sessions = []) {
   );
   // Folder defaults: what an empty field would take, shown as its placeholder.
   const noInherit = h("input", { type: "checkbox", checked: !!s.noInherit });
-  const inheritRow = h("label", { class: "check full" }, noInherit, "Ordner-Vorgaben nicht verwenden (Benutzer, Passwort, Schlüssel, Sprung-Host)");
-  const base = { user: user.placeholder, password: password.placeholder, keyPath: keyPath.placeholder, serialUser: serialUser.placeholder, serialPw: serialPw.placeholder, jump: "Direkt verbinden" };
+  const inheritRow = h("label", { class: "check full" }, noInherit, "Ordner-Vorgaben nicht verwenden (Benutzer, Passwort, Startbefehl, Schlüssel, Sprung-Host)");
+  const base = { user: user.placeholder, password: password.placeholder, keyPath: keyPath.placeholder, serialUser: serialUser.placeholder, serialPw: serialPw.placeholder,
+    telnetUser: telnetUser.placeholder, telnetPw: telnetPw.placeholder, startCommand: startCommand.placeholder, jump: "Direkt verbinden" };
   const paintInherited = () => {
     const inh = noInherit.checked ? {} : inheritedFor(folder.value, folders, s.id || "");
     const from = (x) => ` (Ordner ${x.from})`;
     user.placeholder = inh.user ? `geerbt: ${inh.user.value}${from(inh.user)}` : base.user;
     serialUser.placeholder = inh.user ? `geerbt: ${inh.user.value}${from(inh.user)}` : base.serialUser;
+    telnetUser.placeholder = inh.user ? `geerbt: ${inh.user.value}${from(inh.user)}` : base.telnetUser;
+    startCommand.placeholder = inh.startCommand ? `geerbt${from(inh.startCommand)}: ${inh.startCommand.value.replace(/\n/g, " · ")}` : base.startCommand;
     if (!s.hasPassword) {
       password.placeholder = inh.password ? `geerbt aus Ordner ${inh.password.from}` : base.password;
       serialPw.placeholder = inh.password ? `geerbt aus Ordner ${inh.password.from}` : base.serialPw;
+      telnetPw.placeholder = inh.password ? `geerbt aus Ordner ${inh.password.from}` : base.telnetPw;
     }
     keyPath.placeholder = inh.keyPath ? `geerbt: ${inh.keyPath.value}${from(inh.keyPath)}` : base.keyPath;
     const j = inh.jumpId && sessions.find((x) => x.id === inh.jumpId.value);
     jump.options[0].textContent = j ? `Vom Ordner ${inh.jumpId.from}: ${j.name}` : base.jump;
     const any = Object.values(inheritedFor(folder.value, folders, s.id || "")).some(Boolean);
-    inheritRow.style.display = any && (protocol === "ssh" || protocol === "serial") ? "" : "none";
+    inheritRow.style.display = any && ["ssh", "serial", "telnet"].includes(protocol) ? "" : "none";
   };
   folder.addEventListener("change", paintInherited);
   noInherit.addEventListener("change", paintInherited);
@@ -226,6 +246,7 @@ export async function editSession(initial, folders, sessions = []) {
   const seg = h("div", { class: "seg" },
     h("button", { type: "button", "data-p": "ssh" }, "SSH"),
     h("button", { type: "button", "data-p": "serial" }, "Serial"),
+    h("button", { type: "button", "data-p": "telnet" }, "Telnet"),
     h("button", { type: "button", "data-p": "rdp" }, "RDP"),
     h("button", { type: "button", "data-p": "local" }, "Lokal"),
   );
@@ -235,6 +256,8 @@ export async function editSession(initial, folders, sessions = []) {
     serialBox.style.display = protocol === "serial" ? "" : "none";
     rdpBox.style.display = protocol === "rdp" ? "" : "none";
     localBox.style.display = protocol === "local" ? "" : "none";
+    telnetBox.style.display = protocol === "telnet" ? "" : "none";
+    startRow.style.display = ["ssh", "serial", "telnet"].includes(protocol) ? "" : "none";
     logRow.style.display = protocol === "rdp" ? "none" : "";
     sshBox.querySelector(".key-row").style.display = auth.value === "key" ? "" : "none";
     group.refresh();
@@ -250,9 +273,10 @@ export async function editSession(initial, folders, sessions = []) {
     name: name.value.trim(),
     folderId: folder.value,
     protocol,
-    host: (protocol === "rdp" ? rdpHost : host).value.trim(),
-    port: protocol === "rdp" ? parseInt(rdpPort.value, 10) || 3389 : parseInt(port.value, 10) || 22,
-    user: (protocol === "serial" ? serialUser : protocol === "rdp" ? rdpUser : user).value.trim(),
+    host: (protocol === "rdp" ? rdpHost : protocol === "telnet" ? telnetHost : host).value.trim(),
+    port: protocol === "rdp" ? parseInt(rdpPort.value, 10) || 3389 : protocol === "telnet" ? parseInt(telnetPort.value, 10) || 23 : parseInt(port.value, 10) || 22,
+    user: (protocol === "serial" ? serialUser : protocol === "rdp" ? rdpUser : protocol === "telnet" ? telnetUser : user).value.trim(),
+    startCommand: startCommand.value,
     rdpDrives: rdpDrives.checked,
     rdpNoClipboard: !rdpClip.checked,
     auth: auth.value,
@@ -280,6 +304,10 @@ export async function editSession(initial, folders, sessions = []) {
       if (s.hasPassword && serialClearPw.checked) return "";
       return serialPw.value ? serialPw.value : null;
     }
+    if (protocol === "telnet") {
+      if (isTelnet && s.hasPassword && telnetClearPw.checked) return "";
+      return telnetPw.value ? telnetPw.value : null;
+    }
     if (protocol === "rdp") {
       if (isRdp && s.hasPassword && rdpClearPw.checked) return "";
       return rdpPw.value ? rdpPw.value : null;
@@ -306,7 +334,7 @@ export async function editSession(initial, folders, sessions = []) {
       body: h("div", { class: "grid" },
         h("label", { class: "field" }, h("span", {}, "Name"), name, nameHint), field("Ordner", folder),
         h("div", { class: "field full" }, h("span", {}, "Protokoll"), seg),
-        sshBox, serialBox, rdpBox, localBox, inheritRow,
+        sshBox, serialBox, telnetBox, rdpBox, localBox, startRow, inheritRow,
         logRow,
         field("Gerätetyp (Icon im Baum – die Farbe kommt vom Protokoll)", group.el, "full"),
         field("Tags (mit Komma getrennt – filtern den Baum über alle Ordner)", tags.el, "full"),

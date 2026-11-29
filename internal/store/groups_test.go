@@ -61,7 +61,7 @@ func TestCleanDeviceGroups(t *testing.T) {
 	if got[4].Color != "#a68bff" {
 		t.Errorf("broken colour falls back to the default: %+v", got[4])
 	}
-	if len(got) != 6 || got[5].ID != ProtocolLocal {
+	if len(got) != 7 || got[5].ID != ProtocolLocal || got[6].ID != ProtocolTelnet {
 		t.Fatalf("missing protocol group not appended: %+v", got)
 	}
 }

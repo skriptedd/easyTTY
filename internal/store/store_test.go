@@ -65,7 +65,7 @@ func TestSaveSessionRejectsInvalid(t *testing.T) {
 		{Protocol: ProtocolSerial, SerialPort: "COM1", Parity: "weird"},
 		{Protocol: ProtocolSerial, SerialPort: "COM1", StopBits: "3"},
 		{Protocol: ProtocolSerial, SerialPort: "COM1", DataBits: 9},
-		{Protocol: "telnet", Host: "x"},
+		{Protocol: "rlogin", Host: "x"},
 		{Host: "x", KeepAlive: -1},
 		{Host: "x", FolderID: "missing"},
 	}

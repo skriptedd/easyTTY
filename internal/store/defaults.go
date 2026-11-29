@@ -12,27 +12,45 @@ import (
 // it from the nearest folder above that has it (like groups in Termius).
 // The folder's password is a secret like a session's (key folderSecret).
 type FolderDefaults struct {
-	User    string `json:"user,omitempty"`
-	KeyPath string `json:"keyPath,omitempty"` // SSH only
-	JumpID  string `json:"jumpId,omitempty"`  // SSH only
+	User string `json:"user,omitempty"`
+	// StartCommand is typed after connecting (SSH, serial, telnet), see Session.StartCommand.
+	StartCommand string `json:"startCommand,omitempty"`
+	KeyPath      string `json:"keyPath,omitempty"` // SSH only
+	JumpID       string `json:"jumpId,omitempty"`  // SSH only
 }
 
 func (d FolderDefaults) clean() FolderDefaults {
-	return FolderDefaults{User: strings.TrimSpace(d.User), KeyPath: strings.TrimSpace(d.KeyPath), JumpID: strings.TrimSpace(d.JumpID)}
+	return FolderDefaults{User: strings.TrimSpace(d.User), StartCommand: cleanCommand(d.StartCommand),
+		KeyPath: strings.TrimSpace(d.KeyPath), JumpID: strings.TrimSpace(d.JumpID)}
 }
 
 func (d FolderDefaults) empty() bool { return d == FolderDefaults{} }
+
+// cleanCommand trims every line of a start command and drops empty ones.
+func cleanCommand(c string) string {
+	var lines []string
+	for _, l := range strings.Split(strings.ReplaceAll(c, "\r", ""), "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			lines = append(lines, l)
+		}
+	}
+	return strings.Join(lines, "\n")
+}
 
 // folderSecret is the key of a folder's password in Secrets (session IDs never contain ':').
 func folderSecret(id string) string { return "folder:" + id }
 
 // inherits reports whether folder defaults apply to s at all.
 func inherits(s Session) bool {
-	return !s.NoInherit && (s.Protocol == ProtocolSSH || s.Protocol == ProtocolSerial || s.Protocol == "")
+	switch s.Protocol {
+	case ProtocolSSH, ProtocolSerial, ProtocolTelnet, "":
+		return !s.NoInherit
+	}
+	return false
 }
 
 // Inherited says where the values a session takes from its folders come from:
-// field ("user", "password", "keyPath", "jumpId") → folder name.
+// field ("user", "password", "startCommand", "keyPath", "jumpId") → folder name.
 type Inherited map[string]string
 
 // resolve fills the empty login fields of s from the folders above it and
@@ -43,7 +61,7 @@ func (d snapshot) resolve(s Session) (Session, Inherited) {
 		return s, from
 	}
 	out := s
-	ssh := s.Protocol != ProtocolSerial
+	ssh := s.Protocol == ProtocolSSH || s.Protocol == ""
 	needPw := d.Secrets[s.ID] == ""
 	for id, n := s.FolderID, 0; id != "" && n < 100; n++ {
 		i := d.folderIndex(id)
@@ -55,6 +73,9 @@ func (d snapshot) resolve(s Session) (Session, Inherited) {
 			def := *f.Defaults
 			if out.User == "" && def.User != "" {
 				out.User, from["user"] = def.User, f.Name
+			}
+			if out.StartCommand == "" && def.StartCommand != "" {
+				out.StartCommand, from["startCommand"] = def.StartCommand, f.Name
 			}
 			if ssh && out.KeyPath == "" && def.KeyPath != "" {
 				out.KeyPath, from["keyPath"] = def.KeyPath, f.Name
@@ -134,6 +155,9 @@ func (s *Store) SaveFolderDefaults(id string, d FolderDefaults, password *string
 	d = d.clean()
 	if strings.ContainsAny(d.User, "\r\n") {
 		return Folder{}, errors.New("Benutzer ungültig")
+	}
+	if len(d.StartCommand) > MaxStartCommand {
+		return Folder{}, fmt.Errorf("Startbefehl ist zu lang (höchstens %d Zeichen)", MaxStartCommand)
 	}
 	var enc string
 	if password != nil && *password != "" {

@@ -64,6 +64,14 @@ func (a *App) openHeadless(ctx context.Context, sessionID string) (automation.Ta
 			return automation.Target{}, fmt.Errorf("%s nicht zu öffnen (in einem Tab offen?): %w", s.SerialPort, err)
 		}
 		c = sc
+	case store.ProtocolTelnet:
+		dctx, cancel := context.WithTimeout(ctx, headlessTimeout)
+		tc, err := conn.DialTelnet(dctx, conn.TelnetConfig{Host: s.Host, Port: s.Port, Cols: headlessCols, Rows: headlessRows})
+		cancel()
+		if err != nil {
+			return automation.Target{}, err
+		}
+		c = tc
 	case store.ProtocolSSH:
 		pw, _ := a.store.Password(s.ID)
 		d := conn.Dialer{
@@ -87,7 +95,7 @@ func (a *App) openHeadless(ctx context.Context, sessionID string) (automation.Ta
 		}
 		c = sc
 	case store.ProtocolRDP:
-		return automation.Target{}, fmt.Errorf("%s ist eine RDP-Session – Befehle gehen nur über SSH oder Seriell", s.Name)
+		return automation.Target{}, fmt.Errorf("%s ist eine RDP-Session – Befehle gehen nur über SSH, Telnet oder Seriell", s.Name)
 	case store.ProtocolLocal:
 		return automation.Target{}, fmt.Errorf("%s ist eine lokale Shell – Aufgaben laufen nur auf Geräten (SSH oder Seriell)", s.Name)
 	default:

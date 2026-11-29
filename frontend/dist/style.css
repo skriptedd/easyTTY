@@ -890,3 +890,4 @@ kbd {
 .tabviews.grid .tabview.broadcast { border-color: var(--warn); }
 .tabviews.grid .tabview.broadcast.focused { box-shadow: 0 0 0 1px var(--warn); }
 .tabviews.grid .tabview.broadcast .pane-label::after { content: "EINGABE AN ALLE"; margin-left: auto; color: var(--warn); font-size: 10.5px; letter-spacing: .6px; font-weight: 600; }
+.hint.warn-hint { color: var(--warn); }

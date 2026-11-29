@@ -96,7 +96,7 @@ func (b mcpBackend) Sessions() []mcpserver.SessionInfo {
 			continue // no terminal, or this PC itself: nothing an AI may run there
 		}
 		info := mcpserver.SessionInfo{ID: s.ID, Name: s.Name, Folder: b.folderPath(tree, s.FolderID), Protocol: s.Protocol, Target: target(s)}
-		if s.Protocol == store.ProtocolSerial {
+		if s.Protocol == store.ProtocolSerial || s.Protocol == store.ProtocolTelnet {
 			info.HasCredentials = true
 		} else {
 			info.HasCredentials = s.User != "" && (s.HasPassword || s.Auth != store.AuthPassword)

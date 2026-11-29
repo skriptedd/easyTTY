@@ -4,6 +4,16 @@
 
 ### Neu
 
+- Telnet als Protokoll für alte Switche und Konsolenserver: Host, Port (23), Benutzer und
+  Passwort, die easyTTY wie bei der seriellen Konsole bei „Username:“/„Password:“ einträgt.
+  Fenstergröße und Terminaltyp werden ausgehandelt, Break geht als Telnet-BRK. Läuft auch in
+  Aufgaben und über MCP. PuTTY- und SecureCRT-Import übernehmen Telnet-Sessions jetzt, statt
+  sie zu überspringen. Der Editor warnt, dass Telnet unverschlüsselt ist; Farbe gelb.
+- Startbefehl pro Session oder als Ordner-Vorgabe (z. B. `terminal length 0`): Nach dem Login
+  wartet easyTTY auf den Prompt und tippt die Zeilen wie beim sicheren Einfügen, hält an einer
+  abgelehnten Zeile an. Bei Konsole und Telnet nur, wenn wirklich ein Prompt kommt (nichts
+  landet in „Username:“), höchstens eine Minute lang.
+
 - In einen Ordner hineinzoomen: Doppelklick oder Enter auf einen Ordner zeigt nur noch seinen
   Inhalt, oben steht der Pfad (Alle › Werk Nord › Halle 3) mit der Zahl der Sessions. Ein
   Klick auf einen Teil des Pfads oder die Rücktaste geht zurück, Sessions lassen sich auf den

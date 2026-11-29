@@ -121,20 +121,31 @@ func (a *App) startDial(tabID string, s store.Session, cols, rows int) {
 			_ = a.terms.Close(tabID)
 			return
 		}
-		if s.Protocol == store.ProtocolSerial {
+		switch s.Protocol {
+		case store.ProtocolSerial, store.ProtocolTelnet:
 			time.Sleep(serialWakeDelay)
+			// A console only prints its prompt after a keystroke; telnet servers greet by themselves.
+			wake := s.Protocol == store.ProtocolSerial && a.GetSettings().SerialWake
 			if pw, _ := a.store.Password(s.ID); s.User != "" || pw != "" {
 				// The login watcher sends the wake-up Enter itself, so it sees the prompt.
-				go a.serialLogin(tabID, s, a.GetSettings().SerialWake)
-			} else if a.GetSettings().SerialWake {
-				// A console only prints its prompt after a keystroke; send one Enter.
+				go func() {
+					a.serialLogin(tabID, s, wake)
+					a.runStartCommand(tabID, s, true)
+				}()
+			} else {
+				if wake {
+					_ = a.terms.Write(tabID, []byte("\r"))
+				}
+				go a.runStartCommand(tabID, s, true)
+			}
+		case store.ProtocolSSH:
+			if a.GetSettings().SSHWake {
+				// Some devices (consoles behind a terminal server, "Press RETURN")
+				// stay silent after the login until a key comes.
+				time.Sleep(serialWakeDelay)
 				_ = a.terms.Write(tabID, []byte("\r"))
 			}
-		} else if s.Protocol == store.ProtocolSSH && a.GetSettings().SSHWake {
-			// Some devices (consoles behind a terminal server, "Press RETURN")
-			// stay silent after the login until a key comes.
-			time.Sleep(serialWakeDelay)
-			_ = a.terms.Write(tabID, []byte("\r"))
+			go a.runStartCommand(tabID, s, false)
 		}
 	}()
 }
@@ -163,6 +174,8 @@ func (a *App) open(ctx context.Context, tabID string, s store.Session, cols, row
 		return conn.OpenSerial(conn.SerialConfig{Port: s.SerialPort, Baud: s.Baud, DataBits: s.DataBits, Parity: s.Parity, StopBits: s.StopBits})
 	case store.ProtocolLocal:
 		return conn.OpenLocal(conn.LocalConfig{Shell: s.Shell, Dir: s.StartDir, Home: a.home, Cols: cols, Rows: rows})
+	case store.ProtocolTelnet:
+		return conn.DialTelnet(ctx, conn.TelnetConfig{Host: s.Host, Port: s.Port, Cols: cols, Rows: rows})
 	case store.ProtocolSSH:
 		pw := ""
 		if s.ID != "" {
@@ -222,6 +235,8 @@ func (a *App) openLog(s store.Session) (io.WriteCloser, string) {
 	}
 	host, target := s.Host, fmt.Sprintf("%s:%d", describe(s), s.Port)
 	switch s.Protocol {
+	case store.ProtocolTelnet:
+		target = fmt.Sprintf("telnet://%s:%d", describe(s), s.Port)
 	case store.ProtocolSerial:
 		host, target = s.SerialPort, fmt.Sprintf("%s @ %d Baud", s.SerialPort, s.Baud)
 	case store.ProtocolLocal:

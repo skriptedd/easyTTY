@@ -3,7 +3,7 @@
 // an icon: the one set on the session, else the first type whose name
 // beginnings fit its name or host (store.GroupOf in Go does the same).
 
-export const PROTOCOL_GROUPS = ["ssh", "serial", "rdp", "local"];
+export const PROTOCOL_GROUPS = ["ssh", "serial", "telnet", "rdp", "local"];
 
 let groups = [];
 

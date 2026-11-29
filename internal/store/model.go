@@ -10,8 +10,9 @@ import (
 const (
 	ProtocolSSH    = "ssh"
 	ProtocolSerial = "serial"
-	ProtocolRDP    = "rdp"   // opens Windows' Remote Desktop (mstsc), not a terminal tab
-	ProtocolLocal  = "local" // a shell on this PC (PowerShell, cmd)
+	ProtocolRDP    = "rdp"    // opens Windows' Remote Desktop (mstsc), not a terminal tab
+	ProtocolLocal  = "local"  // a shell on this PC (PowerShell, cmd)
+	ProtocolTelnet = "telnet" // clear text, for old switches and console servers
 )
 
 // localShells names the shells of a local session (see conn.Shell*) and
@@ -31,6 +32,9 @@ const (
 	defaultBaud     = 9600
 	defaultDataBits = 8
 	defaultRDPPort  = 3389
+	defaultTelnet   = 23
+	// MaxStartCommand caps the commands typed after connecting (bytes).
+	MaxStartCommand = 4000
 	maxPort         = 65535
 )
 
@@ -68,6 +72,9 @@ type Session struct {
 	Group string `json:"group,omitempty"`
 	// Tags label a session across folders (prod, halle3, cisco); the tree filters by them.
 	Tags []string `json:"tags,omitempty"`
+	// StartCommand is typed once the device shows its prompt after connecting
+	// (one command per line, e.g. "terminal length 0"); "" = the folder's.
+	StartCommand string `json:"startCommand,omitempty"`
 	// NoInherit: the folders' defaults (login, key, jump host) do not apply.
 	NoInherit bool   `json:"noInherit,omitempty"`
 	Notes     string `json:"notes"`
@@ -134,6 +141,10 @@ func (s Session) Normalize() Session {
 	out.StartDir = strings.TrimSpace(out.StartDir)
 	out.Group = strings.ToLower(strings.TrimSpace(out.Group))
 	out.Tags = CleanTags(out.Tags)
+	out.StartCommand = cleanCommand(out.StartCommand)
+	if out.Protocol == ProtocolRDP || out.Protocol == ProtocolLocal {
+		out.StartCommand = "" // no device prompt to type into
+	}
 	if out.Group != "" {
 		out.Color = "" // the group decides the colour
 	}
@@ -167,6 +178,18 @@ func (s Session) Normalize() Session {
 			out.Name = out.Host
 		}
 		// serial settings left over from the editor mean nothing for SSH
+		out.SerialPort, out.Baud, out.DataBits, out.Parity, out.StopBits = "", 0, 0, "", ""
+		out.RdpDrives, out.RdpNoClipboard = false, false
+	case ProtocolTelnet:
+		if out.Port == 0 {
+			out.Port = defaultTelnet
+		}
+		if out.Name == "" {
+			out.Name = out.Host
+		}
+		// User (+ stored password) is the login at the device's prompt.
+		out.JumpID, out.Forwards = "", nil
+		out.Auth, out.KeyPath, out.KeepAlive = "", "", 0
 		out.SerialPort, out.Baud, out.DataBits, out.Parity, out.StopBits = "", 0, 0, "", ""
 		out.RdpDrives, out.RdpNoClipboard = false, false
 	case ProtocolRDP:
@@ -251,6 +274,19 @@ func (s Session) Validate() error {
 		if strings.ContainsAny(s.StartDir, "\r\n\"") {
 			return errors.New("Startordner ungültig")
 		}
+	case ProtocolTelnet:
+		if s.Host == "" {
+			return errors.New("Host fehlt")
+		}
+		if strings.ContainsAny(s.Host, " \t\r\n") {
+			return errors.New("Host darf keine Leerzeichen enthalten")
+		}
+		if s.Port < 1 || s.Port > maxPort {
+			return errors.New("Port muss zwischen 1 und 65535 liegen")
+		}
+		if strings.ContainsAny(s.User, "\r\n") {
+			return errors.New("Benutzer ungültig")
+		}
 	case ProtocolSerial:
 		if s.SerialPort == "" {
 			return errors.New("COM-Port fehlt")
@@ -279,6 +315,9 @@ func (s Session) Validate() error {
 	}
 	if s.KeepAlive < 0 {
 		return errors.New("Keepalive darf nicht negativ sein")
+	}
+	if len(s.StartCommand) > MaxStartCommand {
+		return fmt.Errorf("Startbefehl ist zu lang (höchstens %d Zeichen)", MaxStartCommand)
 	}
 	return nil
 }

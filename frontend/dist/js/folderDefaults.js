@@ -11,10 +11,11 @@ import { h, modal, toast } from "./ui.js";
  */
 export function inheritedFor(folderId, folders, selfId = "") {
   const byId = new Map(folders.map((f) => [f.id, f]));
-  const out = { user: null, keyPath: null, jumpId: null, password: null };
+  const out = { user: null, startCommand: null, keyPath: null, jumpId: null, password: null };
   for (let f = byId.get(folderId), n = 0; f && n < 100; f = byId.get(f.parentId), n++) {
     const d = f.defaults || {};
     if (!out.user && d.user) out.user = { value: d.user, from: f.name };
+    if (!out.startCommand && d.startCommand) out.startCommand = { value: d.startCommand, from: f.name };
     if (!out.keyPath && d.keyPath) out.keyPath = { value: d.keyPath, from: f.name };
     if (!out.jumpId && d.jumpId && d.jumpId !== selfId) out.jumpId = { value: d.jumpId, from: f.name };
     if (!out.password && f.hasPassword) out.password = { from: f.name };
@@ -26,7 +27,7 @@ export function inheritedFor(folderId, folders, selfId = "") {
 export function defaultsSummary(f, sessions) {
   const d = f.defaults || {};
   const jump = d.jumpId ? sessions.find((s) => s.id === d.jumpId)?.name || "?" : "";
-  const parts = [d.user && `Benutzer ${d.user}`, f.hasPassword && "Passwort", d.keyPath && "Schlüssel", jump && `Sprung-Host ${jump}`].filter(Boolean);
+  const parts = [d.user && `Benutzer ${d.user}`, f.hasPassword && "Passwort", d.startCommand && "Startbefehl", d.keyPath && "Schlüssel", jump && `Sprung-Host ${jump}`].filter(Boolean);
   return parts.length ? "Vorgaben für Sessions darin: " + parts.join(", ") : "";
 }
 
@@ -37,7 +38,7 @@ function reached(folder, tree) {
     grew = false;
     for (const f of tree.folders) if (ids.has(f.parentId) && !ids.has(f.id)) { ids.add(f.id); grew = true; }
   }
-  return tree.sessions.filter((s) => ids.has(s.folderId) && !s.noInherit && ["ssh", "serial", ""].includes(s.protocol || ""));
+  return tree.sessions.filter((s) => ids.has(s.folderId) && !s.noInherit && ["ssh", "serial", "telnet", ""].includes(s.protocol || ""));
 }
 
 /** The dialog behind "Ordner-Vorgaben…". Resolves with true when saved. */
@@ -58,16 +59,18 @@ export function editFolderDefaults(folder, tree) {
   const jump = h("select", {}, h("option", { value: "" }, aboveJump ? `Vom Ordner ${above.jumpId.from}: ${aboveJump}` : "Keiner"),
     jumps.map((x) => h("option", { value: x.id }, `${x.name} (${x.host})`)));
   jump.value = d.jumpId || "";
+  const startCommand = h("textarea", { rows: 2, spellcheck: "false", placeholder: above.startCommand ? `geerbt (Ordner ${above.startCommand.from}): ${above.startCommand.value.replace(/\n/g, " · ")}` : "z. B. terminal length 0  (eine Zeile pro Befehl)" }, d.startCommand || "");
   const n = reached(folder, tree).length;
 
   return modal((close) => ({
     head: `Ordner-Vorgaben – ${folder.name}`,
     wide: true,
     body: h("div", { class: "grid" },
-      h("div", { class: "full hint" }, `Gilt für die SSH- und seriellen Sessions in diesem Ordner und seinen Unterordnern (jetzt ${n}), wo das Feld in der Session leer ist. Ein eigener Wert der Session gewinnt, ebenso Vorgaben eines tieferen Ordners. Serielle Sessions nehmen nur Benutzer und Passwort. Gespeicherte Sessions bleiben unverändert.`),
+      h("div", { class: "full hint" }, `Gilt für die SSH-, Telnet- und seriellen Sessions in diesem Ordner und seinen Unterordnern (jetzt ${n}), wo das Feld in der Session leer ist. Ein eigener Wert der Session gewinnt, ebenso Vorgaben eines tieferen Ordners. Schlüssel und Sprung-Host gelten nur für SSH. Gespeicherte Sessions bleiben unverändert.`),
       h("label", { class: "field" }, h("span", {}, "Benutzer"), user),
       h("label", { class: "field" }, h("span", {}, "Passwort (verschlüsselt)"), password),
       folder.hasPassword ? h("label", { class: "check full" }, clearPw, "Gespeichertes Ordner-Passwort entfernen") : null,
+      h("label", { class: "field full" }, h("span", {}, "Startbefehl – nach dem Login, sobald der Prompt da ist"), startCommand),
       h("label", { class: "field full" }, h("span", {}, "Schlüsseldatei (nur SSH)"), h("div", { class: "row" }, keyPath, keyBtn)),
       h("label", { class: "field full" }, h("span", {}, "Sprung-Host (nur SSH)"), jump)),
     foot: [
@@ -75,7 +78,7 @@ export function editFolderDefaults(folder, tree) {
       h("button", { class: "btn primary", onclick: async () => {
         const pw = folder.hasPassword && clearPw.checked ? "" : password.value ? password.value : null;
         try {
-          await api.SaveFolderDefaults(folder.id, { user: user.value.trim(), keyPath: keyPath.value.trim(), jumpId: jump.value }, pw);
+          await api.SaveFolderDefaults(folder.id, { user: user.value.trim(), startCommand: startCommand.value, keyPath: keyPath.value.trim(), jumpId: jump.value }, pw);
           toast(`Vorgaben für „${folder.name}“ gespeichert.`, "ok");
           close(true);
         } catch (e) { toast(errMsg(e), "err"); }

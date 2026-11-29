@@ -106,13 +106,14 @@ func (c *chanConn) Close() error                { return c.rw.Close() }
 // loginIfNeeded logs in on a console that shows a login prompt (AI runs,
 // "Jetzt ausführen", scheduled tasks); a console already at its CLI is left alone.
 func loginIfNeeded(ctx context.Context, rw io.ReadWriteCloser, s store.Session, pw string) (io.ReadWriteCloser, error) {
-	if s.Protocol != store.ProtocolSerial || (s.User == "" && pw == "") {
+	if (s.Protocol != store.ProtocolSerial && s.Protocol != store.ProtocolTelnet) || (s.User == "" && pw == "") {
 		return rw, nil
 	}
 	cc := newChanConn(rw)
 	ctx, cancel := context.WithTimeout(ctx, serialLoginWindow)
 	defer cancel()
-	if consoleLogin(ctx, cc, s.User, pw, true) == loginRejected {
+	// A console needs a keystroke to show its prompt; a telnet server greets by itself.
+	if consoleLogin(ctx, cc, s.User, pw, s.Protocol == store.ProtocolSerial) == loginRejected {
 		return cc, errors.New(s.Name + ": Anmeldung an der Konsole abgelehnt – Benutzer/Passwort in der Session prüfen")
 	}
 	return cc, nil
@@ -208,13 +209,13 @@ func (a *App) SerialLogin(tabID string) error {
 	if err != nil {
 		return err
 	}
-	if s.Protocol != store.ProtocolSerial {
-		return errors.New("nur für serielle Sessions")
+	if s.Protocol != store.ProtocolSerial && s.Protocol != store.ProtocolTelnet {
+		return errors.New("nur für serielle und Telnet-Sessions")
 	}
 	if s.User == "" && !s.HasPassword {
 		return errors.New("in der Session ist kein Benutzer/Passwort hinterlegt")
 	}
-	go a.serialLogin(tabID, s, true)
+	go a.serialLogin(tabID, s, s.Protocol == store.ProtocolSerial)
 	return nil
 }
 
