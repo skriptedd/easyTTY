@@ -18,11 +18,15 @@ type SessionPatch struct {
 	KeepAlive *int    `json:"keepAlive"`
 	Color     *string `json:"color"`
 	Group     *string `json:"group"`
-	Password  *string `json:"password"`
+	// AddTags and RemoveTags change the tags of every session in scope.
+	AddTags    []string `json:"addTags"`
+	RemoveTags []string `json:"removeTags"`
+	Password   *string  `json:"password"`
 }
 
 func (p SessionPatch) empty() bool {
-	return p.User == nil && p.Auth == nil && p.KeyPath == nil && p.KeepAlive == nil && p.Color == nil && p.Group == nil && p.Password == nil
+	return p.User == nil && p.Auth == nil && p.KeyPath == nil && p.KeepAlive == nil && p.Color == nil && p.Group == nil && p.Password == nil &&
+		len(CleanTags(p.AddTags)) == 0 && len(CleanTags(p.RemoveTags)) == 0
 }
 
 // patchedUser keeps the line of a console server login (admin:6) on SSH
@@ -50,6 +54,9 @@ func (p SessionPatch) apply(s Session) Session {
 	}
 	if p.Group != nil {
 		out.Group, out.Color = *p.Group, ""
+	}
+	if len(p.AddTags) > 0 || len(p.RemoveTags) > 0 {
+		out.Tags = withTags(out.Tags, p.AddTags, p.RemoveTags)
 	}
 	if out.Protocol == ProtocolSSH || out.Protocol == "" {
 		if p.Auth != nil {

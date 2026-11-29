@@ -176,11 +176,11 @@ MCP-Werkzeug hier steht.
 
 | Typ | Felder |
 |---|---|
-| `store.Session` | `id, name, folderId, protocol (ssh/serial/rdp/local), host, port, user, auth (auto/password/key/agent), keyPath, hasPassword, serialPort, baud, dataBits, parity (none/odd/even/mark/space), stopBits (1/1.5/2), keepAlive, jumpId, forwards[{listen, host, port}], rdpDrives, rdpNoClipboard, shell (powershell/pwsh/cmd, nur bei local), startDir (nur bei local, leer = Benutzerverzeichnis), logPath, color (alte Einzelfarbe), group (ID eines Gerätetyps, leer = automatisch nach Name; setzt color zurück), notes, lastUsed`. Lokale Sessions tauchen in `list_sessions` nicht auf, und weder Aufgaben noch KI-Zugriff können sie nutzen |
+| `store.Session` | `id, name, folderId, protocol (ssh/serial/rdp/local), host, port, user, auth (auto/password/key/agent), keyPath, hasPassword, serialPort, baud, dataBits, parity (none/odd/even/mark/space), stopBits (1/1.5/2), keepAlive, jumpId, forwards[{listen, host, port}], rdpDrives, rdpNoClipboard, shell (powershell/pwsh/cmd, nur bei local), startDir (nur bei local, leer = Benutzerverzeichnis), logPath, color (alte Einzelfarbe), group (ID eines Gerätetyps, leer = automatisch nach Name; setzt color zurück), tags (höchstens 20, ohne #), notes, lastUsed`. Lokale Sessions tauchen in `list_sessions` nicht auf, und weder Aufgaben noch KI-Zugriff können sie nutzen |
 | `store.Folder` | `id, name, parentId, layout?` |
 | `store.Layout` | `template (1/2v/2h/3m/4/6), slots: string[]` |
 | `store.Tree` | `folders, sessions` |
-| `store.SessionPatch` | Alle optional: `user, auth, keyPath, keepAlive, color, group, password` (group leert color) |
+| `store.SessionPatch` | Alle optional: `user, auth, keyPath, keepAlive, color, group, password, addTags, removeTags` (group leert color) |
 | `store.ImportSummary` | `folders, sessions, skipped, settingsApplied` |
 | `ImportResult` | `imported, skipped` |
 | `SecureCRTResult` | `notFound, source, imported, existing, skipped: string[]` |

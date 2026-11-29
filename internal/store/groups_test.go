@@ -2,6 +2,7 @@ package store
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -107,5 +108,40 @@ func TestTurningSessionLocalDropsPassword(t *testing.T) {
 	}
 	if got.HasPassword {
 		t.Error("local session kept the SSH password")
+	}
+}
+
+func TestCleanTags(t *testing.T) {
+	got := CleanTags([]string{" #prod ", "Prod", "", "halle 3", "a,b", "##x"})
+	want := []string{"prod", "halle-3", "a-b", "x"}
+	if len(got) != len(want) {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("got %q, want %q", got, want)
+		}
+	}
+	if CleanTags(nil) != nil || CleanTags([]string{" "}) != nil {
+		t.Error("no tags must stay nil")
+	}
+	many := make([]string, 30)
+	for i := range many {
+		many[i] = string(rune('a'+i%26)) + string(rune('a'+i/26))
+	}
+	if n := len(CleanTags(many)); n != maxTags {
+		t.Errorf("capped at %d, got %d", maxTags, n)
+	}
+}
+
+func TestPatchAddsAndRemovesTags(t *testing.T) {
+	p := SessionPatch{AddTags: []string{"cisco", "PROD"}, RemoveTags: []string{"alt"}}
+	got := p.apply(Session{Name: "a", Host: "h", Tags: []string{"prod", "ALT", "halle3"}}).Tags
+	want := "prod,halle3,cisco"
+	if s := strings.Join(got, ","); s != want {
+		t.Errorf("got %q, want %q", s, want)
+	}
+	if (SessionPatch{AddTags: []string{" "}}).empty() != true {
+		t.Error("a patch with only blank tags is empty")
 	}
 }

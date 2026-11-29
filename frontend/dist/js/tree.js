@@ -26,6 +26,7 @@ const ROOT_CLOSED_KEY = "easytty.rootClosed";
 const RECENT_CLOSED_KEY = "easytty.recentClosed";
 const VIEW_KEY = "easytty.treeView"; // "folders" | "groups"
 const GROUP_PREFIX = "grp:"; // expanded-state key of a group node
+const TAGS_KEY = "easytty.treeTags";
 const FOCUS_KEY = "easytty.treeFocus"; // folder the tree is zoomed into ("" = all)
 const ROW = 26; // px, height of a node (sticky folder heads stack by it)
 const CRUMBS = 30; // px, height of the path bar while zoomed in
@@ -50,6 +51,9 @@ export class SessionTree {
     this.marked = new Set(); // extra sessions marked with Ctrl/Shift+click (multi-select)
     this.live = new Set(); // session ids with open tabs
     this.filter = "";
+    const tags = store.get(TAGS_KEY, []);
+    this.tags = new Set(Array.isArray(tags) ? tags : []); // active tag chips (all must match)
+    this.tagBar = el.parentElement?.querySelector(".tree-tags") || null;
     this.view = store.get(VIEW_KEY) === "groups" ? "groups" : "folders";
     const focus = store.get(FOCUS_KEY, "");
     this.focusId = typeof focus === "string" ? focus : "";
@@ -87,8 +91,50 @@ export class SessionTree {
   }
 
   matches(s) {
+    const own = new Set((s.tags || []).map((t) => t.toLowerCase()));
+    if ([...this.tags].some((t) => !own.has(t))) return false;
     if (!this.filter) return true;
-    return [s.name, s.host, s.user, s.serialPort, s.notes, resolve(s).type?.name].some((v) => (v || "").toLowerCase().includes(this.filter));
+    // "#pro" looks only at tags; plain text at everything, tags included.
+    if (this.filter.startsWith("#")) return [...own].some((t) => t.startsWith(this.filter.slice(1)));
+    return [s.name, s.host, s.user, s.serialPort, s.notes, resolve(s).type?.name, ...own].some((v) => (v || "").toLowerCase().includes(this.filter));
+  }
+
+  /** Text filter or tag chips active: folders open to show every match. */
+  get filtering() { return !!this.filter || this.tags.size > 0; }
+
+  /** All tags in use, most used first, with their counts. */
+  allTags() {
+    const n = new Map();
+    const spelling = new Map();
+    for (const s of this.data.sessions) {
+      for (const t of s.tags || []) {
+        const k = t.toLowerCase();
+        n.set(k, (n.get(k) || 0) + 1);
+        if (!spelling.has(k)) spelling.set(k, t);
+      }
+    }
+    return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "de")).map(([k, c]) => ({ key: k, label: spelling.get(k), count: c }));
+  }
+
+  /** Chips above the tree: a click shows only sessions with that tag (several: all of them). */
+  renderTags() {
+    if (!this.tagBar) return;
+    const all = this.allTags();
+    for (const t of [...this.tags]) if (!all.some((x) => x.key === t)) this.tags.delete(t); // tag gone meanwhile
+    this.tagBar.hidden = !all.length;
+    this.tagBar.replaceChildren(...all.map((t) => h("button", {
+      type: "button", class: "tag-chip" + (this.tags.has(t.key) ? " on" : ""),
+      title: this.tags.has(t.key) ? "Filter aufheben" : `Nur Sessions mit #${t.label} (${t.count})`,
+      onclick: () => {
+        if (this.tags.has(t.key)) this.tags.delete(t.key); else this.tags.add(t.key);
+        store.set(TAGS_KEY, [...this.tags]);
+        this.render();
+      },
+    }, "#" + t.label, h("span", { class: "n" }, String(t.count)))),
+    this.tags.size ? h("button", {
+      type: "button", class: "tag-chip clear", title: "Alle Tag-Filter aufheben",
+      onclick: () => { this.tags.clear(); store.set(TAGS_KEY, []); this.render(); },
+    }, "✕") : null);
   }
 
   visibleSessions() {
@@ -161,6 +207,7 @@ export class SessionTree {
   }
 
   render() {
+    this.renderTags();
     this.onRender?.();
     const { folders, sessions } = this.data;
     const kidsF = new Map();
@@ -181,7 +228,7 @@ export class SessionTree {
     if (this.focusId && !this.folder(this.focusId)) this.focusId = ""; // deleted meanwhile
     const focused = this.view === "folders" ? this.focusId : "";
     const frag = document.createDocumentFragment();
-    if (!this.filter && !focused) {
+    if (!this.filtering && !focused) {
       const rec = this.recent();
       if (rec.length) {
         const open = !this.recentClosed;
@@ -198,7 +245,7 @@ export class SessionTree {
         if (open) rec.forEach((s) => frag.append(this.sessionNode(s, 0, true)));
       }
     }
-    const rootOpen = !!this.filter || !this.rootClosed || !!focused;
+    const rootOpen = !!this.filtering || !this.rootClosed || !!focused;
     // Sessions below a folder, subfolders included (shown on closed folders).
     const total = new Map();
     const count = (fid) => {
@@ -210,7 +257,7 @@ export class SessionTree {
     if (rootOpen && this.view === "groups") {
       this.walkGroups(frag, sessions, byName);
       this.el.replaceChildren(frag);
-      if (this.filter && !this.el.querySelector(".node[data-type=session]")) this.el.append(h("div", { class: "tree-empty" }, "Keine Treffer."));
+      if (this.filtering && !this.el.querySelector(".node[data-type=session]")) this.el.append(h("div", { class: "tree-empty" }, "Keine Treffer."));
       return;
     }
     // Each open folder is a box with its content, so its head can stick to
@@ -218,8 +265,8 @@ export class SessionTree {
     const top = focused ? CRUMBS : 0;
     const walk = (parent, depth, into) => {
       for (const f of (kidsF.get(parent) || []).sort(byName)) {
-        if (this.filter && !check(f.id)) continue;
-        const open = this.filter ? true : this.expanded.has(f.id);
+        if (this.filtering && !check(f.id)) continue;
+        const open = this.filtering ? true : this.expanded.has(f.id);
         const head = this.folderNode(f, depth, open, count(f.id));
         if (!open) { into.append(head); continue; }
         head.classList.add("sticky");
@@ -239,7 +286,7 @@ export class SessionTree {
     if (!sessions.length && !folders.length) {
       this.el.append(h("div", { class: "tree-empty" },
         "Noch keine Sessions.", h("br"), "„+ Session“ oben oder", h("br"), "Import in den Einstellungen."));
-    } else if (this.filter && !this.el.querySelector(".node")) {
+    } else if (this.filtering && !this.el.querySelector(".node")) {
       this.el.append(h("div", { class: "tree-empty" }, "Keine Treffer."));
     }
   }
@@ -256,7 +303,7 @@ export class SessionTree {
     for (const g of allGroups()) {
       const list = members.get(g.id);
       if (!list?.length) continue;
-      const open = this.filter ? true : this.expanded.has(GROUP_PREFIX + g.id);
+      const open = this.filtering ? true : this.expanded.has(GROUP_PREFIX + g.id);
       frag.append(this.groupNode(g, list.length, open));
       if (open) list.sort(byName).forEach((s) => frag.append(this.sessionNode(s, 2, false, true)));
     }
@@ -363,7 +410,7 @@ export class SessionTree {
     h("span", { class: "sub" }, String(count)));
     n.addEventListener("click", () => {
       this.select("root", "");
-      if (this.filter) return;
+      if (this.filtering) return;
       this.rootClosed = !this.rootClosed;
       store.set(ROOT_CLOSED_KEY, this.rootClosed);
       this.render();
@@ -418,7 +465,7 @@ export class SessionTree {
       "data-type": inRecent ? "recent" : "session", "data-id": s.id, draggable: inRecent ? "false" : "true",
       style: indent(depth),
       // Names are often cut off in the tree.
-      title: [s.name, groupLabel(s), inGroups ? [how, path].filter(Boolean).join(" · ") : "", ...route, s.notes].filter(Boolean).join("\n"),
+      title: [s.name, groupLabel(s), inGroups ? [how, path].filter(Boolean).join(" · ") : "", (s.tags || []).map((t) => "#" + t).join(" "), ...route, s.notes].filter(Boolean).join("\n"),
     },
     h("span", { class: "twisty" }),
     // The colour tells the protocol; the icon the device type, else the protocol.

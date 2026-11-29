@@ -64,10 +64,12 @@ type Session struct {
 	StartDir string `json:"startDir,omitempty"`
 	LogPath  string `json:"logPath"`
 	// Color is the old per-session colour; Group (a DeviceGroup ID) replaces it.
-	Color    string `json:"color"`
-	Group    string `json:"group,omitempty"`
-	Notes    string `json:"notes"`
-	LastUsed int64  `json:"lastUsed"`
+	Color string `json:"color"`
+	Group string `json:"group,omitempty"`
+	// Tags label a session across folders (prod, halle3, cisco); the tree filters by them.
+	Tags     []string `json:"tags,omitempty"`
+	Notes    string   `json:"notes"`
+	LastUsed int64    `json:"lastUsed"`
 }
 
 // Forward makes 127.0.0.1:Listen on this PC reach Host:Port as seen from
@@ -125,6 +127,7 @@ func (s Session) Normalize() Session {
 	out.Forwards = normalizeForwards(out.Forwards)
 	out.StartDir = strings.TrimSpace(out.StartDir)
 	out.Group = strings.ToLower(strings.TrimSpace(out.Group))
+	out.Tags = CleanTags(out.Tags)
 	if out.Group != "" {
 		out.Color = "" // the group decides the colour
 	}

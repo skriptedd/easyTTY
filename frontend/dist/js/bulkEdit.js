@@ -1,6 +1,7 @@
 // "Für alle Sessions ändern": one change for every session of a folder (or of
-// the whole tree) – user, password, SSH login, key, keepalive, device type.
+// the whole tree) – user, password, SSH login, key, keepalive, device type, tags.
 import { api, errMsg } from "./api.js";
+import { parseTags } from "./dialogs.js";
 import { deviceGroups } from "./groups.js";
 import { h, modal, toast } from "./ui.js";
 
@@ -55,6 +56,10 @@ export function editManySessions(folder, tree) {
   const keyRow = row("Schlüsseldatei", keyPath, "nur SSH");
   const kaRow = row("Keepalive (Sekunden)", keepAlive, "nur SSH");
   const groupRow = row("Gerätetyp", group, "Icon im Baum");
+  const addTags = h("input", { placeholder: "z. B. prod, halle3", spellcheck: "false" });
+  const removeTags = h("input", { placeholder: "z. B. alt", spellcheck: "false" });
+  const addTagsRow = row("Tags hinzufügen", addTags, "mit Komma getrennt");
+  const removeTagsRow = row("Tags entfernen", removeTags, "mit Komma getrennt");
   const recursive = h("input", { type: "checkbox", checked: true });
   const count = h("p", { class: "hint" });
 
@@ -77,6 +82,8 @@ export function editManySessions(folder, tree) {
       if (keyRow.on.checked) p.keyPath = keyPath.value.trim();
       if (kaRow.on.checked) p.keepAlive = Math.max(0, parseInt(keepAlive.value, 10) || 0);
       if (groupRow.on.checked) p.group = group.value;
+      if (addTagsRow.on.checked) p.addTags = parseTags(addTags.value);
+      if (removeTagsRow.on.checked) p.removeTags = parseTags(removeTags.value);
       try {
         const n = await api.PatchSessions(folderId, recursive.checked, p);
         toast(`${n} Session${n === 1 ? "" : "s"} geändert.`, "ok");
@@ -90,7 +97,7 @@ export function editManySessions(folder, tree) {
       head: `Für alle Sessions ändern – ${scopeName}`,
       wide: true,
       body: h("div", { class: "bulk" },
-        userRow.el, pwRow.el, authRow.el, keyRow.el, kaRow.el, groupRow.el,
+        userRow.el, pwRow.el, authRow.el, keyRow.el, kaRow.el, groupRow.el, addTagsRow.el, removeTagsRow.el,
         h("label", { class: "check" }, recursive, folder ? "Unterordner einbeziehen" : "Auch Sessions in Ordnern (sonst nur oberste Ebene)"),
         count),
       foot: [h("button", { class: "btn", onclick: () => close(0) }, "Abbrechen"), okBtn],

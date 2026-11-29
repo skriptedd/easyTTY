@@ -11,6 +11,10 @@
 - Beim Scrollen bleiben die Köpfe der offenen Ordner oben stehen, gestaffelt nach Ebene: man
   sieht immer, in welchem Ordner man gerade ist.
 - Pfeil rechts/links klappen Ordner auf und zu (Enter zoomt jetzt hinein).
+- Tags: Sessions bekommen beliebige Tags (prod, halle3, cisco …), im Editor mit Vorschlägen
+  aus den schon benutzten. Über dem Baum steht jeder Tag als Chip mit Anzahl, ein Klick filtert
+  über alle Ordner, mehrere Chips zeigen nur Sessions mit allen. Im Filterfeld sucht `#pro`
+  nur in Tags. „Für alle Sessions ändern“ fügt Tags hinzu oder entfernt sie.
 
 ### Geändert
 

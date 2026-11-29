@@ -149,6 +149,7 @@ export async function editSession(initial, folders, sessions = []) {
     if (p) logPath.value = p;
   } }, "…");
   const notes = h("textarea", { spellcheck: "false" }, s.notes || "");
+  const tags = tagField(s.tags || [], sessions);
   const logRow = field("Eigener Log-Pfad (optional – sonst automatisches Logging aus den Einstellungen)", h("div", { class: "row" }, logPath, logBtn), "full");
 
   let protocol = s.protocol;
@@ -244,6 +245,7 @@ export async function editSession(initial, folders, sessions = []) {
     startDir: startDir.value.trim(),
     logPath: logPath.value.trim(),
     notes: notes.value,
+    tags: tags.value(),
     group: group.value(),
     color: "", // the protocol decides the colour
   });
@@ -282,6 +284,7 @@ export async function editSession(initial, folders, sessions = []) {
         sshBox, serialBox, rdpBox, localBox,
         logRow,
         field("Gerätetyp (Icon im Baum – die Farbe kommt vom Protokoll)", group.el, "full"),
+        field("Tags (mit Komma getrennt – filtern den Baum über alle Ordner)", tags.el, "full"),
         field("Notizen", notes, "full"),
       ),
       foot: [
@@ -548,6 +551,30 @@ export async function editSettings(current, onImport, onRenamed, share = {}) {
       } }, "Speichern"),
     ],
   })).then((v) => v || null);
+}
+
+/** "prod, halle3" into ["prod", "halle3"] (the backend cleans the rest). */
+export const parseTags = (text) => text.split(",").map((t) => t.trim().replace(/^#+/, "")).filter(Boolean);
+
+/**
+ * Tags input plus the tags other sessions already use, one click adds one.
+ * Returns { el, value() }.
+ */
+function tagField(own, sessions) {
+  const input = h("input", { value: own.join(", "), placeholder: "z. B. prod, halle3, cisco", spellcheck: "false" });
+  const used = new Map();
+  for (const x of sessions) for (const t of x.tags || []) if (!used.has(t.toLowerCase())) used.set(t.toLowerCase(), t);
+  const chips = h("div", { class: "tag-suggest" });
+  const paint = () => {
+    const have = new Set(parseTags(input.value).map((t) => t.toLowerCase()));
+    chips.replaceChildren(...[...used].filter(([k]) => !have.has(k)).slice(0, 30).map(([, t]) => h("button", {
+      type: "button", class: "tag-chip", title: "Hinzufügen",
+      onclick: () => { input.value = [...parseTags(input.value), t].join(", "); paint(); },
+    }, "#" + t)));
+  };
+  input.addEventListener("input", paint);
+  paint();
+  return { el: h("div", {}, input, chips), value: () => parseTags(input.value) };
 }
 
 /**
