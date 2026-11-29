@@ -245,7 +245,7 @@ export async function editSession(initial, folders, sessions = []) {
     logPath: logPath.value.trim(),
     notes: notes.value,
     group: group.value(),
-    color: "", // the device group decides the colour
+    color: "", // the protocol decides the colour
   });
 
   const pwArg = () => {
@@ -281,7 +281,7 @@ export async function editSession(initial, folders, sessions = []) {
         h("div", { class: "field full" }, h("span", {}, "Protokoll"), seg),
         sshBox, serialBox, rdpBox, localBox,
         logRow,
-        field("Gerätegruppe (bestimmt die Farbe)", group.el, "full"),
+        field("Gerätetyp (Icon im Baum – die Farbe kommt vom Protokoll)", group.el, "full"),
         field("Notizen", notes, "full"),
       ),
       foot: [
@@ -517,7 +517,7 @@ export async function editSettings(current, onImport, onRenamed, share = {}) {
       h("div", { class: "full hint" }, "Ordner, Hosts, Ports und Benutzer kommen mit, Passwörter nicht. Doppelte werden übersprungen."),
       h("div", { class: "field full section" }, h("span", {}, "Session-Logging")),
       log.elements,
-      h("div", { class: "field full section" }, h("span", {}, "Gerätegruppen und Farben")),
+      h("div", { class: "field full section" }, h("span", {}, "Farben und Gerätetypen")),
       groups.elements,
       h("div", { class: "field full section" }, h("span", {}, "Hervorhebungen")),
       hl.elements,

@@ -1,5 +1,5 @@
 // "Für alle Sessions ändern": one change for every session of a folder (or of
-// the whole tree) – user, password, SSH login, key, keepalive, device group.
+// the whole tree) – user, password, SSH login, key, keepalive, device type.
 import { api, errMsg } from "./api.js";
 import { deviceGroups } from "./groups.js";
 import { h, modal, toast } from "./ui.js";
@@ -47,14 +47,14 @@ export function editManySessions(folder, tree) {
   const keyPath = h("input", { placeholder: "~/.ssh/id_ed25519", spellcheck: "false" });
   const keepAlive = h("input", { type: "number", min: 0, value: 30 });
   const group = h("select", {},
-    h("option", { value: "" }, "Automatisch (nach Name, sonst Protokoll)"),
+    h("option", { value: "" }, "Automatisch (nach Name)"),
     deviceGroups().map((g) => h("option", { value: g.id }, g.name)));
   const userRow = row("Benutzer", user, "SSH, Seriell, RDP · Lines wie :6 bleiben");
   const pwRow = row("Passwort", password, "verschlüsselt gespeichert");
   const authRow = row("Anmeldung", auth, "nur SSH");
   const keyRow = row("Schlüsseldatei", keyPath, "nur SSH");
   const kaRow = row("Keepalive (Sekunden)", keepAlive, "nur SSH");
-  const groupRow = row("Gerätegruppe", group, "bestimmt die Farbe, ersetzt alte Einzelfarben");
+  const groupRow = row("Gerätetyp", group, "Icon im Baum");
   const recursive = h("input", { type: "checkbox", checked: true });
   const count = h("p", { class: "hint" });
 

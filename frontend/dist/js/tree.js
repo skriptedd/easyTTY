@@ -1,6 +1,6 @@
 // Session tree in the sidebar: folders, filtering, drag & drop, context menus.
 import { sessionHow } from "./sessionInfo.js";
-import { allGroups, groupLabel, resolve } from "./groups.js";
+import { PROTOCOL_GROUPS, allGroups, groupLabel, resolve } from "./groups.js";
 import { h, icon, store } from "./ui.js";
 
 export const DRAG_TYPE = "application/x-easytty";
@@ -83,7 +83,7 @@ export class SessionTree {
 
   matches(s) {
     if (!this.filter) return true;
-    return [s.name, s.host, s.user, s.serialPort, s.notes, resolve(s).group?.name].some((v) => (v || "").toLowerCase().includes(this.filter));
+    return [s.name, s.host, s.user, s.serialPort, s.notes, resolve(s).type?.name].some((v) => (v || "").toLowerCase().includes(this.filter));
   }
 
   visibleSessions() {
@@ -99,7 +99,7 @@ export class SessionTree {
     this.render();
   }
 
-  /** "Ordner" or "Gerätegruppen" as the tree's top level. */
+  /** "Ordner" or "Gerätetypen" as the tree's top level. */
   setView(view) {
     this.view = view === "groups" ? "groups" : "folders";
     store.set(VIEW_KEY, this.view);
@@ -193,12 +193,13 @@ export class SessionTree {
     }
   }
 
-  /** Top level by device group: one node per group that has sessions. */
+  /** Top level by device type; sessions without one under their protocol. */
   walkGroups(frag, sessions, byName) {
     const members = new Map();
     for (const s of sessions) {
       if (!this.matches(s)) continue;
-      const id = resolve(s).group?.id || "";
+      const r = resolve(s);
+      const id = r.type?.id || r.proto?.id || "";
       (members.get(id) || members.set(id, []).get(id)).push(s);
     }
     for (const g of allGroups()) {
@@ -211,13 +212,16 @@ export class SessionTree {
   }
 
   groupNode(g, count, open) {
+    const proto = PROTOCOL_GROUPS.includes(g.id);
     const n = h("div", {
       class: "node group", "data-type": "group", "data-id": g.id, style: indent(1),
-      title: `${g.name}${g.match ? ` – Namensanfänge: ${g.match}` : ""}\nSessions hierher ziehen setzt die Gruppe.`,
+      title: proto
+        ? `${g.name} ohne Gerätetyp\nSessions hierher ziehen nimmt ihren festen Gerätetyp weg.`
+        : `${g.name}${g.match ? ` – Namensanfänge: ${g.match}` : ""}\nSessions hierher ziehen setzt den Gerätetyp.`,
     },
     h("span", { class: "twisty" }, open ? "▾" : "▸"),
-    h("span", { class: "dot", style: { background: g.color } }),
-    h("span", { class: "label" }, g.name),
+    proto ? h("span", { class: "dot", style: { background: g.color } }) : h("span", { class: "ico" }, icon("dev-" + g.icon)),
+    h("span", { class: "label" }, proto ? `${g.name} (ohne Typ)` : g.name),
     h("span", { class: "count" }, String(count)));
     n.addEventListener("click", () => this.toggle(GROUP_PREFIX + g.id));
     n.addEventListener("dragover", (e) => {
@@ -351,7 +355,7 @@ export class SessionTree {
     // Grouped by device, the host gives way to where the session lives.
     const path = inGroups ? this.folderPath(s.folderId) : "";
     const sub = inGroups ? path.split(" › ").pop() || how : how;
-    const color = resolve(s).color;
+    const { color, type } = resolve(s);
     // Jump host and port forwards: one small mark, the details in the tooltip.
     const route = [
       s.jumpId ? `Über Sprung-Host: ${this.session(s.jumpId)?.name || "?"}` : "",
@@ -365,9 +369,9 @@ export class SessionTree {
       title: [s.name, groupLabel(s), inGroups ? [how, path].filter(Boolean).join(" · ") : "", ...route, s.notes].filter(Boolean).join("\n"),
     },
     h("span", { class: "twisty" }),
-    // The icon tells the protocol, its colour the device group.
-    h("span", { class: "ico", style: color ? { color } : {}, title: { rdp: "Remotedesktop", local: "Shell auf diesem PC" }[s.protocol] || null },
-      { serial: "⏚", rdp: icon("monitor"), local: "›_" }[s.protocol] || "❯"),
+    // The colour tells the protocol; the icon the device type, else the protocol.
+    h("span", { class: "ico", style: color ? { color } : {}, title: type ? null : { rdp: "Remotedesktop", local: "Shell auf diesem PC" }[s.protocol] || null },
+      type ? icon("dev-" + type.icon) : { serial: "⏚", rdp: icon("monitor"), local: "›_" }[s.protocol] || "❯"),
     h("span", { class: "label" }, s.name),
     route.length ? h("span", { class: "route", title: route.join("\n") }, "↪") : null,
     this.live.has(s.id) ? h("span", { class: "live", title: "verbunden" }) : null,

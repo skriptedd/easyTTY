@@ -20,7 +20,7 @@ SFTP and RDP in one app. The user interface and the documentation are in German.
 | | |
 |---|---|
 | **Verbinden** | SSH, serielle Konsole, Konsolenserver, RDP als Tab, Quick Connect |
-| **Ordnen** | Sessions in Ordnern, Farben nach Gerätegruppe, Notizen, Suche, „Zuletzt verwendet“ |
+| **Ordnen** | Sessions in Ordnern, Farbe nach Protokoll, Icon nach Gerätetyp, Notizen, Suche, „Zuletzt verwendet“ |
 | **Arbeiten** | Tabs, Fenster-Layouts als Blöcke in der Tableiste, sicheres Einfügen ganzer Configs |
 | **Dateien** | SFTP-Browser, Firmware-Server für Switche (HTTP, TFTP, SCP/SFTP) |
 | **Überblick** | Server-Status, Session-Logs mit Zeitstempel |
@@ -44,8 +44,8 @@ und Deinstallation steht in **[docs/INSTALL.md](docs/INSTALL.md)**.
 
 ## Von PuTTY umsteigen
 
-1. Einstellungen → „PuTTY importieren“. Sessions kommen aus der Registry, die Farbe
-   kommt von der Gerätegruppe (Switch, Router … nach Namensanfang).
+1. Einstellungen → „PuTTY importieren“. Sessions kommen aus der Registry, das Icon
+   kommt vom Gerätetyp (Switch, Router … nach Namensanfang), die Farbe vom Protokoll.
 2. Passwörter speichert easyTTY auf Wunsch verschlüsselt, Hostkeys aus
    `~\.ssh\known_hosts` werden mitgelesen.
 3. Vertraute Bedienung bleibt: Markieren kopiert, Rechtsklick fügt ein.
@@ -80,12 +80,12 @@ Aus SecureCRT kommst du genauso, siehe Einstellungen → „Aus anderen Programm
 - **Terminal**: xterm.js mit WebGL, Truecolor, Unicode, Suche, Zoom.
 - **Tabs und Layouts**: pro Ordner ein Raster mit fester Belegung (bis 6 Fenster), eingerichtet per Drag & Drop. Jedes offene Layout ist ein Block in der Tableiste. Mehrere Layouts laufen parallel, gewechselt wird per Klick, Alt+1…9 oder Strg+Tab. Normal geöffnete Sessions bleiben eigene Tabs, hineingezogene Sessions werden ein Fenster mehr. Offene Fenster tauschen ihren Platz, wenn du sie an der Titelzeile aufeinander ziehst.
 - **Sicheres Einfügen**: große Configs gehen Zeile für Zeile, die nächste erst nach dem Echo des Geräts. Mit Vorschau, Fortschritt, Abbruch und Bericht. Lehnt das Gerät eine Zeile ab (`% Invalid input`, `Error:`, `syntax error` …), hält easyTTY an und zeigt die Zeile im Zusammenhang, die Spalte aus der `^`-Markierung und die Meldung. Danach korrigieren und weiter, überspringen oder beenden.
-- **Sammeländerungen**: Rechtsklick auf einen Ordner oder „Alle Sessions“ ändert Benutzer, Passwort, Anmeldeart, Schlüssel, Keepalive oder Gerätegruppe für alle Sessions darin.
+- **Sammeländerungen**: Rechtsklick auf einen Ordner oder „Alle Sessions“ ändert Benutzer, Passwort, Anmeldeart, Schlüssel, Keepalive oder Gerätetyp für alle Sessions darin.
 - **Sessions in Ordner**: Ein neuer Ordner fragt gleich nach seinen Sessions. Markierte Sessions lassen sich per Rechtsklick oder Ziehen in einen Ordner verschieben, mit Strg kopieren (samt gespeichertem Passwort).
 - **Namensschema**: Groß-/Kleinschreibung und Leerzeichen einheitlich halten.
 - **Befehls-Schnipsel**: häufige Befehle per Klick oder Alt+J in den aktiven Tab.
-- **Gerätegruppen**: Jede Session hat die Farbe ihrer Gruppe (Switch, Router, Firewall, Konsolenserver, Access Point, Server, eigene). Die Gruppe ist fest gewählt oder folgt dem Namensanfang (`sw`, `fw` …), sonst dem Protokoll (SSH, Seriell, RDP, Lokal). Farben und Namensanfänge in den Einstellungen.
-- **Übersicht im Baum**: Zugeklappte Ordner zeigen, wie viele Sessions darin stecken. Ein Knopf neben dem Filter klappt alles ein oder aus, ein zweiter zeigt die Sessions nach Gerätegruppe statt nach Ordner (Ziehen auf eine Gruppe ordnet zu). Der Filter findet auch Gruppennamen.
+- **Farben und Gerätetypen**: Die Farbe zeigt das Protokoll (SSH, Seriell, RDP, Lokal), das Icon den Gerätetyp (Switch, Router, Firewall, Konsolenserver, WLAN, Server, eigene). Der Typ ist fest gewählt oder folgt dem Namensanfang (`sw`, `fw` …). Einstellbar unter Einstellungen.
+- **Übersicht im Baum**: Zugeklappte Ordner zeigen, wie viele Sessions darin stecken. Ein Knopf neben dem Filter klappt alles ein oder aus, ein zweiter zeigt die Sessions nach Gerätetyp statt nach Ordner (Ziehen auf einen Typ ordnet zu). Der Filter findet auch Typnamen.
 - **Hervorhebungen**: IP- und MAC-Adressen, Fehler- und OK-Wörter in Farbe, eigene Regeln als Wortliste oder regulärer Ausdruck.
 
 **Dateien und Geräte**

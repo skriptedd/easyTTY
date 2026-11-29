@@ -29,6 +29,16 @@ const ICONS = {
   monitor: ["M3 4h18v12H3z", "M8 20h8", "M12 16v4"],
   collapse: ["M7 4l5 5 5-5", "M7 20l5-5 5 5", "M4 12h16"],
   tag: ["M3 12V4h8l10 10-8 8z", "M7.5 7.5h.01"],
+  // Device types (settings: "Gerätetypen"); the protocol gives their colour.
+  "dev-switch": ["M3 8h18v8H3z", "M7 12h.01", "M10.5 12h.01", "M14 12h.01", "M17.5 12h.01"],
+  "dev-router": ["M3 13h18v6H3z", "M7 16h.01", "M11 16h.01", "M12 13V4", "M8.5 7.5L12 4l3.5 3.5"],
+  "dev-firewall": ["M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z", "M8 11h8", "M12 7v8"],
+  "dev-console": ["M3 5h18v14H3z", "M7 10l3 2-3 2", "M12 15h5"],
+  "dev-ap": ["M4.5 9.5a11 11 0 0 1 15 0", "M7.5 12.5a6.5 6.5 0 0 1 9 0", "M10.5 15.5a2 2 0 0 1 3 0", "M12 19h.01"],
+  "dev-server": ["M4 4h16v7H4z", "M4 13h16v7H4z", "M8 7.5h.01", "M8 16.5h.01", "M13 7.5h4", "M13 16.5h4"],
+  "dev-pc": ["M3 4h18v12H3z", "M8 20h8", "M12 16v4"],
+  "dev-printer": ["M7 9V3h10v6", "M5 9h14v7H5z", "M7 13h10v8H7z"],
+  "dev-device": ["M7 7h10v10H7z", "M10 3v4", "M14 3v4", "M10 17v4", "M14 17v4", "M3 10h4", "M3 14h4", "M17 10h4", "M17 14h4"],
   search: ["M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13z", "M20 20l-4.8-4.8"],
 };
 
@@ -38,7 +48,7 @@ export function icon(name) {
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("class", "ico-svg");
   svg.setAttribute("aria-hidden", "true");
-  for (const d of ICONS[name]) {
+  for (const d of ICONS[name] || ICONS["dev-device"]) {
     const p = document.createElementNS(SVG_NS, "path");
     p.setAttribute("d", d);
     svg.append(p);

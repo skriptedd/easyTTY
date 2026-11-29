@@ -5,25 +5,36 @@ import (
 	"strings"
 )
 
-// DeviceGroup gives sessions of one kind of device (switch, router …) one
-// colour. A session belongs to the group set on it; without one, to the first
-// group whose Match fits its name or host; else to its protocol's group.
+// DeviceGroup is either a device type (switch, router …), shown as an icon,
+// or a protocol (SSH, serial, RDP, local), which alone gives the colour.
+// A session's device type is the one set on it; without one, the first type
+// whose Match fits its name or host; else none (the protocol's icon shows).
 type DeviceGroup struct {
 	ID    string `json:"id"`
 	Name  string `json:"name"`
-	Color string `json:"color"` // #rrggbb
+	Color string `json:"color,omitempty"` // #rrggbb, protocol groups only
+	Icon  string `json:"icon,omitempty"`  // one of DeviceIcons, device types only
 	// Match lists name beginnings, comma separated ("sw, is"): a session whose
-	// name or host, or a word in it, starts with one of them joins the group.
+	// name or host, or a word in it, starts with one of them has this type.
 	Match string `json:"match,omitempty"`
 }
 
-// Protocol groups: every session falls back to the one of its protocol, so
-// each session has a colour. Their IDs are the protocol names.
+// DeviceIcons are the icons a device type may use (drawn by the UI).
+var DeviceIcons = []string{"switch", "router", "firewall", "console", "ap", "server", "pc", "printer", "device"}
+
+// Protocol groups: the colour of every session comes from its protocol.
+// No grey or green: grey reads as "inactive", green as the online dot.
 var protocolGroups = []DeviceGroup{
-	{ID: ProtocolSSH, Name: "SSH", Color: "#8a94a6"},
-	{ID: ProtocolSerial, Name: "Seriell", Color: "#e8915a"},
-	{ID: ProtocolRDP, Name: "Remotedesktop", Color: "#6fd3e0"},
-	{ID: ProtocolLocal, Name: "Lokale Shell", Color: "#b0b8c4"},
+	{ID: ProtocolSSH, Name: "SSH", Color: "#4fb3ff"},
+	{ID: ProtocolSerial, Name: "Seriell", Color: "#ff9f43"},
+	{ID: ProtocolRDP, Name: "Remotedesktop", Color: "#a68bff"},
+	{ID: ProtocolLocal, Name: "Lokale Shell", Color: "#ff8ad8"},
+}
+
+// oldProtocolColors were the defaults of 0.3.12; still stored, they move to
+// the new defaults (a colour changed by hand stays).
+var oldProtocolColors = map[string]string{
+	ProtocolSSH: "#8a94a6", ProtocolSerial: "#e8915a", ProtocolRDP: "#6fd3e0", ProtocolLocal: "#b0b8c4",
 }
 
 // IsProtocolGroup reports whether id names a protocol group (not deletable).
@@ -36,17 +47,36 @@ func IsProtocolGroup(id string) bool {
 	return false
 }
 
-// DefaultDeviceGroups are the groups of a fresh install.
+// DefaultDeviceGroups are the device types and protocols of a fresh install.
 func DefaultDeviceGroups() []DeviceGroup {
 	dev := []DeviceGroup{
-		{ID: "switch", Name: "Switch", Color: "#4fb3ff", Match: "sw, switch, is"},
-		{ID: "router", Name: "Router", Color: "#f2b84b", Match: "rt, rtr, router, gw"},
-		{ID: "firewall", Name: "Firewall", Color: "#ff5d6c", Match: "fw, firewall, asa, fgt"},
-		{ID: "console", Name: "Konsolenserver", Color: "#a68bff", Match: "con, cs, oob"},
-		{ID: "ap", Name: "Access Point / WLAN", Color: "#3ccf91", Match: "ap, wlc"},
-		{ID: "server", Name: "Server", Color: "#ff8ad8", Match: "srv, server, esx, vm"},
+		{ID: "switch", Name: "Switch", Icon: "switch", Match: "sw, switch, is"},
+		{ID: "router", Name: "Router", Icon: "router", Match: "rt, rtr, router, gw"},
+		{ID: "firewall", Name: "Firewall", Icon: "firewall", Match: "fw, firewall, asa, fgt"},
+		{ID: "console", Name: "Konsolenserver", Icon: "console", Match: "con, cs, oob"},
+		{ID: "ap", Name: "Access Point / WLAN", Icon: "ap", Match: "ap, wlc"},
+		{ID: "server", Name: "Server", Icon: "server", Match: "srv, server, esx, vm"},
 	}
 	return append(dev, protocolGroups...)
+}
+
+// defaultIcon: the icon of a type stored before icons existed.
+func defaultIcon(id string) string {
+	for _, ic := range DeviceIcons {
+		if ic == id {
+			return ic
+		}
+	}
+	return "device"
+}
+
+func validIcon(ic string) bool {
+	for _, x := range DeviceIcons {
+		if x == ic {
+			return true
+		}
+	}
+	return false
 }
 
 const (
@@ -78,13 +108,18 @@ func cleanDeviceGroups(in []DeviceGroup) []DeviceGroup {
 		if g.Name == "" {
 			continue
 		}
-		if !hexColor.MatchString(g.Color) {
-			g.Color = "#8a94a6"
-		}
 		g.Color = strings.ToLower(g.Color)
-		g.Match = cleanMatch(g.Match)
 		if IsProtocolGroup(g.ID) {
-			g.Match = "" // the protocol decides, not the name
+			if !hexColor.MatchString(g.Color) || g.Color == oldProtocolColors[g.ID] {
+				g.Color = protocolColor(g.ID)
+			}
+			g.Icon, g.Match = "", "" // the protocol decides, not the name
+		} else {
+			if !validIcon(g.Icon) {
+				g.Icon = defaultIcon(g.ID)
+			}
+			g.Color = "" // device types have no colour of their own
+			g.Match = cleanMatch(g.Match)
 		}
 		seen[g.ID] = true
 		out = append(out, g)
@@ -95,6 +130,15 @@ func cleanDeviceGroups(in []DeviceGroup) []DeviceGroup {
 		}
 	}
 	return out
+}
+
+func protocolColor(id string) string {
+	for _, p := range protocolGroups {
+		if p.ID == id {
+			return p.Color
+		}
+	}
+	return protocolGroups[0].Color
 }
 
 // cleanMatch normalises "SW,  is ,," to "sw, is".
@@ -150,7 +194,8 @@ func matchesGroup(g DeviceGroup, texts ...string) bool {
 	return false
 }
 
-// GroupOf returns the group a session belongs to (see DeviceGroup).
+// GroupOf returns the device type of a session, or its protocol group when
+// it has none (see DeviceGroup).
 func GroupOf(s Session, groups []DeviceGroup) DeviceGroup {
 	byID := func(id string) (DeviceGroup, bool) {
 		for _, g := range groups {

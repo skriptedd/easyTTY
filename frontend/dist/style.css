@@ -186,8 +186,13 @@ kbd {
 .group-line input:not([type=color]) { background: var(--bg-3); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; outline: none; }
 .group-line input:disabled { opacity: .7; }
 .group-line .group-count { width: 34px; text-align: right; color: var(--muted); font-size: 12px; flex: none; }
-.group-line .group-gap { width: 30px; flex: none; }
-.group-sep { margin-top: 6px; }
+.group-line .group-proto { width: 160px; flex: none; padding: 4px 6px; }
+.type-ico { width: 30px; display: inline-flex; justify-content: center; flex: none; color: var(--text); }
+.type-ico .ico-svg { width: 17px; height: 17px; }
+.group-line .icon-select { width: 92px; flex: none; background: var(--bg-3); border: 1px solid var(--line); border-radius: 6px; padding: 4px 4px; outline: none; }
+.group-line .group-name { width: 130px; }
+.type-preview { display: inline-flex; width: 20px; justify-content: center; }
+.node .ico .ico-svg { width: 14px; height: 14px; vertical-align: -2px; }
 .node .live { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); flex: none; }
 .tree-empty { padding: 24px 12px; color: var(--muted); text-align: center; line-height: 1.7; }
 

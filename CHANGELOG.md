@@ -1,5 +1,17 @@
 # Änderungen
 
+## Unveröffentlicht
+
+### Geändert
+
+- Die Farbe kommt jetzt nur noch vom Protokoll: SSH blau, Seriell orange, Remotedesktop
+  violett, Lokale Shell rosa (kein Grau mehr, kein Grün, das mit dem Online-Punkt
+  verwechselbar war). Eine serielle Konsole an einem Switch ist also orange.
+- Der Gerätetyp (Switch, Router, Firewall, Konsolenserver, WLAN, Server, eigene) ist ein Icon
+  im Baum statt einer Farbe. Einstellungen → „Farben und Gerätetypen“: Farben der Protokolle,
+  dazu pro Gerätetyp Icon, Name und Namensanfänge. Alte Einzelfarben werden ignoriert, die
+  alten Standardfarben der Protokolle gehen auf die neuen über.
+
 ## 0.3.12 (2026-11-29)
 
 ### Neu

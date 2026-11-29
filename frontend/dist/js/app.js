@@ -370,7 +370,7 @@ async function openSettings() {
   applyGroups();
 }
 
-/** Sessions dragged onto a group in the "Gerätegruppen" view join it. */
+/** Sessions dragged onto a device type in the grouped view get that type. */
 async function setGroupOf(ids, groupId) {
   const proto = ["ssh", "serial", "rdp", "local"].includes(groupId);
   let n = 0;
@@ -382,7 +382,7 @@ async function setGroupOf(ids, groupId) {
       await api.SaveSession({ ...s, group: proto ? "" : groupId, color: "" }, null);
       n++;
     }
-    toast(`${n} Session${n === 1 ? "" : "s"} ${proto ? "auf automatische Gruppe gesetzt" : "der Gruppe zugeordnet"}.`, "ok");
+    toast(`${n} Session${n === 1 ? "" : "s"}: ${proto ? "Gerätetyp wieder automatisch" : "Gerätetyp gesetzt"}.`, "ok");
   } catch (e) { toast("Gruppe setzen: " + errMsg(e), "err"); }
   await reloadTree();
 }
@@ -396,7 +396,7 @@ function bindTreeTools() {
   const paint = () => {
     const groups = tree.view === "groups";
     view.classList.toggle("on", groups);
-    view.title = groups ? "Ansicht: nach Gerätegruppe – zurück zu Ordnern" : "Nach Gerätegruppe anzeigen (Switch, Router, Seriell …)";
+    view.title = groups ? "Ansicht: nach Gerätetyp – zurück zu Ordnern" : "Nach Gerätetyp anzeigen (Switch, Router …)";
     all.title = tree.anyExpanded() ? "Alle einklappen" : "Alle ausklappen";
   };
   tree.onRender = paint;
@@ -405,7 +405,7 @@ function bindTreeTools() {
   paint();
 }
 
-/** Device group colours changed: tree, tabs and cards repaint. */
+/** Protocol colours or device types changed: tree, tabs and cards repaint. */
 function applyGroups() {
   setGroups(settings.deviceGroups);
   reloadTree();

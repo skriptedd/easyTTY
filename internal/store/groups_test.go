@@ -35,33 +35,43 @@ func TestCleanDeviceGroups(t *testing.T) {
 		t.Fatalf("nil should give the defaults, got %d", len(got))
 	}
 	in := []DeviceGroup{
-		{ID: "Lab", Name: " Labor ", Color: "#ABCDEF", Match: " LAB,, lab , x"},
-		{ID: "lab", Name: "doppelt", Color: "#000000"},
-		{ID: "bad id!", Name: "x", Color: "#000000"},
-		{ID: "noname", Name: "  ", Color: "#000000"},
-		{ID: "nocolor", Name: "Ohne", Color: "red"},
-		{ID: "ssh", Name: "SSH", Color: "#112233", Match: "ssh"},
+		{ID: "Lab", Name: " Labor ", Color: "#ABCDEF", Icon: "printer", Match: " LAB,, lab , x"},
+		{ID: "lab", Name: "doppelt"},
+		{ID: "bad id!", Name: "x"},
+		{ID: "noname", Name: "  "},
+		{ID: "switch", Name: "Switch", Color: "#4fb3ff"}, // stored before icons existed
+		{ID: "ssh", Name: "SSH", Color: "#8a94a6", Icon: "switch", Match: "ssh"},
+		{ID: "serial", Name: "Seriell", Color: "#123456"},
+		{ID: "rdp", Name: "RDP", Color: "kaputt"},
 	}
 	got := cleanDeviceGroups(in)
-	if got[0] != (DeviceGroup{ID: "lab", Name: "Labor", Color: "#abcdef", Match: "lab, x"}) {
-		t.Errorf("first group: %+v", got[0])
+	if got[0] != (DeviceGroup{ID: "lab", Name: "Labor", Icon: "printer", Match: "lab, x"}) {
+		t.Errorf("device type keeps its icon, loses the colour: %+v", got[0])
 	}
-	if len(got) != 3+3 { // lab, nocolor, ssh + serial, rdp, local appended
-		t.Fatalf("got %d groups: %+v", len(got), got)
+	if got[1].Icon != "switch" || got[1].Color != "" {
+		t.Errorf("old switch group gets its icon: %+v", got[1])
 	}
-	if got[1].Color != "#8a94a6" {
-		t.Errorf("invalid colour not replaced: %q", got[1].Color)
+	if got[2] != (DeviceGroup{ID: "ssh", Name: "SSH", Color: "#4fb3ff"}) {
+		t.Errorf("old grey SSH default moves to the new colour, no icon or match: %+v", got[2])
 	}
-	if got[2].Color != "#112233" || got[2].Match != "" {
-		t.Errorf("protocol group keeps colour, loses match: %+v", got[2])
+	if got[3].Color != "#123456" {
+		t.Errorf("a colour chosen by hand stays: %+v", got[3])
 	}
-	for _, id := range []string{ProtocolSerial, ProtocolRDP, ProtocolLocal} {
-		found := false
-		for _, g := range got {
-			found = found || g.ID == id
+	if got[4].Color != "#a68bff" {
+		t.Errorf("broken colour falls back to the default: %+v", got[4])
+	}
+	if len(got) != 6 || got[5].ID != ProtocolLocal {
+		t.Fatalf("missing protocol group not appended: %+v", got)
+	}
+}
+
+func TestDefaultsHaveNoGreyOrGreen(t *testing.T) {
+	for _, g := range DefaultDeviceGroups() {
+		if IsProtocolGroup(g.ID) && (g.Color == "#8a94a6" || g.Color == "#3ccf91" || g.Color == "") {
+			t.Errorf("%s: colour %q", g.ID, g.Color)
 		}
-		if !found {
-			t.Errorf("protocol group %q missing", id)
+		if !IsProtocolGroup(g.ID) && (g.Color != "" || !validIcon(g.Icon)) {
+			t.Errorf("%s: device type needs an icon and no colour: %+v", g.ID, g)
 		}
 	}
 }
