@@ -132,10 +132,10 @@ export class SessionTree {
         this.render();
       },
     }, "#" + t.label, h("span", { class: "n" }, String(t.count)))),
-    this.tags.size ? h("button", {
+    ...(this.tags.size ? [h("button", {
       type: "button", class: "tag-chip clear", title: "Alle Tag-Filter aufheben",
       onclick: () => { this.tags.clear(); store.set(TAGS_KEY, []); this.render(); },
-    }, "✕") : null);
+    }, "✕")] : [])); // replaceChildren would print a null
   }
 
   visibleSessions() {

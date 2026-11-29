@@ -22,6 +22,16 @@
   mit dem Ordner, von dem sie kommen, und hat „Ordner-Vorgaben nicht verwenden“. Anders als
   „Für alle Sessions ändern“ bleibt nichts in den Sessions stehen: Ändert man die Vorgabe,
   gilt sie sofort für alle. Beim Teilen gehen Vorgaben nicht mit.
+- Eingabe an alle Fenster (Broadcast, wie in Termius): Alt+X oder Rechtsklick auf ein Fenster
+  einer geteilten Ansicht schickt jeden Tastendruck an alle Terminal-Fenster dieser Ansicht.
+  Orange Rahmen und „EINGABE AN ALLE“ zeigen es an, Alt+X schaltet es wieder aus. Mehrzeiliges
+  Einfügen und KI-Befehle gehen weiter nur an ihr eigenes Fenster.
+
+### Behoben
+
+- Hinter den Tag-Chips stand „null“, wenn ein Tag-Filter aktiv war.
+- Rechtsklick auf eine serielle Session bietet „Anmelden“ jetzt auch an, wenn der Login vom
+  Ordner kommt.
 
 ### Geändert
 

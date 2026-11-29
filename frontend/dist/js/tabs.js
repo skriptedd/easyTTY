@@ -317,6 +317,27 @@ export class TabManager {
     this.groups.delete(gid);
   }
 
+  /**
+   * Broadcast: what is typed into one window of a view goes to all its
+   * terminal windows (like Termius' broadcast mode). Pastes of several lines
+   * and AI commands stay with their own tab.
+   */
+  toggleBroadcast(tab = this.current()) {
+    const g = this.groupOf(tab);
+    if (!g) { toast("Eingabe an alle gibt es in einer geteilten Ansicht (Sessions in ein Fenster-Layout ziehen)."); return; }
+    g.broadcast = !g.broadcast;
+    this.arrange();
+    const n = this.tabs.filter((t) => t.groupId === g.id && t.term).length;
+    toast(g.broadcast ? `Eingabe geht jetzt an alle ${n} Fenster dieser Ansicht (Alt+X: aus).` : "Eingabe wieder nur ins aktive Fenster.", g.broadcast ? "err" : "ok");
+  }
+
+  /** The other windows a keystroke in tab also goes to (empty without broadcast). */
+  broadcastTargets(tab) {
+    const g = this.groupOf(tab);
+    if (!g?.broadcast) return [];
+    return this.tabs.filter((t) => t !== tab && t.groupId === g.id && t.term && t.state === "connected");
+  }
+
   /** Lays out the views: the active tab alone, or its whole group as tiles. */
   arrange() {
     const tab = this.current();
@@ -329,6 +350,7 @@ export class TabManager {
       const visible = group ? t.groupId === group.id && (!group.zoomed || t === tab) : t === tab;
       t.view.classList.toggle("active", visible);
       t.view.classList.toggle("focused", !!group && t === tab);
+      t.view.classList.toggle("broadcast", !!this.groupOf(t)?.broadcast);
       t.tabEl.classList.toggle("active", t === tab);
     }
     for (const g of this.groups.values()) {

@@ -78,14 +78,15 @@ Aus SecureCRT kommst du genauso, siehe Einstellungen → „Aus anderen Programm
 **Arbeiten**
 
 - **Terminal**: xterm.js mit WebGL, Truecolor, Unicode, Suche, Zoom.
-- **Tabs und Layouts**: pro Ordner ein Raster mit fester Belegung (bis 6 Fenster), eingerichtet per Drag & Drop. Jedes offene Layout ist ein Block in der Tableiste. Mehrere Layouts laufen parallel, gewechselt wird per Klick, Alt+1…9 oder Strg+Tab. Normal geöffnete Sessions bleiben eigene Tabs, hineingezogene Sessions werden ein Fenster mehr. Offene Fenster tauschen ihren Platz, wenn du sie an der Titelzeile aufeinander ziehst.
+- **Tabs und Layouts**: pro Ordner ein Raster mit fester Belegung (bis 6 Fenster), eingerichtet per Drag & Drop. Jedes offene Layout ist ein Block in der Tableiste. Mehrere Layouts laufen parallel, gewechselt wird per Klick, Alt+1…9 oder Strg+Tab. Normal geöffnete Sessions bleiben eigene Tabs, hineingezogene Sessions werden ein Fenster mehr. Offene Fenster tauschen ihren Platz, wenn du sie an der Titelzeile aufeinander ziehst. Alt+X schickt die Eingabe an alle Fenster einer Ansicht (Broadcast, orange markiert).
 - **Sicheres Einfügen**: große Configs gehen Zeile für Zeile, die nächste erst nach dem Echo des Geräts. Mit Vorschau, Fortschritt, Abbruch und Bericht. Lehnt das Gerät eine Zeile ab (`% Invalid input`, `Error:`, `syntax error` …), hält easyTTY an und zeigt die Zeile im Zusammenhang, die Spalte aus der `^`-Markierung und die Meldung. Danach korrigieren und weiter, überspringen oder beenden.
-- **Sammeländerungen**: Rechtsklick auf einen Ordner oder „Alle Sessions“ ändert Benutzer, Passwort, Anmeldeart, Schlüssel, Keepalive oder Gerätetyp für alle Sessions darin.
+- **Sammeländerungen**: Rechtsklick auf einen Ordner oder „Alle Sessions“ ändert Benutzer, Passwort, Anmeldeart, Schlüssel, Keepalive, Gerätetyp oder Tags für alle Sessions darin.
+- **Ordner-Vorgaben**: Benutzer, Passwort, Schlüssel und Sprung-Host am Ordner. SSH- und serielle Sessions darin (auch in Unterordnern) erben sie für leere Felder, der nächste Ordner gewinnt. Der Editor zeigt geerbte Werte grau an.
 - **Sessions in Ordner**: Ein neuer Ordner fragt gleich nach seinen Sessions. Markierte Sessions lassen sich per Rechtsklick oder Ziehen in einen Ordner verschieben, mit Strg kopieren (samt gespeichertem Passwort).
 - **Namensschema**: Groß-/Kleinschreibung und Leerzeichen einheitlich halten.
 - **Befehls-Schnipsel**: häufige Befehle per Klick oder Alt+J in den aktiven Tab.
 - **Farben und Gerätetypen**: Die Farbe zeigt das Protokoll (SSH, Seriell, RDP, Lokal), das Icon den Gerätetyp (Switch, Router, Firewall, Konsolenserver, WLAN, Server, eigene). Der Typ ist fest gewählt oder folgt dem Namensanfang (`sw`, `fw` …). Einstellbar unter Einstellungen.
-- **Übersicht im Baum**: Zugeklappte Ordner zeigen, wie viele Sessions darin stecken. Ein Knopf neben dem Filter klappt alles ein oder aus, ein zweiter zeigt die Sessions nach Gerätetyp statt nach Ordner (Ziehen auf einen Typ ordnet zu). Der Filter findet auch Typnamen.
+- **Übersicht im Baum**: Doppelklick oder Enter zoomt in einen Ordner, oben steht der Pfad zum Zurückspringen. Köpfe offener Ordner bleiben beim Scrollen oben stehen. Tags (prod, halle3 …) stehen als Chips über dem Baum und filtern über alle Ordner. Zugeklappte Ordner zeigen, wie viele Sessions darin stecken. Ein Knopf neben dem Filter klappt alles ein oder aus, ein zweiter zeigt die Sessions nach Gerätetyp statt nach Ordner (Ziehen auf einen Typ ordnet zu). Der Filter findet auch Typnamen.
 - **Hervorhebungen**: IP- und MAC-Adressen, Fehler- und OK-Wörter in Farbe, eigene Regeln als Wortliste oder regulärer Ausdruck.
 
 **Dateien und Geräte**

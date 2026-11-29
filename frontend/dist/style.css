@@ -885,3 +885,8 @@ kbd {
 .sftp-msg.small { padding: 6px; font-size: 11.5px; }
 .tag-suggest { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .tag-suggest:empty { display: none; }
+
+/* Broadcast: every window of the view gets the input – impossible to miss. */
+.tabviews.grid .tabview.broadcast { border-color: var(--warn); }
+.tabviews.grid .tabview.broadcast.focused { box-shadow: 0 0 0 1px var(--warn); }
+.tabviews.grid .tabview.broadcast .pane-label::after { content: "EINGABE AN ALLE"; margin-left: auto; color: var(--warn); font-size: 10.5px; letter-spacing: .6px; font-weight: 600; }

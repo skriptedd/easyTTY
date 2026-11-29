@@ -656,6 +656,7 @@ function runAction(action) {
   if (!tab) return false;
   switch (name) {
     case "close": tabs.close(tab.id); return true;
+    case "broadcast": tabs.toggleBroadcast(); return true;
     case "zoom": if (!tabs.toggleZoom()) toast("Vollbild-Fenster gibt es nur in einem Fenster-Layout (▶ ▦ am Ordner)."); return true;
     case "duplicate": tabs.duplicate(tab.id); return true;
     case "sftp": tab.sftpShortcut(); return true;

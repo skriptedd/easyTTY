@@ -26,6 +26,7 @@ const ALT = {
   n: "newfolder",
   h: "newsession",
   p: "powershell",
+  x: "broadcast",
 };
 
 // Font size: Alt+Plus / Alt+Minus, Alt+= (Shift+0 on German keyboards) resets.

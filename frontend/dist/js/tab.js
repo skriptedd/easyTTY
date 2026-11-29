@@ -227,7 +227,7 @@ export class Tab {
       // Strg+V is a key for the device, as in PuTTY; pasting is Alt+V or a right click.
       if (e.type === "keydown" && e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "v") {
         e.preventDefault(); // no browser paste event
-        if (this.state === "connected") api.Write(this.id, "\x16").catch(() => {});
+        this.send("\x16");
         return false;
       }
       if (e.type === "keydown" && e.key === "Enter" && !e.ctrlKey && !e.altKey && this.state !== "connected" && this.state !== "connecting") {
@@ -238,7 +238,7 @@ export class Tab {
     });
     t.onData((d) => {
       this.typedAt = performance.now(); // the next output is likely the echo (see highlighter)
-      if (this.state === "connected") api.Write(this.id, d).catch(() => {});
+      this.send(d);
     });
     t.onResize(({ cols, rows }) => { if (this.state === "connected") api.Resize(this.id, cols, rows).catch(() => {}); this.mgr.updateStatus(); });
     t.onSelectionChange(() => {
@@ -280,15 +280,25 @@ export class Tab {
     this.view.style.gridArea = gid ? "s" + slot : "";
   }
 
+  /** Keyboard input: to this tab, and with broadcast on to every window of its view. */
+  send(d) {
+    if (this.state === "connected") api.Write(this.id, d).catch(() => {});
+    for (const t of this.mgr.broadcastTargets(this)) api.Write(t.id, d).catch(() => {});
+  }
+
   menu(x, y) {
     contextMenu(x, y, [
       { label: this.protocol === "local" ? "Neu starten" : "Neu verbinden", action: () => this.connect(), disabled: this.state === "connecting" },
       ...(this.session || this.local ? [] : [{ label: "💾 Als Session speichern…", action: () => this.mgr.onSaveSession?.(this) }]),
       { label: "Duplizieren", hint: "Alt+D", action: () => this.mgr.duplicate(this.id) },
-      ...(this.protocol === "serial" && this.session && (this.session.user || this.session.hasPassword)
+      // The login may also come from the folder's defaults, so every saved console offers it.
+      ...(this.protocol === "serial" && this.session
         ? [{ label: "Anmelden (Benutzer + Passwort senden)", disabled: this.state !== "connected", action: () => api.SerialLogin(this.id).catch((e) => toast(errMsg(e), "err")) }]
         : []),
-      ...(this.groupId ? [{ label: "Aus der Ansicht lösen (eigener Tab)", action: () => this.mgr.detach(this.id) }] : []),
+      ...(this.groupId ? [
+        { label: this.mgr.groupOf(this)?.broadcast ? "Eingabe an alle Fenster: aus" : "Eingabe an alle Fenster dieser Ansicht", hint: "Alt+X", action: () => this.mgr.toggleBroadcast(this) },
+        { label: "Aus der Ansicht lösen (eigener Tab)", action: () => this.mgr.detach(this.id) },
+      ] : []),
       ...(this.protocol === "serial"
         ? [{ label: "Break senden", disabled: this.state !== "connected", action: () => api.SendBreak(this.id).catch((e) => toast(errMsg(e), "err")) }]
         : []),
