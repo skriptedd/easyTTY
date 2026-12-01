@@ -183,6 +183,19 @@ kbd {
 .crumbs .crumb.drop { box-shadow: inset 0 0 0 1px var(--accent); }
 .crumbs .sep { color: var(--muted); flex: none; }
 .crumbs .count { margin-left: auto; padding-left: 8px; color: var(--muted); font-size: 11px; flex: none; }
+.crumbs .crumb.up { flex: none; padding: 2px 3px; display: inline-flex; }
+.crumbs .crumb.up .ico-svg { width: 14px; height: 14px; vertical-align: 0; }
+/* Zoom into a folder: a quiet arrow on hover, it keeps its place so nothing jumps. */
+.node .zoom { margin-left: auto; flex: none; border: 0; background: transparent; color: var(--muted); padding: 0 3px; border-radius: 4px; cursor: pointer; display: inline-flex; opacity: 0; transition: opacity .12s; }
+.node .count + .zoom { margin-left: 2px; }
+.node:hover .zoom, .node.selected .zoom, .node .zoom:focus-visible { opacity: 1; }
+.node .zoom:hover { color: var(--text); background: var(--bg-2); }
+.node .zoom .ico-svg { width: 13px; height: 13px; vertical-align: 0; }
+.tree.zoom-in > :not(.crumbs) { animation: tree-in .16s ease-out; }
+.tree.zoom-out > :not(.crumbs) { animation: tree-out .16s ease-out; }
+@keyframes tree-in { from { opacity: 0; transform: translateX(14px); } }
+@keyframes tree-out { from { opacity: 0; transform: translateX(-14px); } }
+@media (prefers-reduced-motion: reduce) { .tree.zoom-in > *, .tree.zoom-out > * { animation: none; } }
 .node.selected { background: var(--sel); }
 .tree:focus .node.selected { box-shadow: inset 0 0 0 1px var(--accent); }
 .node.drop { box-shadow: inset 0 0 0 2px var(--accent); }

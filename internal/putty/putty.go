@@ -4,6 +4,9 @@ package putty
 import (
 	"net/url"
 	"strings"
+	"unicode/utf8"
+
+	"golang.org/x/text/encoding/charmap"
 
 	"easytty/internal/store"
 )
@@ -25,12 +28,25 @@ var parity = map[int]string{0: "none", 1: "odd", 2: "even", 3: "mark", 4: "space
 
 var stopBits = map[int]string{2: "1", 3: "1.5", 4: "2"}
 
-// DecodeName undoes PuTTY's %XX escaping of session names.
+// DecodeName undoes PuTTY's %XX escaping of session names. PuTTY escapes the
+// bytes of the ANSI code page ("Büro" is "B%FCro"), so a name that is no
+// valid UTF-8 afterwards is read as Windows-1252.
 func DecodeName(raw string) string {
-	if n, err := url.PathUnescape(raw); err == nil {
-		return n
+	n, err := url.PathUnescape(raw)
+	if err != nil {
+		return raw
 	}
-	return raw
+	if !utf8.ValidString(n) {
+		if dec, err := charmap.Windows1252.NewDecoder().String(n); err == nil {
+			return dec
+		}
+	}
+	return n
+}
+
+// isNetworkPath: a UNC path – Windows would log in to that share on connect.
+func isNetworkPath(p string) bool {
+	return strings.HasPrefix(p, `\`) || strings.HasPrefix(p, "//")
 }
 
 // Convert maps one PuTTY session; ok=false for unsupported ones (raw, rlogin, defaults).
@@ -57,7 +73,9 @@ func Convert(rawName string, v Values) (store.Session, bool) {
 		}
 		s.Auth = store.AuthAuto
 		if key := v.str("PublicKeyFile"); key != "" {
-			if strings.HasSuffix(strings.ToLower(key), ".ppk") {
+			if isNetworkPath(key) {
+				s.Notes = "PuTTY-Schlüssel auf einer Netzwerkfreigabe nicht übernommen (Windows würde sich beim Verbinden dort anmelden): " + key
+			} else if strings.HasSuffix(strings.ToLower(key), ".ppk") {
 				s.Notes = "PuTTY-Schlüssel (.ppk) nicht direkt nutzbar – mit PuTTYgen nach OpenSSH exportieren: " + key
 			} else {
 				s.Auth = store.AuthKey

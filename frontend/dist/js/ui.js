@@ -40,6 +40,8 @@ const ICONS = {
   "dev-printer": ["M7 9V3h10v6", "M5 9h14v7H5z", "M7 13h10v8H7z"],
   "dev-device": ["M7 7h10v10H7z", "M10 3v4", "M14 3v4", "M10 17v4", "M14 17v4", "M3 10h4", "M3 14h4", "M17 10h4", "M17 14h4"],
   search: ["M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13z", "M20 20l-4.8-4.8"],
+  "zoom-in": ["M9 6l6 6-6 6"],
+  "zoom-out": ["M15 6l-6 6 6 6"],
 };
 
 /** <svg> icon that follows the text colour and size of its button. */

@@ -36,7 +36,8 @@ const (
 
 	telnetDialTimeout  = 10 * time.Second
 	telnetWriteTimeout = 10 * time.Second
-	maxSubneg          = 256 // bytes; longer subnegotiations are dropped
+	telnetSplitCRLF    = 50 * time.Millisecond // an LF this soon after a CR is the rest of a CR LF
+	maxSubneg          = 256                   // bytes; longer subnegotiations are dropped
 )
 
 // TelnetConfig says where to connect.
@@ -61,6 +62,7 @@ type TelnetConn struct {
 	lastCR     bool          // last data byte from the server was a CR (drop the NUL after it)
 	sentCR     bool          // last byte we sent was a lone CR (a following LF is part of it)
 	swallowLF  bool          // a CR ended the last write and went out as CR NUL: drop an LF right after
+	crAt       time.Time     // when that CR went out
 	state      int
 	cmd        byte
 	sub        []byte
@@ -281,8 +283,10 @@ func (t *TelnetConn) Write(p []byte) (int, error) {
 	n := len(p) // reported as written, also when a leading LF is dropped
 	out := make([]byte, 0, len(p)+8)
 	t.mu.Lock()
-	if t.swallowLF && len(p) > 0 && p[0] == '\n' {
-		p = p[1:] // CR LF split over two writes: the CR NUL already was the Enter
+	// CR LF split over two writes: the CR NUL already was the Enter. Only right
+	// after it, though – a later LF is a key of its own (Strg+J).
+	if t.swallowLF && len(p) > 0 && p[0] == '\n' && time.Since(t.crAt) < telnetSplitCRLF {
+		p = p[1:]
 	}
 	t.swallowLF = false
 	for _, b := range p {
@@ -297,7 +301,7 @@ func (t *TelnetConn) Write(p []byte) (int, error) {
 	}
 	if t.sentCR { // Enter at the end of this write: finish it now, do not wait for more input
 		out = append(out, 0)
-		t.sentCR, t.swallowLF = false, true
+		t.sentCR, t.swallowLF, t.crAt = false, true, time.Now()
 	}
 	t.mu.Unlock()
 	if len(out) == 0 {

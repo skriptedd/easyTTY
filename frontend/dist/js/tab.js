@@ -42,6 +42,9 @@ const ECHO_MS = 300; // output this soon after a key press may be its echo
 const WAITING = /((pass(word|phrase|wort)|user ?name|login)\s*:|\[confirm\]|\[(y(es)?\/no?|j\/n)\]\??|\((y(es)?\/no?|j\/n)\)\??|--more--|\(press enter[^)]*\)|\[[^\]\n]{0,80}\]\s*[?:])\s*$/i; // "[startup-config]?", "[yes/no]:"
 const WAIT_CHECK_MS = 150; // let xterm parse the chunk before reading the last line
 const BROADCAST_KEY_MS = 100; // input this soon after a key press is the user's typing
+// xterm's own answers (cursor position, device attributes, focus in/out):
+// never typed, so never broadcast, however soon after a key they come.
+const TERM_REPLY = /^\x1b\[[?>]?[\d;]*[cnRt]$|^\x1b\[[IO]$|^\x1b\][\d;]*[^\x07\x1b]*(\x07|\x1b\\)$/;
 const GRAY = "\x1b[90m";
 const RED = "\x1b[31m";
 const RESET = "\x1b[0m";
@@ -329,6 +332,7 @@ export class Tab {
     // the clipboard), never xterm's own answers to a device's queries
     // (cursor position, device attributes), which arrive without a key press.
     if (this.pastingLocal || performance.now() - (this.keyAt || 0) > BROADCAST_KEY_MS) return;
+    if (TERM_REPLY.test(d)) return; // a device's query answered within the key window
     for (const t of this.mgr.broadcastTargets(this)) api.Write(t.id, d).catch(() => {});
   }
 

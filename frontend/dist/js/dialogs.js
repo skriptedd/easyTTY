@@ -71,7 +71,8 @@ export async function editSession(initial, folders, sessions = [], identities = 
   showNameHint();
   const folder = h("select", {}, folderOptions(folders, s.folderId || ""));
   const host = h("input", { value: s.host || "", placeholder: "10.0.0.1 oder host.example", spellcheck: "false" });
-  const port = h("input", { value: s.port || 22, type: "number", min: 1, max: 65535 });
+  // Only an SSH session's own port: switching a telnet or RDP session to SSH must not keep 23 or 3389.
+  const port = h("input", { value: s.protocol === "ssh" || !s.protocol ? s.port || 22 : 22, type: "number", min: 1, max: 65535 });
   const user = h("input", { value: s.protocol === "ssh" || !s.protocol ? s.user || "" : "", placeholder: "admin · Konsolenserver: admin:6", spellcheck: "false",
     title: "Konsolenserver: Benutzer:Port, z. B. admin:6 für das Gerät an Port 6" });
   const auth = h("select", {},
@@ -155,7 +156,8 @@ export async function editSession(initial, folders, sessions = [], identities = 
   const logRow = field("Eigener Log-Pfad (optional – sonst automatisches Logging aus den Einstellungen)", h("div", { class: "row" }, logPath, logBtn), "full");
 
   let protocol = s.protocol;
-  const group = groupSelect(s, () => ({ ...s, name: name.value, host: host.value, protocol }));
+  let protoHost = () => host.value; // the protocol's own host field, once all exist (below)
+  const group = groupSelect(s, () => ({ ...s, name: name.value, host: protoHost(), protocol }));
   [name, host].forEach((el) => el.addEventListener("input", group.refresh));
 
   const sshBox = h("div", { class: "grid full" },
@@ -190,6 +192,10 @@ export async function editSession(initial, folders, sessions = [], identities = 
   const isTelnet = s.protocol === "telnet";
   const telnetHost = h("input", { value: isTelnet ? s.host || "" : "", placeholder: "10.0.0.1 oder host.example", spellcheck: "false" });
   const telnetPort = h("input", { value: isTelnet ? s.port || 23 : 23, type: "number", min: 1, max: 65535 });
+  // The device type preview reads the host of the chosen protocol (sw01 typed for telnet counts too).
+  protoHost = () => (protocol === "telnet" ? telnetHost : protocol === "rdp" ? rdpHost : host).value;
+  [telnetHost, rdpHost].forEach((el) => el.addEventListener("input", group.refresh));
+  group.refresh();
   const telnetUser = h("input", { value: isTelnet ? s.user || "" : "", placeholder: "z. B. admin", spellcheck: "false" });
   const telnetPw = h("input", { type: "password", placeholder: isTelnet && s.hasPassword ? "gespeichert – leer lassen zum Behalten" : "optional" });
   const telnetClearPw = h("input", { type: "checkbox" });
@@ -237,7 +243,8 @@ export async function editSession(initial, folders, sessions = [], identities = 
     if (!s.hasPassword) {
       password.placeholder = inh.password ? `geerbt (${inh.password.from})` : base.password;
       serialPw.placeholder = inh.password ? `geerbt (${inh.password.from})` : base.serialPw;
-      telnetPw.placeholder = inh.password ? `geerbt (${inh.password.from})` : base.telnetPw;
+      // Telnet sends it in clear: a folder's password is not used there, only the session's own login.
+      telnetPw.placeholder = inh.password?.own ? `geerbt (${inh.password.from})` : base.telnetPw;
     }
     keyPath.placeholder = inh.keyPath ? `geerbt: ${inh.keyPath.value}${from(inh.keyPath)}` : base.keyPath;
     const j = inh.jumpId && sessions.find((x) => x.id === inh.jumpId.value);

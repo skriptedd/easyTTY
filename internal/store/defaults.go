@@ -62,6 +62,7 @@ type credSource struct {
 	label                        string // "Ordner Halle 3", "Anmeldedaten Netzwerk-Admin"
 	user, keyPath, start, jumpID string
 	secretKey                    string // where its password is stored
+	own                          bool   // the session's own identity, not one from a folder
 }
 
 // sources lists, nearest first, where an empty field of s is filled from.
@@ -74,6 +75,9 @@ func (d snapshot) sources(s Session) []credSource {
 		}
 	}
 	identity(s.IdentityID)
+	if len(out) > 0 {
+		out[0].own = true
+	}
 	if s.NoInherit {
 		return out // the session's own identity still counts, its folders do not
 	}
@@ -118,6 +122,9 @@ func (d snapshot) resolveLogin(s Session) (Session, Inherited, string) {
 	out := s
 	ssh := s.Protocol == ProtocolSSH || s.Protocol == ""
 	srcs := d.sources(s)
+	// An inherited key makes "auto" key-only – unless a password applies:
+	// then it stays auto (key first, then the password) instead of locking it out.
+	promoted := false
 	for _, src := range srcs {
 		if out.User == "" && src.user != "" {
 			out.User, from["user"] = src.user, src.label
@@ -128,7 +135,7 @@ func (d snapshot) resolveLogin(s Session) (Session, Inherited, string) {
 		if ssh && out.KeyPath == "" && src.keyPath != "" {
 			out.KeyPath, from["keyPath"] = src.keyPath, src.label
 			if out.Auth == AuthAuto || out.Auth == "" {
-				out.Auth = AuthKey
+				out.Auth, promoted = AuthKey, true
 			}
 		}
 		// A jump host never jumps through itself.
@@ -137,14 +144,25 @@ func (d snapshot) resolveLogin(s Session) (Session, Inherited, string) {
 		}
 	}
 	if d.Secrets[s.ID] != "" {
+		if promoted {
+			out.Auth = s.Auth
+		}
 		return out, from, s.ID
 	}
 	for _, src := range srcs {
 		if d.Secrets[src.secretKey] == "" || (src.user != "" && src.user != out.User) {
 			continue
 		}
+		// Telnet sends the password in clear: a folder's (usually the SSH admin's)
+		// never goes there, only one picked for this very session.
+		if s.Protocol == ProtocolTelnet && !src.own {
+			continue
+		}
 		from["password"] = src.label
 		out.HasPassword = true
+		if promoted {
+			out.Auth = s.Auth
+		}
 		return out, from, src.secretKey
 	}
 	return out, from, ""
@@ -160,7 +178,7 @@ func (d snapshot) isSSHSession(id string) bool {
 func (d snapshot) passwordSecret(id string) string {
 	i := d.sessionIndex(id)
 	if i < 0 {
-		return d.Secrets[id] // not a session: nothing to resolve
+		return "" // not a session: identity and folder secrets are never handed out by id
 	}
 	_, _, key := d.resolveLogin(d.Sessions[i])
 	if key == "" {

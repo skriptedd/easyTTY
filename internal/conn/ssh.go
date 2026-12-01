@@ -340,6 +340,18 @@ func (d Dialer) authMethods(cfg SSHConfig, agentConn net.Conn, keyErr *atomic.Po
 			return s, err
 		})
 	case "auto", "":
+		// A key named for the session (e.g. from its folder) goes first; if it
+		// does not fit, the password still follows.
+		if cfg.KeyPath != "" {
+			path := expandHome(cfg.KeyPath, d.HomeDir)
+			signers = append(signers, func() ([]ssh.Signer, error) {
+				s, err := d.loadKey(path, true)
+				if err == nil && len(s) > 0 {
+					trace.keyFile(path, s[0].PublicKey())
+				}
+				return s, err
+			})
+		}
 		if d.HomeDir == "" {
 			break // no home: never fall back to .ssh below the working directory
 		}

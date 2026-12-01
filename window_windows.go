@@ -97,6 +97,9 @@ func placeWindow(s windowState, saved bool) {
 		mon, _, _ := procMonitorFromRect.Call(uintptr(unsafe.Pointer(&normal)), monitorDefaultToNull)
 		lost = mon == 0
 		p := winPlacement{Length: uint32(unsafe.Sizeof(winPlacement{})), ShowCmd: show, Normal: normal}
+		// Twice: moving onto a monitor with another scaling makes Windows resize
+		// the window for the new DPI; the second call puts back the exact size.
+		procSetWindowPlacement.Call(hwnd, uintptr(unsafe.Pointer(&p)))
 		procSetWindowPlacement.Call(hwnd, uintptr(unsafe.Pointer(&p)))
 	}
 	keepOnScreen(hwnd, lost)

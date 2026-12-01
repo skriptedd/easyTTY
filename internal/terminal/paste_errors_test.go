@@ -156,8 +156,26 @@ func TestDeviceErrorPatterns(t *testing.T) {
 			t.Errorf("taken for an error: %q", l)
 		}
 	}
-	if !syslogLine.MatchString("%LINK-3-UPDOWN: Interface Gi1/0/1, changed state to down") {
-		t.Error("syslog line not recognised")
+	for _, l := range []string{
+		"%LINK-3-UPDOWN: Interface Gi1/0/1, changed state to down",
+		"*Nov 30 10:00:01.123: %LINK-3-UPDOWN: Interface Gi1/0/1, changed state to down",
+		"000123: *Nov 30 10:00:01: %LINEPROTO-5-UPDOWN: Line protocol on Interface Vlan1",
+	} {
+		if !syslogLine.MatchString(l) {
+			t.Errorf("syslog line not recognised: %q", l)
+		}
+	}
+	// A log line between the echo and the error must not hide the error.
+	if !answerIsError([]string{"*Nov 30 10:00:01: %LINK-3-UPDOWN: Interface Gi1/0/2", "% Invalid input detected at '^' marker."}) {
+		t.Error("time-stamped syslog line hid the error")
+	}
+}
+
+func TestEchoSeenThroughColourCodes(t *testing.T) {
+	w := newEchoWatch()
+	w.feed([]byte("[admin@r1] > /ip address add disable\x1b[1;34md\x1b[0m=\x1b[33mno\x1b[0m\r\n"))
+	if !w.echoed(echoTail("/ip address add disabled=no")) {
+		t.Error("a coloured echo was not recognised")
 	}
 }
 

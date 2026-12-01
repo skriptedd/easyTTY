@@ -106,6 +106,12 @@ func (a *App) visibleOpener(client, key string) automation.Opener {
 		if err != nil {
 			return automation.Target{}, err
 		}
+		// The session may have been switched from "Lokal" while its tab still
+		// runs the shell: never type into a shell on this PC.
+		if a.isLocalTab(tabID) {
+			stream.Close()
+			return automation.Target{}, fmt.Errorf("%s: %w", s.Name, errLocalTab)
+		}
 		a.mu.Lock()
 		a.aiTabs[tabID] = key
 		a.mu.Unlock()

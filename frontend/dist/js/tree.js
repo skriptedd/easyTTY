@@ -65,6 +65,9 @@ export class SessionTree {
       if (e.key === "ArrowDown") { e.preventDefault(); this.el.focus(); this.moveSelection(1); }
     });
     el.addEventListener("keydown", (e) => this.onKey(e));
+    // The mouse's back button goes one level up, like in Explorer.
+    el.addEventListener("mouseup", (e) => { if (e.button === 3 && this.focusUp()) e.preventDefault(); });
+    el.addEventListener("animationend", () => el.classList.remove("zoom-in", "zoom-out"));
     el.addEventListener("contextmenu", (e) => {
       if (e.target === el || e.target.classList.contains("tree-empty")) { e.preventDefault(); handlers.menuRoot(e.clientX, e.clientY); }
     });
@@ -160,13 +163,31 @@ export class SessionTree {
 
   /** Zooms into a folder: only its content shows, a path bar leads back ("" = all). */
   setFocus(id) {
+    const from = this.focusId;
     this.focusId = id && this.folder(id) ? id : "";
+    // Deeper slides in from the right, back up from the left.
+    const dir = this.focusId === from ? "" : this.pathTo(this.focusId).some((f) => f.id === from) || !from ? "in" : "out";
     store.set(FOCUS_KEY, this.focusId);
     if (this.focusId) { this.expanded.add(this.focusId); this.saveExpanded(); }
     // The zoomed folder has no row of its own: F2, Entf or arrows must not act on it unseen.
     if (this.selected?.type === "folder" && this.selected.id === this.focusId) this.selected = null;
+    // Coming back up, the folder we were in stays marked: one Enter goes back in.
+    if (dir === "out" && from && this.folder(from)) this.selected = { type: "folder", id: from };
     this.render();
     this.el.scrollTop = 0;
+    if (dir === "out") this.el.querySelector(".node.selected")?.scrollIntoView({ block: "nearest" });
+    if (dir) {
+      this.el.classList.remove("zoom-in", "zoom-out");
+      void this.el.offsetWidth; // restart the animation on quick repeats
+      this.el.classList.add("zoom-" + dir);
+    }
+  }
+
+  /** One level up (Rücktaste, the mouse's back button, ‹ in the path bar). */
+  focusUp() {
+    if (!this.focusId || this.view !== "folders") return false;
+    this.setFocus(this.folder(this.focusId)?.parentId || "");
+    return true;
   }
 
   /** The folders from the top down to id. */
@@ -188,7 +209,11 @@ export class SessionTree {
       return b;
     };
     const path = this.pathTo(this.focusId);
-    const parts = [part("Alle", "", false)];
+    const up = h("button", {
+      type: "button", class: "crumb up", title: "Eine Ebene hoch (Rücktaste, Maus-Zurück)",
+      onclick: () => this.focusUp(),
+    }, icon("zoom-out"));
+    const parts = [up, part("Alle", "", false)];
     path.forEach((f, i) => parts.push(h("span", { class: "sep" }, "›"), part(f.name, f.id, i === path.length - 1)));
     return h("div", { class: "crumbs", style: { height: CRUMBS + "px" } }, ...parts,
       h("span", { class: "count", title: "Sessions in diesem Ordner, mit Unterordnern" }, String(count)));
@@ -229,7 +254,9 @@ export class SessionTree {
     };
 
     if (this.focusId && !this.folder(this.focusId)) this.focusId = ""; // deleted meanwhile
-    const focused = this.view === "folders" ? this.focusId : "";
+    // A search looks through all sessions, also while zoomed in: "no hits" must
+    // not mean "somewhere else". The zoom comes back with an empty filter.
+    const focused = this.view === "folders" && !this.filtering ? this.focusId : "";
     const frag = document.createDocumentFragment();
     if (!this.filtering && !focused) {
       const rec = this.recent();
@@ -440,9 +467,15 @@ export class SessionTree {
       class: "play", title: "Fenster-Layout öffnen (alle Sessions in ihren Fenstern)",
       onclick: (e) => { e.stopPropagation(); this.handlers.openLayout(f); },
     }, "▶ ▦") : null,
-    !open && count ? h("span", { class: "count", title: `${count} Session${count === 1 ? "" : "s"} darin` }, String(count)) : null);
-    n.addEventListener("click", () => { this.select("folder", f.id); this.toggle(f.id); });
-    n.addEventListener("dblclick", () => this.setFocus(f.id)); // the two clicks before toggled it back
+    !open && count ? h("span", { class: "count", title: `${count} Session${count === 1 ? "" : "s"} darin` }, String(count)) : null,
+    this.view === "folders" ? h("button", {
+      type: "button", class: "zoom", title: "Nur diesen Ordner zeigen (Enter, Doppelklick)",
+      onclick: (e) => { e.stopPropagation(); this.setFocus(f.id); },
+      ondblclick: (e) => e.stopPropagation(),
+    }, icon("zoom-in")) : null);
+    // The second click of a double click must not fold it back before zooming in.
+    n.addEventListener("click", (e) => { this.select("folder", f.id); if (e.detail < 2) this.toggle(f.id); });
+    n.addEventListener("dblclick", () => this.setFocus(f.id));
     n.addEventListener("contextmenu", (e) => { e.preventDefault(); this.select("folder", f.id); this.handlers.menuFolder(f, e.clientX, e.clientY); });
     this.bindDrag(n, "folder", f.id);
     this.bindDrop(n, f.id);
@@ -545,11 +578,14 @@ export class SessionTree {
   onKey(e) {
     if (e.key === "Escape") { e.preventDefault(); this.handlers.leave?.(); return; }
     if (e.key === "F7") { e.preventDefault(); this.handlers.newFolder?.(this.folderForNew()); return; }
-    if (e.key === "Backspace" && this.focusId && this.view === "folders") { e.preventDefault(); this.setFocus(this.folder(this.focusId)?.parentId || ""); return; }
+    if (e.key === "Backspace" && this.focusUp()) { e.preventDefault(); return; }
     const sel = this.selected;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); this.moveSelection(e.key === "ArrowDown" ? 1 : -1); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") { e.preventDefault(); this.markAll(); return; }
     if (!sel) return;
+    // Only what is in sight: zoomed into a folder, a tab switch may have selected a
+    // session elsewhere – Entf, F2 or Enter must not act on it unseen.
+    if (!this.el.querySelector(`.node[data-type=${sel.type}][data-id="${sel.id}"]`)) return;
     const item = sel.type === "session" ? this.session(sel.id) : this.folder(sel.id);
     if (!item) return;
     if (e.key === "Enter") {

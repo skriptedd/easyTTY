@@ -1,5 +1,55 @@
 # Änderungen
 
+## 0.3.14 (2026-12-01)
+
+### Verbessert
+
+- Ordner-Zoom geht leichter: ein Pfeil › rechts am Ordner (beim Drüberfahren) zoomt mit einem
+  Klick hinein, ‹ in der Pfadzeile, Rücktaste oder die Maus-Zurück-Taste gehen eine Ebene hoch.
+  Der Wechsel gleitet kurz, und zurück bleibt der Ordner markiert, aus dem man kam. Der
+  Doppelklick klappt den Ordner vorher nicht mehr auf und wieder zu.
+
+### Behoben
+
+- Ein Schlüssel aus den Ordner-Vorgaben sperrte Sessions mit eigenem Passwort aus: Sie
+  meldeten sich nur noch mit dem Schlüssel an. Jetzt kommt erst der Schlüssel, dann das Passwort.
+- Ältere easyTTY-Versionen konnten beim Speichern Tags, Startbefehle, Telnet-Sessions und den
+  Schutz importierter Sessions vor fremden Logins verwerfen. Solche Dateien sind jetzt als
+  Version 2 markiert, ältere Versionen öffnen sie nicht mehr.
+- Eine KI-Ausführung konnte in einen Tab mit PowerShell tippen, wenn die Session von „Lokal“
+  auf SSH umgestellt wurde, während der Tab noch offen war.
+- Neu verbinden während der Telnet- oder Konsolen-Anmeldung: Der alte Anmelde-Wächter griff
+  den neuen Tab, die automatische Anmeldung fiel aus. Nach abgelehnter Anmeldung schickt der
+  Startbefehl kein Enter mehr an den Login.
+- Einfügen: Auch ohne Echo wartet easyTTY jetzt auf Prompt oder Pause, statt blind
+  weiterzuschicken. Farbiges Echo (RouterOS, fish) wird erkannt, Log-Meldungen mit Zeitstempel
+  verdecken keinen Fehler mehr, nach Verbindungsabbruch stimmt die Stoppzeile.
+- Eingabe an alle: geht nicht mehr in Fenster, in die gerade eingefügt wird oder eine KI tippt,
+  schickt keine Terminal-Antworten (Cursorposition, Fokus) mit und schaltet sich ab, wenn ein
+  neues Fenster in die Ansicht kommt.
+- Telnet- oder RDP-Session auf SSH umgestellt: Port wird 22 statt 23 oder 3389.
+- In einen Ordner gezoomt: Entf, F2 und Enter wirken nicht mehr auf eine Session, die gerade
+  nicht zu sehen ist.
+- Telnet nimmt kein Passwort mehr aus den Ordner-Vorgaben (meist das SSH-Admin-Passwort), weil
+  Telnet es unverschlüsselt schickt. Ein eigenes Passwort oder eigens zugewiesene Anmeldedaten
+  gelten weiter; den Benutzer erbt Telnet wie bisher.
+- Eine Session, die ein Ordner als Sprung-Host nutzt, lässt sich nicht mehr auf seriell oder
+  Telnet umstellen; vorher verbanden die Sessions im Ordner dann still direkt, am Bastion-Host
+  vorbei. Wird der Sprung-Host gelöscht, verschwindet er auch aus den Ordner-Vorgaben.
+- KI-Ausführungen warten, bis ein laufendes Einfügen (etwa der Startbefehl) fertig ist, statt
+  dazwischenzutippen, und tippen nach einem Neuverbinden nicht in die neue Verbindung weiter.
+- Der Startbefehl drückt kein Enter mehr, wenn schon eine Login-Frage auf dem Bildschirm steht.
+- Telnet: Strg+J nach einem Enter geht nicht mehr verloren.
+- Einfügen: eine Leerzeile bekommt keinen Fehler der Zeile davor angehängt, und die Ausgabe
+  direkt beim Start eines Einfügens geht nicht mehr verloren oder doppelt ein (falsche
+  `^`-Spalte in Zeile 1).
+- Das Fenster wächst nicht mehr bei jedem Start, wenn zwei Bildschirme verschieden skaliert sind.
+- PuTTY-Import: Session-Namen mit Umlauten („Büro“) kommen richtig an, Schlüssel auf einer
+  Netzwerkfreigabe werden nicht übernommen.
+- Session-Maske: der Gerätetyp „Automatisch“ erkennt auch den Host einer Telnet- oder
+  RDP-Session.
+- Die Suche im Baum findet auch im Ordner-Zoom alle Sessions; mit leerem Filter ist der Zoom wieder da.
+
 ## 0.3.13 (2026-11-29)
 
 ### Neu

@@ -78,13 +78,16 @@ type tab struct {
 // tailKeep is how much recent output each tab keeps for Tail.
 const tailKeep = 64 * 1024
 
-func (t *tab) addTail(p []byte) {
+// addTail keeps p as recent output and returns the paste watch to feed it to
+// (nil = none), both under tailMu (see Paste).
+func (t *tab) addTail(p []byte) *echoWatch {
 	t.tailMu.Lock()
+	defer t.tailMu.Unlock()
 	t.tail = append(t.tail, p...)
 	if len(t.tail) > 2*tailKeep {
 		t.tail = append([]byte(nil), t.tail[len(t.tail)-tailKeep:]...)
 	}
-	t.tailMu.Unlock()
+	return t.watch.Load()
 }
 
 // Tail returns up to the last 64 KB a tab received (raw terminal bytes).
@@ -166,9 +169,11 @@ func (m *Manager) pump(t *tab) {
 		n, err := t.conn.Read(buf)
 		if n > 0 {
 			b.Write(buf[:n])
-			t.addTail(buf[:n])
+			// One lock for the tail and the watch: a paste primes its watch from
+			// the tail, so each chunk lands in exactly one of the two.
+			w := t.addTail(buf[:n])
 			t.feedTap(buf[:n])
-			if w := t.watch.Load(); w != nil {
+			if w != nil {
 				w.feed(buf[:n])
 			}
 			if t.log != nil {

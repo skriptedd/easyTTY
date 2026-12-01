@@ -180,11 +180,57 @@ func TestInheritedJumpHostMustBeSSH(t *testing.T) {
 		t.Fatal(err)
 	}
 	s, _ := st.SaveSession(Session{Name: "s", Host: "h", FolderID: f.ID})
+	// Silently connecting around the bastion is no option: the change is refused.
 	j.Protocol, j.SerialPort = ProtocolSerial, "COM1"
-	if _, err := st.SaveSession(j); err != nil {
+	if _, err := st.SaveSession(j); err == nil {
+		t.Fatal("a folder's jump host became serial")
+	}
+	if got, _ := st.ConnectSession(s.ID); got.JumpID != j.ID {
+		t.Errorf("jump = %q, want %q", got.JumpID, j.ID)
+	}
+	// Deleting the jump host clears the folder's default with it.
+	if err := st.DeleteSession(j.ID); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := st.ConnectSession(s.ID); got.JumpID != "" {
-		t.Errorf("a jump host that became serial is still used: %q", got.JumpID)
+	for _, x := range st.Tree().Folders {
+		if x.ID == f.ID && x.Defaults != nil && x.Defaults.JumpID != "" {
+			t.Errorf("folder still jumps via a deleted session: %q", x.Defaults.JumpID)
+		}
+	}
+}
+
+func TestTelnetGetsNoFolderPassword(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "s.json"), xorProtector{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, _ := st.SaveFolder(Folder{Name: "F"})
+	pw := "ssh-admin"
+	if _, err := st.SaveFolderDefaults(f.ID, FolderDefaults{User: "admin"}, &pw); err != nil {
+		t.Fatal(err)
+	}
+	tn, _ := st.SaveSession(Session{Name: "alt", Protocol: ProtocolTelnet, Host: "old", FolderID: f.ID})
+	sh, _ := st.SaveSession(Session{Name: "neu", Host: "new", FolderID: f.ID})
+	if got, _ := st.ConnectSession(tn.ID); got.User != "admin" || got.HasPassword {
+		t.Errorf("telnet takes the user, not the password: %+v", got)
+	}
+	if p, _ := st.Password(tn.ID); p != "" {
+		t.Errorf("folder password goes out over telnet: %q", p)
+	}
+	if p, _ := st.Password(sh.ID); p != pw {
+		t.Errorf("ssh still inherits it: %q", p)
+	}
+	// A password picked for the telnet session itself still works.
+	tnPw := "tn-pw"
+	id, err := st.SaveIdentity(Identity{Name: "Telnet", User: "admin"}, &tnPw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tn.IdentityID = id.ID
+	if _, err := st.SaveSession(tn); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := st.Password(tn.ID); p != tnPw {
+		t.Errorf("own identity password: %q", p)
 	}
 }

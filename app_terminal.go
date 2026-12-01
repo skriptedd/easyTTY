@@ -129,14 +129,17 @@ func (a *App) startDial(tabID string, s store.Session, cols, rows int) {
 			if pw, _ := a.store.Password(s.ID); s.User != "" || pw != "" {
 				// The login watcher sends the wake-up Enter itself, so it sees the prompt.
 				go func() {
-					a.serialLogin(tabID, s, wake)
-					a.runStartCommand(tabID, s, true)
+					// Not after a refused login (it would answer the prompt with an
+					// empty Enter), nor when a reconnect replaced this connection.
+					if a.serialLogin(tabID, s, wake) != loginRejected {
+						a.runStartCommand(tabID, s, true, c)
+					}
 				}()
 			} else {
 				if wake {
 					_ = a.terms.Write(tabID, []byte("\r"))
 				}
-				go a.runStartCommand(tabID, s, true)
+				go a.runStartCommand(tabID, s, true, c)
 			}
 		case store.ProtocolSSH:
 			if a.GetSettings().SSHWake {
@@ -145,7 +148,7 @@ func (a *App) startDial(tabID string, s store.Session, cols, rows int) {
 				time.Sleep(serialWakeDelay)
 				_ = a.terms.Write(tabID, []byte("\r"))
 			}
-			go a.runStartCommand(tabID, s, false)
+			go a.runStartCommand(tabID, s, false, c)
 		}
 	}()
 }

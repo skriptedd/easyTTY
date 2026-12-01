@@ -19,6 +19,7 @@ export function inheritedFor(folderId, folders, selfId = "", identities = [], id
     if (n) sources.push({ from: "Anmeldedaten " + n.name, user: n.user, keyPath: n.keyPath, password: n.hasPassword });
   };
   identity(identityId);
+  if (sources[0]) sources[0].own = true; // picked for this session (telnet takes only such a password)
   for (let f = byId.get(folderId), n = 0; f && n < 100; f = byId.get(f.parentId), n++) {
     const d = f.defaults || {};
     sources.push({ from: "Ordner " + f.name, user: d.user, startCommand: d.startCommand, keyPath: d.keyPath, jumpId: d.jumpId, password: f.hasPassword });
@@ -32,7 +33,7 @@ export function inheritedFor(folderId, folders, selfId = "", identities = [], id
   // A password only goes with its own user (or a source naming no user), as in Go.
   const user = ownUser || out.user?.value || "";
   const pw = sources.find((src) => src.password && (!src.user || src.user === user));
-  if (pw) out.password = { from: pw.from };
+  if (pw) out.password = { from: pw.from, own: !!pw.own };
   return out;
 }
 

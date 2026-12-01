@@ -19,9 +19,9 @@ const (
 // runStartCommand types the session's start command (e.g. "terminal length 0")
 // once the device shows its CLI prompt, never without one. strict (console,
 // telnet) waits longer, for a manual login.
-func (a *App) runStartCommand(tabID string, s store.Session, strict bool) {
+func (a *App) runStartCommand(tabID string, s store.Session, strict bool, c terminal.Conn) {
 	text := strings.TrimSpace(s.StartCommand)
-	if text == "" {
+	if text == "" || !a.stillOn(tabID, c) {
 		return
 	}
 	wait := promptWaitSSH
@@ -30,14 +30,17 @@ func (a *App) runStartCommand(tabID string, s store.Session, strict bool) {
 	}
 	// Only at a real prompt: never into a menu, a pager, a password question
 	// or a tab an automation or login is driving right now.
-	if !a.awaitPrompt(tabID, wait) {
+	if !a.awaitPrompt(tabID, wait, c) {
 		return
 	}
-	// Someone else (an AI run, a task) may have taken the tab meanwhile: then not.
+	// Someone else (an AI run, a task, a reconnect) may have taken the tab meanwhile: then not.
 	if stream, err := a.terms.Tap(tabID); err != nil {
 		return
 	} else {
 		stream.Close()
+	}
+	if !a.stillOn(tabID, c) {
+		return
 	}
 	if err := a.Paste(tabID, text+"\n", -1, true); err != nil { // paced, stops at a rejected line
 		a.emit(terminal.EventNotify, terminal.Notice{Kind: "err", Message: s.Name + ": Startbefehl nicht gesendet – " + err.Error()})
@@ -46,15 +49,18 @@ func (a *App) runStartCommand(tabID string, s store.Session, strict bool) {
 
 // awaitPrompt watches the tab's output for a CLI prompt; after a quiet start
 // it sends one Enter, since the prompt may have come before the watch began.
-func (a *App) awaitPrompt(tabID string, wait time.Duration) bool {
+func (a *App) awaitPrompt(tabID string, wait time.Duration, c terminal.Conn) bool {
 	stream, err := a.terms.Tap(tabID)
 	if err != nil {
 		return false // an automation or login drives the tab right now
 	}
-	defer stream.Close()
+	rw := newChanConn(stream)
+	defer rw.Close() // closes the stream, and the reader goroutine with it
+	if !a.stillOn(tabID, c) {
+		return false // a reconnect replaced the connection: its own watcher runs
+	}
 	ctx, cancel := context.WithTimeout(a.ctx, wait)
 	defer cancel()
-	rw := newChanConn(stream)
 	nudge := time.NewTimer(promptNudge)
 	defer nudge.Stop()
 	var seen []byte
@@ -63,8 +69,10 @@ func (a *App) awaitPrompt(tabID string, wait time.Duration) bool {
 		case <-ctx.Done():
 			return false
 		case <-nudge.C:
-			if len(seen) == 0 {
-				_ = a.terms.Write(tabID, []byte("\r"))
+			// Never an empty Enter into a login question already on screen: it
+			// would count as a failed login, or send a half-typed password.
+			if len(seen) == 0 && !a.atLoginPrompt(tabID) {
+				_, _ = rw.Write([]byte("\r"))
 			}
 		case p, ok := <-rw.ch:
 			if !ok {
@@ -79,6 +87,23 @@ func (a *App) awaitPrompt(tabID string, wait time.Duration) bool {
 			}
 		}
 	}
+}
+
+// atLoginPrompt: the tab's last output line asks for a user name or password.
+func (a *App) atLoginPrompt(tabID string) bool {
+	tail, err := a.terms.Tail(tabID)
+	if err != nil {
+		return false
+	}
+	text := automation.CleanText(tail)
+	last := strings.TrimSpace(text[strings.LastIndexByte(text, '\n')+1:])
+	return userPrompt.MatchString(last) || passPrompt.MatchString(last)
+}
+
+// stillOn: the tab still runs connection c (no reconnect replaced it).
+func (a *App) stillOn(tabID string, c terminal.Conn) bool {
+	cur, err := a.terms.Conn(tabID)
+	return err == nil && cur == c
 }
 
 // atPrompt: the last line of the output is a CLI prompt (not a login question).

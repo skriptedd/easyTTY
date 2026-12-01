@@ -209,6 +209,9 @@ func (s *Store) SaveSession(in Session) (Session, error) {
 	if err := next.checkJumpUsers(sess.ID, s.data); err != nil {
 		return Session{}, err
 	}
+	if err := next.checkFolderJumpUsers(sess, s.data); err != nil {
+		return Session{}, err
+	}
 	if err := s.commit(next); err != nil {
 		return Session{}, err
 	}
@@ -272,6 +275,13 @@ func dropSessions(next *snapshot, ids []string) {
 	for i, x := range next.Sessions {
 		if gone[x.JumpID] { // its jump host is gone: connect directly
 			next.Sessions[i].JumpID = ""
+		}
+	}
+	for fi, f := range next.Folders {
+		if f.Defaults != nil && gone[f.Defaults.JumpID] { // same for a folder's default
+			d := *f.Defaults
+			d.JumpID = ""
+			next.Folders[fi].Defaults = &d
 		}
 	}
 	for fi, f := range next.Folders {
@@ -637,8 +647,10 @@ func (s snapshot) neededVersion() int {
 			return 2
 		}
 	}
+	// Older versions would drop these fields on their next save – NoInherit
+	// among them, which keeps imported sessions from taking local logins.
 	for _, x := range s.Sessions {
-		if x.IdentityID != "" {
+		if x.IdentityID != "" || x.NoInherit || x.StartCommand != "" || len(x.Tags) > 0 || x.Protocol == ProtocolTelnet {
 			return 2
 		}
 	}
@@ -694,6 +706,20 @@ func (d snapshot) checkJump(s Session) error {
 // checkJumpUsers re-checks the sessions that reach their server through id:
 // a change of id (to Serial, or a longer chain of its own) must not leave
 // them with a chain that can no longer be saved or used.
+// checkFolderJumpUsers refuses to make a folder's jump host something other
+// than SSH: its sessions would silently connect directly, around the bastion.
+func (d snapshot) checkFolderJumpUsers(sess Session, before snapshot) error {
+	if sess.Protocol == ProtocolSSH || sess.Protocol == "" || !before.isSSHSession(sess.ID) {
+		return nil
+	}
+	for _, f := range d.Folders {
+		if f.Defaults != nil && f.Defaults.JumpID == sess.ID {
+			return fmt.Errorf("Ordner „%s“ nutzt diese Session als Sprung-Host – erst dort einen anderen eintragen", f.Name)
+		}
+	}
+	return nil
+}
+
 func (d snapshot) checkJumpUsers(id string, before snapshot) error {
 	for _, other := range d.Sessions {
 		if other.ID == id || !d.jumpsVia(other, id) {

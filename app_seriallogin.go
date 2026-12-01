@@ -6,6 +6,7 @@ import (
 	"io"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"easytty/internal/automation"
@@ -27,24 +28,27 @@ var (
 // serialLogin answers the console's login prompts with the stored user and
 // password – only right after connecting (or when asked from the tab menu),
 // so a later "Password:" (e.g. after "enable") never gets the login password.
-func (a *App) serialLogin(tabID string, s store.Session, wake bool) {
+func (a *App) serialLogin(tabID string, s store.Session, wake bool) loginResult {
 	pw, _ := a.store.Password(s.ID)
 	if s.User == "" && pw == "" {
-		return
+		return loginNone
 	}
 	stream, err := a.terms.Tap(tabID)
 	if err != nil {
-		return // an automation drives the tab right now
+		return loginNone // an automation drives the tab right now
 	}
-	defer stream.Close()
+	cc := newChanConn(stream)
+	defer cc.Close() // closes the stream, and the reader goroutine with it
 	ctx, cancel := context.WithTimeout(a.ctx, serialLoginWindow)
 	defer cancel()
-	switch consoleLogin(ctx, newChanConn(stream), s.User, pw, wake) {
+	r := consoleLogin(ctx, cc, s.User, pw, wake)
+	switch r {
 	case loginOK:
 		a.emit(terminal.EventNotify, terminal.Notice{Kind: "ok", Message: s.Name + ": automatisch angemeldet" + userSuffix(s.User)})
 	case loginRejected:
 		a.emit(terminal.EventNotify, terminal.Notice{Kind: "err", Message: s.Name + ": Anmeldung abgelehnt – Benutzer/Passwort in der Session prüfen"})
 	}
+	return r
 }
 
 // chanConn reads its connection in a single goroutine, so a login step and
@@ -54,17 +58,23 @@ type chanConn struct {
 	ch   chan []byte
 	rest []byte
 	err  error
+	done chan struct{} // closed by Close: the reader stops even with a full ch
+	once sync.Once
 }
 
 func newChanConn(rw io.ReadWriteCloser) *chanConn {
-	c := &chanConn{rw: rw, ch: make(chan []byte, 64)}
+	c := &chanConn{rw: rw, ch: make(chan []byte, 64), done: make(chan struct{})}
 	go func() {
 		defer close(c.ch)
 		buf := make([]byte, 4096)
 		for {
 			n, err := rw.Read(buf)
 			if n > 0 {
-				c.ch <- append([]byte(nil), buf[:n]...)
+				select {
+				case c.ch <- append([]byte(nil), buf[:n]...):
+				case <-c.done:
+					return // nobody reads any more (a boot log flooding the login window)
+				}
 			}
 			if err != nil {
 				c.err = err
@@ -102,7 +112,10 @@ func (c *chanConn) Read(p []byte) (int, error) {
 }
 
 func (c *chanConn) Write(p []byte) (int, error) { return c.rw.Write(p) }
-func (c *chanConn) Close() error                { return c.rw.Close() }
+func (c *chanConn) Close() error {
+	c.once.Do(func() { close(c.done) })
+	return c.rw.Close()
+}
 
 // loginIfNeeded logs in on a console that shows a login prompt (AI runs,
 // "Jetzt ausführen", scheduled tasks); a console already at its CLI is left alone.

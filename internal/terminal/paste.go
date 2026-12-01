@@ -103,8 +103,9 @@ var (
 		`|bad command name` +
 		`)`)
 	// syslogLine is a log message that happens to arrive while pasting
-	// ("%LINK-3-UPDOWN: …"), not an answer to the line.
-	syslogLine = regexp.MustCompile(`^\s*%[A-Z0-9_]+-\d-[A-Z0-9_]+\s*:`)
+	// ("%LINK-3-UPDOWN: …", usually behind a sequence number or time stamp:
+	// "000123: *Nov 30 10:00:01.123: %LINK-3-UPDOWN: …"), not an answer to the line.
+	syslogLine = regexp.MustCompile(`%[A-Z][A-Z0-9_]*-\d-[A-Z0-9_]+\s*:`)
 	// caretLine is the '^' marker under the rejected part of a line.
 	caretLine = regexp.MustCompile(`^ *\^ *$`)
 	// ansiSeq is a colour or cursor code: invisible, so it takes no column.
@@ -187,6 +188,9 @@ func (w *echoWatch) reset() {
 // line (sent as number n). The answer is what came between the echo of the
 // line and the final prompt.
 func (w *echoWatch) rejected(n int, line, tail string) (PasteError, bool) {
+	if strings.TrimSpace(line) == "" {
+		return PasteError{}, false // a blank line has no echo to tell its answer from a late one
+	}
 	w.mu.Lock()
 	out := strings.Split(ansiSeq.ReplaceAllString(string(w.buf), ""), "\n")
 	before := w.before
@@ -266,6 +270,9 @@ func (w *echoWatch) echoed(tail string) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	rest := w.buf
+	if bytes.IndexByte(rest, 0x1b) >= 0 {
+		rest = ansiSeq.ReplaceAll(rest, nil) // devices that colour what is typed (RouterOS, fish)
+	}
 	if tail != "" {
 		i := bytes.Index(rest, []byte(tail))
 		if i < 0 {
@@ -459,8 +466,9 @@ func (m *Manager) Paste(ctx context.Context, id, text string, opts PasteOptions,
 	// take it from the recent output, or the first '^' column is off by its length.
 	t.tailMu.Lock()
 	w.feed(t.tail[max(0, len(t.tail)-primeTail):])
+	ok := t.watch.CompareAndSwap(nil, w) // under the lock: no chunk is lost or seen twice
 	t.tailMu.Unlock()
-	if !t.watch.CompareAndSwap(nil, w) {
+	if !ok {
 		return ErrPasteBusy
 	}
 	defer t.watch.Store(nil)
@@ -504,16 +512,18 @@ func (m *Manager) Paste(ctx context.Context, id, text string, opts PasteOptions,
 			wait = shortEchoTimeout // device does not echo: degrade to fixed pacing
 		}
 		tail := echoTail(line)
+		page := func() error {
+			_, err := t.conn.Write([]byte(" "))
+			return err
+		}
 		if w.wait(ctx, t.done, tail, wait) {
 			pace.observe(time.Since(sent))
 			misses = 0
-			w.settle(ctx, t.done, &prompt, func() error {
-				_, err := t.conn.Write([]byte(" "))
-				return err
-			})
+			w.settle(ctx, t.done, &prompt, page)
 		} else if ctx.Err() == nil {
 			select {
 			case <-t.done:
+				p.Done++ // the line went out; only its answer is missing
 				return finish("error", errors.New("Verbindung getrennt"))
 			default:
 			}
@@ -522,6 +532,9 @@ func (m *Manager) Paste(ctx context.Context, id, text string, opts PasteOptions,
 			if len(p.Misses) < maxMissList {
 				p.Misses = append(p.Misses, i+1)
 			}
+			// No echo is no licence to hurry: a device still printing (a slow
+			// command, a long show) gets its prompt or a pause first.
+			w.settle(ctx, t.done, &prompt, page)
 		}
 		p.Done++
 		if e, bad := w.rejected(i+1, line, tail); bad {
@@ -537,6 +550,7 @@ func (m *Manager) Paste(ctx context.Context, id, text string, opts PasteOptions,
 			select {
 			case <-time.After(opts.LineDelay):
 			case <-ctx.Done():
+			case <-t.done:
 			}
 		}
 		if time.Since(last) >= pasteReportEvery {

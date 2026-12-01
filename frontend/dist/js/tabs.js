@@ -165,8 +165,16 @@ export class TabManager {
     }
     g.slots[slot] = tab.id;
     g.zoomed = false;
+    this.stopBroadcastOnJoin(g);
     tab.setGroup(g.id, slot);
     return true;
+  }
+
+  /** A window that joins must not start getting everyone's keystrokes unasked. */
+  stopBroadcastOnJoin(g) {
+    if (!g.broadcast) return;
+    g.broadcast = false;
+    toast("Eingabe an alle ist aus: ein neues Fenster kam dazu (Alt+X schaltet sie wieder ein).");
   }
 
   /**
@@ -310,6 +318,7 @@ export class TabManager {
   fillSlot(gid, slot, session) {
     const g = this.groups.get(gid);
     if (!g || g.slots[slot]) return null;
+    this.stopBroadcastOnJoin(g);
     const tab = this.open({ session, group: gid, slot }, { activate: false });
     g.slots[slot] = tab.id;
     this.activate(tab.id);
@@ -341,7 +350,9 @@ export class TabManager {
     const g = this.groupOf(tab);
     if (!g?.broadcast) return [];
     // Only windows in sight: a pane hidden behind a zoomed one gets nothing unseen.
-    return this.tabs.filter((t) => t !== tab && t.groupId === g.id && t.term && t.state === "connected" && t.view.classList.contains("active"));
+    // Nor one that a paste or an AI run is typing into right now.
+    return this.tabs.filter((t) => t !== tab && t.groupId === g.id && t.term && t.state === "connected"
+      && t.view.classList.contains("active") && !t.pasting && !t.aiBar);
   }
 
   /** Lays out the views: the active tab alone, or its whole group as tiles. */
