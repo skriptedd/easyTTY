@@ -285,7 +285,11 @@ func (m *Manager) Break(id string) error {
 	if !ok {
 		return errors.New("Break wird von dieser Verbindung nicht unterstützt")
 	}
-	return b.SendBreak()
+	if err := b.SendBreak(); err != nil {
+		return err
+	}
+	t.note("Break gesendet")
+	return nil
 }
 
 // Conn returns the live connection for id.

@@ -666,6 +666,7 @@ function runAction(action) {
     case "paste": tab.paste(); return true;
     case "font": tab.zoom(arg === "+" ? 1 : arg === "-" ? -1 : 0); return true;
     case "snippets": openSnippets(); return true;
+    case "break": tab.sendBreak(); return true;
   }
   return false;
 }

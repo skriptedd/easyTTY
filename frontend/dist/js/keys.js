@@ -27,6 +27,8 @@ const ALT = {
   h: "newsession",
   p: "powershell",
   x: "broadcast",
+  r: "break", // R wie ROMMON: dafür braucht man Break meistens
+  pause: "break", // Alt+Pause, wo die Tastatur eine hat
 };
 
 // Font size: Alt+Plus / Alt+Minus, Alt+= (Shift+0 on German keyboards) resets.

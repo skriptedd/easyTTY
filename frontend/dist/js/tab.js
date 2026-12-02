@@ -342,6 +342,21 @@ export class Tab {
     try { this.term.paste(text); } finally { this.pastingLocal = false; }
   }
 
+  /** Serial line, telnet (IAC BRK) and SSH (RFC 4335, console servers) know a break. */
+  canBreak() {
+    return this.protocol === "serial" || this.protocol === "telnet" || this.protocol === "ssh";
+  }
+
+  /** Sends a break (e.g. into ROMMON); the session log notes it. */
+  sendBreak() {
+    if (!this.canBreak()) { toast("Break gibt es nur bei Serial, Telnet und SSH."); return; }
+    if (this.state !== "connected") { toast("Nicht verbunden, Break geht erst nach dem Verbinden.", "err"); return; }
+    api.SendBreak(this.id)
+      .then(() => toast("Break gesendet.", "ok"))
+      .catch((e) => toast(errMsg(e), "err"))
+      .finally(() => this.focus());
+  }
+
   menu(x, y) {
     contextMenu(x, y, [
       { label: this.protocol === "local" ? "Neu starten" : "Neu verbinden", action: () => this.connect(), disabled: this.state === "connecting" },
@@ -355,8 +370,8 @@ export class Tab {
         { label: this.mgr.groupOf(this)?.broadcast ? "Eingabe an alle Fenster: aus" : "Eingabe an alle Fenster dieser Ansicht", hint: "Alt+X", action: () => this.mgr.toggleBroadcast(this) },
         { label: "Aus der Ansicht lösen (eigener Tab)", action: () => this.mgr.detach(this.id) },
       ] : []),
-      ...(this.protocol === "serial" || this.protocol === "telnet"
-        ? [{ label: "Break senden", disabled: this.state !== "connected", action: () => api.SendBreak(this.id).catch((e) => toast(errMsg(e), "err")) }]
+      ...(this.canBreak()
+        ? [{ label: "Break senden", hint: "Alt+R", disabled: this.state !== "connected", action: () => this.sendBreak() }]
         : []),
       { label: "SFTP-Browser", hint: "Alt+B", action: () => this.toggleSftp(), disabled: this.protocol !== "ssh" },
       ...(this.protocol === "ssh"

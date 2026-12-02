@@ -1,6 +1,6 @@
 // The tab bar and the workspace: opens, arranges, switches and closes tabs.
 import { events } from "./api.js";
-import { contextMenu, h, overlayOpen, toast } from "./ui.js";
+import { contextMenu, h, icon, overlayOpen, toast } from "./ui.js";
 import { barEntries, blockTab, syncBlocks } from "./tabBlocks.js";
 import { gridStyle, TEMPLATES, templateFor } from "./layouts.js";
 import { Tab, TAB_DRAG } from "./tab.js";
@@ -554,6 +554,10 @@ export class TabManager {
       local ? "" : btn("📁", "SFTP", ssh ? "SFTP-Browser ein/aus (Alt+B)" : "SFTP gibt es nur bei SSH-Verbindungen",
         () => t.toggleSftp(), { on: t.sftpOpen, disabled: !ssh }),
       local ? "" : btn("📊", "Status", "Server-Status der Gegenstelle: Last, RAM, Platte, Prozesse (Alt+I)", () => this.statusPanel?.toggle(), { on: !!this.statusPanel?.open }),
+      // Consoles need it often (ROMMON); over SSH only console servers take it: menu and Alt+R.
+      t.protocol === "serial" || t.protocol === "telnet"
+        ? btn(icon("break"), "Break", "Break senden, z. B. für ROMMON (Alt+R)", () => t.sendBreak(), { disabled: t.state !== "connected" })
+        : "",
       btn("⚡", "Schnipsel", "Befehls-Schnipsel in diesen Tab tippen (Alt+J)", (e) => this.onSnippets?.(e.currentTarget)),
       btn("🔍", "Suchen", "Im Terminal suchen (Alt+G)", () => t.openSearch()),
       btn("📄", "Log", t.logPath ? `Logs & Dateien (Alt+L), dieses Log ist markiert\n${t.logPath}` : "Logs & Dateien (Alt+L)\nDiese Sitzung wird nicht protokolliert",

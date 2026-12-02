@@ -352,3 +352,19 @@ func TestChosenKeyThatCannotBeLoadedIsReported(t *testing.T) {
 		t.Error("a broken key must not turn into a password prompt")
 	}
 }
+
+func TestSendBreakRefusedByServer(t *testing.T) {
+	srv := sshtest.Start(t, "admin", "s3cret", nil)
+	srv.RefuseBreak()
+	host, port := hostPort(t, srv.Addr)
+	d := Dialer{HostKeys: ssh.FixedHostKey(srv.HostKey), HomeDir: t.TempDir()}
+	c, err := d.Dial(context.Background(), SSHConfig{Host: host, Port: port, User: "admin", Auth: "password", Password: "s3cret", KeepAlive: time.Hour})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	err = c.SendBreak()
+	if err == nil || !strings.Contains(err.Error(), "Break") {
+		t.Fatalf("a refused break must say so, got %v", err)
+	}
+}

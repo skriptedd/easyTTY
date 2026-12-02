@@ -28,7 +28,7 @@ MCP-Werkzeug hier steht.
 | `Write` | `tabID, data: string` | `error` | Tastatureingabe |
 | `Resize` | `tabID: string, cols, rows: int` | `error` | |
 | `Ack` | `tabID: string, n: int` | – | Flusskontrolle: dargestellte Bytes |
-| `SendBreak` | `tabID: string` | `error` | Serial-Break, Tab-Menü „Break senden“ |
+| `SendBreak` | `tabID: string` | `error` | Break (Serial, Telnet-BRK, SSH nach RFC 4335), Knopf „Break“, Alt+R, Tab-Menü; steht im Session-Log |
 | `Paste` | `tabID, text: string, lineDelayMs: int, stopOnError: bool` | `error` | `<0` = Einstellung, max. 2000; Fortschritt per `paste:progress`. Nach jeder Zeile wird die Antwort des Geräts auf Fehlermeldungen geprüft (`% Invalid input`, `Error:`, `syntax error` …, Syslog-Meldungen zählen nicht). `stopOnError` hält bei der ersten abgelehnten Zeile an |
 | `CancelPaste` | `tabID: string` | – | |
 | `SerialLogin` | `tabID: string` | `error` | Nur gespeicherte Serial-Sessions |

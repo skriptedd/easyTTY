@@ -561,8 +561,15 @@ func (c *SSHConn) Resize(cols, rows int) error { return c.session.WindowChange(r
 func (c *SSHConn) SendBreak() error {
 	payload := make([]byte, 4)
 	binary.BigEndian.PutUint32(payload, breakMillis)
-	_, err := c.session.SendRequest("break", true, payload)
-	return err
+	ok, err := c.session.SendRequest("break", true, payload)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		// OpenSSH on a normal server refuses it: there is no serial line behind it.
+		return errors.New("Der SSH-Server nimmt kein Break an (nur Konsolenserver nach RFC 4335 können das)")
+	}
+	return nil
 }
 
 // Client exposes the underlying SSH client (used for SFTP).

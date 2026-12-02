@@ -28,6 +28,7 @@ type Server struct {
 	mu      sync.Mutex
 	resizes [][2]int
 	breaks  int
+	noBreak bool
 	ln      net.Listener
 }
 
@@ -93,6 +94,14 @@ func (s *Server) Resizes() [][2]int {
 	return append([][2]int(nil), s.resizes...)
 }
 
+// RefuseBreak makes the server answer break requests with a failure,
+// like OpenSSH without a serial line behind it.
+func (s *Server) RefuseBreak() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.noBreak = true
+}
+
 // Breaks returns the number of break requests received.
 func (s *Server) Breaks() int {
 	s.mu.Lock()
@@ -148,9 +157,12 @@ func (s *Server) session(ch ssh.Channel, reqs <-chan *ssh.Request) {
 			}
 		case "break":
 			s.mu.Lock()
-			s.breaks++
+			refuse := s.noBreak
+			if !refuse {
+				s.breaks++
+			}
 			s.mu.Unlock()
-			req.Reply(true, nil)
+			req.Reply(!refuse, nil)
 		case "shell":
 			req.Reply(true, nil)
 			go func() {

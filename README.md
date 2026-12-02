@@ -57,7 +57,7 @@ und Deinstallation steht in **[docs/INSTALL.md](docs/INSTALL.md)**.
 | PSCP, PSFTP | SFTP-Browser im Tab |
 | Change Settings | Rechtsklick auf die Session → Bearbeiten |
 | Serial | Protokoll „Serial“, erkennt Konsolenkabel |
-| Special Command → Break | Tab-Rechtsklick → „Break senden“ |
+| Special Command → Break | Knopf „Break“ in der Tab-Leiste, Alt+R oder Tab-Rechtsklick → „Break senden“ |
 | Session-Log | Automatisch mit Zeitstempel pro Zeile |
 
 Aus SecureCRT kommst du genauso, siehe Einstellungen → „Aus anderen Programmen übernehmen“.

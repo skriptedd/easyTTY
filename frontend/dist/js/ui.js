@@ -42,6 +42,8 @@ const ICONS = {
   search: ["M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13z", "M20 20l-4.8-4.8"],
   "zoom-in": ["M9 6l6 6-6 6"],
   "zoom-out": ["M15 6l-6 6 6 6"],
+  // A line held low for a while: what a break is on the wire.
+  break: ["M2 8h5v8h10V8h5"],
 };
 
 /** <svg> icon that follows the text colour and size of its button. */

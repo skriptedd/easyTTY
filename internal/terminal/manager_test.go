@@ -379,3 +379,28 @@ func TestTapDrivesVisibleTab(t *testing.T) {
 		t.Error("expected EOF after the connection closed")
 	}
 }
+
+type failBreakConn struct{ *fakeConn }
+
+func (failBreakConn) SendBreak() error { return errors.New("kein Break") }
+
+func TestBreakIsLogged(t *testing.T) {
+	m := NewManager((&recorder{}).emit)
+	defer m.CloseAll()
+	ok, bad := &noteLog{}, &noteLog{}
+	m.Attach("ok", breakConn{newFake()}, ok)
+	m.Attach("bad", failBreakConn{newFake()}, bad)
+
+	if err := m.Break("ok"); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Break("bad"); err == nil {
+		t.Fatal("a failed break must return its error")
+	}
+	if len(ok.notes) != 1 || ok.notes[0] != "Break gesendet" {
+		t.Fatalf("sent break should be noted in the log: %v", ok.notes)
+	}
+	if len(bad.notes) != 0 {
+		t.Fatalf("a failed break must not be noted as sent: %v", bad.notes)
+	}
+}
