@@ -41,6 +41,9 @@ const FONT = { "+": "font:+", "-": "font:-", "=": "font:0" };
 export function keyAction(e, { altKeys = true } = {}) {
   if (e.type !== "keydown") return null;
   const k = e.key.toLowerCase();
+  // Strg+Pause, the key labelled "Break" (Windows reports it as "Cancel"):
+  // the classic break key, also with Alt shortcuts switched off.
+  if (e.ctrlKey && !e.altKey && !e.metaKey && (e.code === "Pause" || k === "cancel" || k === "pause")) return "break";
   if (altKeys && e.altKey && !e.ctrlKey && !e.metaKey) {
     if (FONT[e.key]) return FONT[e.key];
     if (ARROWS[e.key] && !e.shiftKey) return "dir:" + ARROWS[e.key];

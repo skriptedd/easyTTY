@@ -5,9 +5,10 @@
 ### Neu
 
 - **Break senden** ist jetzt schnell zur Hand: Knopf „Break“ in der Werkzeugleiste von Serial-
-  und Telnet-Tabs, Kürzel Alt+R (R wie ROMMON, auch Alt+Pause) und weiter im Tab-Menü. Jetzt
-  auch bei SSH, für Konsolenserver nach RFC 4335. Lehnt der Server ab (normales OpenSSH),
-  sagt easyTTY das, statt still nichts zu tun. Jeder gesendete Break steht im Session-Log.
+  und Telnet-Tabs, Kürzel Alt+R (R wie ROMMON) oder Strg+Pause (die Taste „Break“, geht auch mit
+  abgeschalteten Alt-Kürzeln) und weiter im Tab-Menü. Jetzt auch bei SSH,
+  für Konsolenserver nach RFC 4335. Lehnt der Server ab (normales OpenSSH), sagt easyTTY das,
+  statt still nichts zu tun. Jeder gesendete Break steht im Session-Log.
 
 ## 0.3.14 (2026-12-01)
 
