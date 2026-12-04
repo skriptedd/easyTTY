@@ -2,6 +2,17 @@
 
 ## Unveröffentlicht
 
+### Neu
+
+- **Eingabe an alle (Alt+X) passt auf:** Nach jedem Enter sammelt easyTTY die Antworten aller
+  Fenster. Meldet eins einen Fehler (`Permission denied`, `command not found`, `No such file`,
+  `% Invalid input`, `not in the sudoers` …) und die anderen nicht, hält die Eingabe an alle an.
+  Das Fenster wird rot markiert und nennt den Fehler in seiner Kopfzeile, getippt wird nur noch
+  im aktiven Fenster, um es dort zu richten. Alt+X macht weiter. „Vergleichen“ (auch im
+  Tab-Menü) zeigt die Antworten nebeneinander: Fehler rot, Zeilen, die anderswo fehlen, gelb.
+  Scheitert der Befehl überall gleich, hält nichts an. Vollbild-Programme (vim, top) und
+  Cisco-Syslog-Zeilen zählen nicht.
+
 ### Verbessert
 
 - Ping-Pool: „Kopieren ▾“ statt nur „Erreichbare kopieren“. Erreichbare, ohne Antwort oder alle,

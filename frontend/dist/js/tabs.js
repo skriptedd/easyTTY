@@ -5,6 +5,7 @@ import { barEntries, blockTab, syncBlocks } from "./tabBlocks.js";
 import { gridStyle, TEMPLATES, templateFor } from "./layouts.js";
 import { Tab, TAB_DRAG } from "./tab.js";
 import { RdpTab } from "./rdpTab.js";
+import { BroadcastWatch } from "./broadcastWatch.js";
 
 /** Drag type of a tab from the tab bar (dropped into the workspace = into the view). */
 export { TAB_DRAG };
@@ -17,6 +18,7 @@ const TAB_ROOMY = 170; // px per tab before folder names in the tabs give way
 export class TabManager {
   constructor(tabbarEl, viewsEl, toolsEl, settings, onChange, onHelp, onSaveSession) {
     this.onSaveSession = onSaveSession;
+    this.bcWatch = new BroadcastWatch(this); // compares the answers to input sent to all windows
     this.tabbarEl = tabbarEl;
     this.viewsEl = viewsEl;
     this.toolsEl = toolsEl;
@@ -174,6 +176,7 @@ export class TabManager {
   stopBroadcastOnJoin(g) {
     if (!g.broadcast) return;
     g.broadcast = false;
+    this.bcWatch.reset(g);
     toast("Eingabe an alle ist aus: ein neues Fenster kam dazu (Alt+X schaltet sie wieder ein).");
   }
 
@@ -328,6 +331,7 @@ export class TabManager {
   dropGroup(gid) {
     const g = this.groups.get(gid);
     g?.empties.forEach((el) => el.remove());
+    this.bcWatch.reset(g);
     this.groups.delete(gid);
   }
 
@@ -339,7 +343,13 @@ export class TabManager {
   toggleBroadcast(tab = this.current()) {
     const g = this.groupOf(tab);
     if (!g) { toast("Eingabe an alle gibt es in einer geteilten Ansicht (Sessions in ein Fenster-Layout ziehen)."); return; }
+    if (g.broadcast && g.bcPaused) { // stopped after a difference: Alt+X carries on
+      this.bcWatch.resume(g);
+      toast("Eingabe geht wieder an alle Fenster.", "err");
+      return;
+    }
     g.broadcast = !g.broadcast;
+    if (!g.broadcast) this.bcWatch.reset(g);
     this.arrange();
     const n = this.tabs.filter((t) => t.groupId === g.id && t.term).length;
     toast(g.broadcast ? `Eingabe geht jetzt an alle ${n} Fenster dieser Ansicht (Alt+X: aus).` : "Eingabe wieder nur ins aktive Fenster.", g.broadcast ? "err" : "ok");
@@ -348,7 +358,7 @@ export class TabManager {
   /** The other windows a keystroke in tab also goes to (empty without broadcast). */
   broadcastTargets(tab) {
     const g = this.groupOf(tab);
-    if (!g?.broadcast) return [];
+    if (!g?.broadcast || g.bcPaused) return [];
     // Only windows in sight: a pane hidden behind a zoomed one gets nothing unseen.
     // Nor one that a paste or an AI run is typing into right now.
     return this.tabs.filter((t) => t !== tab && t.groupId === g.id && t.term && t.state === "connected"
@@ -368,7 +378,11 @@ export class TabManager {
       t.view.classList.toggle("active", visible);
       if (visible) t.seen?.();
       t.view.classList.toggle("focused", !!group && t === tab);
-      t.view.classList.toggle("broadcast", !!this.groupOf(t)?.broadcast);
+      const tg = this.groupOf(t);
+      t.view.classList.toggle("broadcast", !!tg?.broadcast);
+      t.view.classList.toggle("bc-paused", !!tg?.broadcast && !!tg.bcPaused);
+      t.view.classList.toggle("bc-odd", !!t.bcOdd);
+      t.paneLabel?.setAttribute("data-odd", t.bcOdd ? `weicht ab: ${t.bcOdd}` : ""); // shown by CSS
       t.tabEl.classList.toggle("active", t === tab);
     }
     for (const g of this.groups.values()) {

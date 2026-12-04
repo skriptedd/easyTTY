@@ -31,7 +31,7 @@ export const SHORTCUTS = [
     [["Alt", "G"], "Im Terminal suchen"],
     [["Alt", "J"], "Befehls-Schnipsel, dann 1 … 9 oder Pfeile und Enter"],
     [["Alt", "D"], "Tab duplizieren"],
-    [["Alt", "X"], "Eingabe an alle Fenster der geteilten Ansicht (nochmal: aus)"],
+    [["Alt", "X"], "Eingabe an alle Fenster der geteilten Ansicht (nochmal: aus). Antwortet ein Fenster mit einem Fehler und die anderen nicht, hält sie an; Alt+X macht dann weiter"],
     [["Alt", "R"], "Break senden (Serial, Telnet, SSH zu Konsolenservern), z. B. für ROMMON; auch Strg+Pause (Taste „Break“) oder Alt+Pause"],
     [["Alt", "I"], "Server-Status (Last, RAM, Prozesse) ein/aus"],
     [["Alt", "+"], "Schrift größer (Alt+− kleiner, Alt+= normal, auch Strg+Mausrad)"],

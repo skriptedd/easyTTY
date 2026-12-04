@@ -73,6 +73,7 @@ export class Tab {
     this.hl = new Highlighter(mgr.settings.highlights);
     this.subs = [events.on("term:data:" + this.id, (b64) => {
       const bytes = b64ToBytes(b64);
+      this.mgr.bcWatch?.output(this, bytes); // "input to all": answers are compared
       // The backend counts bytes for flow control, whatever is written here.
       if (this.hl.active) {
         const echo = performance.now() - (this.typedAt || 0) < ECHO_MS;
@@ -333,7 +334,15 @@ export class Tab {
     // (cursor position, device attributes), which arrive without a key press.
     if (this.pastingLocal || performance.now() - (this.keyAt || 0) > BROADCAST_KEY_MS) return;
     if (TERM_REPLY.test(d)) return; // a device's query answered within the key window
-    for (const t of this.mgr.broadcastTargets(this)) api.Write(t.id, d).catch(() => {});
+    const targets = this.mgr.broadcastTargets(this);
+    for (const t of targets) api.Write(t.id, d).catch(() => {});
+    if (targets.length && d.includes("\r")) this.mgr.bcWatch?.enter(this, targets);
+  }
+
+  /** The line under the cursor (prompt and typed command), for comparing answers. */
+  cursorLine() {
+    const b = this.term?.buffer.active;
+    return b ? (b.getLine(b.baseY + b.cursorY)?.translateToString(true) || "").trim() : "";
   }
 
   /** A paste into this tab only, also while broadcast is on. */
@@ -368,6 +377,7 @@ export class Tab {
         : []),
       ...(this.groupId ? [
         { label: this.mgr.groupOf(this)?.broadcast ? "Eingabe an alle Fenster: aus" : "Eingabe an alle Fenster dieser Ansicht", hint: "Alt+X", action: () => this.mgr.toggleBroadcast(this) },
+        { label: "Antworten der letzten Eingabe an alle vergleichen…", disabled: !this.mgr.groupOf(this)?.lastCheck, action: () => this.mgr.bcWatch.compare(this.mgr.groupOf(this)) },
         { label: "Aus der Ansicht lösen (eigener Tab)", action: () => this.mgr.detach(this.id) },
       ] : []),
       ...(this.canBreak()
