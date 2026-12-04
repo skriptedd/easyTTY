@@ -1,5 +1,14 @@
 # Änderungen
 
+## Unveröffentlicht
+
+### Verbessert
+
+- Ping-Pool: „Kopieren ▾“ statt nur „Erreichbare kopieren“. Erreichbare, ohne Antwort oder alle,
+  jeweils nur die Adressen oder mit Namen (Session-Name, sonst der eingetippte Name, sonst DNS;
+  durch Tab getrennt, landet in Excel in zwei Spalten). Dazu „Alle als Tabelle“ mit Status,
+  Antwortzeit und TTL samt Kopfzeile.
+
 ## 0.3.16 (2026-12-04)
 
 ### Neu

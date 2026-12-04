@@ -67,6 +67,34 @@ function sessionFor(x, sessions) {
   return sessions.find((s) => s.host && keys.includes(s.host.toLowerCase()));
 }
 
+/** The best name for a host: its session, the name that was typed, else its DNS name. */
+function nameOf(x, sessions) {
+  return sessionFor(x, sessions)?.name || (x.ip && x.target !== x.ip ? x.target : "") || x.name;
+}
+
+/** One host per line; with names "address<Tab>name", so it pastes into two Excel columns. */
+export function copyLines(hosts, sessions, withNames) {
+  return hosts.map((x) => {
+    const addr = x.ip || x.target;
+    const name = withNames ? nameOf(x, sessions) : "";
+    return name ? `${addr}\t${name}` : addr;
+  }).join("\n");
+}
+
+/** Every host with status, tab-separated with a header row. */
+export function copyTable(st, sessions) {
+  const repeatRun = st.config?.intervalSec > 0;
+  const head = ["Adresse", "Name", "Status", "Antwort (ms)", "TTL", ...(repeatRun ? ["Gesendet", "Beantwortet"] : [])];
+  const rows = st.hosts.map((x) => [
+    x.ip || x.target, nameOf(x, sessions),
+    !x.pinged ? "offen" : x.alive ? "erreichbar" : x.status || "ohne Antwort",
+    x.alive ? String(Math.round(x.rttMs * 10) / 10).replace(".", ",") : "",
+    x.alive && x.ttl ? String(x.ttl) : "",
+    ...(repeatRun ? [String(x.sent), String(x.received)] : []),
+  ]);
+  return [head, ...rows].map((r) => r.join("\t")).join("\n");
+}
+
 /**
  * Opens the ping pool. preset: {spec, title} from a folder; it starts right away.
  */
@@ -121,8 +149,29 @@ export async function openPing(preset = null) {
       onclick: () => { filter = key; renderCounts(); rows.forEach((r, i) => showRow(r, state.hosts[i])); } }, `${label} (${n})`);
     counts.replaceChildren(
       chip("all", "Alle", state.hosts.length), chip("up", "Erreichbar", state.up), chip("down", "Ohne Antwort", state.down),
-      h("button", { class: "btn small", type: "button", disabled: !state.up, title: "Erreichbare Adressen, eine pro Zeile",
-        onclick: () => { clipboard.set(state.hosts.filter((x) => x.alive).map((x) => x.ip || x.target).join("\n")); toast(`${state.up} Adressen kopiert.`); } }, "Erreichbare kopieren"));
+      h("button", { class: "btn small", type: "button", disabled: !state.hosts.some((x) => x.pinged),
+        title: "Erreichbare, unerreichbare oder alle Adressen kopieren, auf Wunsch mit Namen",
+        onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); copyMenu(r.left, r.bottom + 4); } }, "Kopieren ▾"));
+  };
+
+  const copyMenu = (mx, my) => {
+    const groups = [
+      ["Erreichbare", state.hosts.filter((x) => x.alive)],
+      ["Ohne Antwort", state.hosts.filter((x) => x.pinged && !x.alive)],
+      ["Alle", state.hosts],
+    ];
+    const put = (text, n, what) => { clipboard.set(text); toast(`${n} ${what} kopiert.`); };
+    contextMenu(mx, my, [
+      ...groups.flatMap(([label, list], i) => [
+        ...(i ? ["-"] : []),
+        { label: `${label} (${list.length}): nur Adressen`, disabled: !list.length,
+          action: () => put(copyLines(list, sessions, false), list.length, "Adressen") },
+        { label: `${label}: Adressen mit Namen`, disabled: !list.length,
+          action: () => put(copyLines(list, sessions, true), list.length, "Adressen mit Namen") },
+      ]),
+      "-",
+      { label: "Alle als Tabelle (für Excel)", hint: "mit Status", action: () => put(copyTable(state, sessions), state.hosts.length, "Zeilen") },
+    ]);
   };
 
   const showRow = (row, x) => {
