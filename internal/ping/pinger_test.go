@@ -22,7 +22,8 @@ func TestPingLoopback(t *testing.T) {
 		}
 		t.Fatalf("127.0.0.1 should answer: %+v", r)
 	}
-	if r.RTT <= 0 || r.RTT > time.Second {
+	// 0 is fine: Windows reports whole milliseconds and its clock may not tick in between.
+	if r.RTT < 0 || r.RTT > time.Second {
 		t.Fatalf("implausible RTT %v", r.RTT)
 	}
 	t.Logf("127.0.0.1: %+v", r)

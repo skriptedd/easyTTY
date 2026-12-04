@@ -88,7 +88,7 @@ export function copyTable(st, sessions) {
   const rows = st.hosts.map((x) => [
     x.ip || x.target, nameOf(x, sessions),
     !x.pinged ? "offen" : x.alive ? "erreichbar" : x.status || "ohne Antwort",
-    x.alive ? String(Math.round(x.rttMs * 10) / 10).replace(".", ",") : "",
+    x.alive ? (x.rttMs < 1 ? "<1" : String(Math.round(x.rttMs * 10) / 10).replace(".", ",")) : "",
     x.alive && x.ttl ? String(x.ttl) : "",
     ...(repeatRun ? [String(x.sent), String(x.received)] : []),
   ]);

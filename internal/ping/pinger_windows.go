@@ -134,7 +134,8 @@ func errnoOf(err error) uint32 {
 	return 0
 }
 
-// rtt prefers Windows' own figure; under 1 ms it reports 0, then the measured time is closer.
+// rtt prefers Windows' own figure; under 1 ms it reports 0, then the measured
+// time is closer (it may be 0 as well: the clock is coarse). 0 means "under 1 ms".
 func rtt(ms uint32, took time.Duration) time.Duration {
 	if ms > 0 {
 		return time.Duration(ms) * time.Millisecond
