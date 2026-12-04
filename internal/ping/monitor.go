@@ -169,11 +169,12 @@ func (m *Monitor) stop() {
 	m.mu.Lock()
 	cancel, done := m.cancel, m.done
 	m.mu.Unlock()
-	if cancel == nil {
-		return
+	if cancel != nil {
+		cancel()
 	}
-	cancel()
-	<-done
+	if done != nil {
+		<-done // also after a finished run: its last update is out once done closes
+	}
 }
 
 // State returns a copy of the current (or last) run.

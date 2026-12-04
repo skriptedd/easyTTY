@@ -82,7 +82,9 @@ func TestOneRound(t *testing.T) {
 	if !st.Running || len(st.Hosts) != 5 || st.Hosts[3].Target != "core-sw1" || st.Hosts[3].IP != "" {
 		t.Fatalf("initial state wrong: %+v", st)
 	}
-	st = waitStopped(t, m)
+	waitStopped(t, m)
+	m.Stop() // returns once the final update is out
+	st = m.State()
 	if st.Up != 2 || st.Down != 3 || st.Round != 1 {
 		t.Fatalf("want 2 up, 3 down after one round: %+v", st)
 	}
@@ -113,7 +115,6 @@ func TestOneRound(t *testing.T) {
 	if len(seen) != 5 {
 		t.Fatalf("every host must be reported once at least, got %v", seen)
 	}
-	m.Stop() // waits for the run to let go of the pinger
 	f.mu.Lock()
 	closed := f.closed
 	f.mu.Unlock()
