@@ -22,7 +22,16 @@ jobs:
         shell: bash
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
       - run: go vet ./...
-      - run: go test -count=1 ./...
+      - name: Tests
+        shell: bash
+        run: |
+          set -o pipefail
+          go test -count=1 ./... 2>&1 | tee test.log || {
+            # Job logs need a login, annotations are public: name the failing tests there.
+            msg=$(grep -E -- '^(--- FAIL|FAIL|panic:|[[:space:]]+[^[:space:]]+_test\.go:[0-9]+:)' test.log | head -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Tests fehlgeschlagen::${msg}"
+            exit 1
+          }
       - name: Bekannte Schwachstellen
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
       - name: Exe bauen
