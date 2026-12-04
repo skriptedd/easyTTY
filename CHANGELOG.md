@@ -1,5 +1,19 @@
 # Änderungen
 
+## Unveröffentlicht
+
+### Neu
+
+- **Ping-Pool** (Alt+O, Knopf oben oder Ordner-Rechtsklick → „Ordner anpingen“): pingt viele
+  Adressen auf einmal. Einzelne IPs, Bereiche (`10.0.0.1-50`, `10.0.0.1-10.0.1.20`), Netze
+  (`10.0.0.0/24`), `10.0.0.*` und Namen, bis 4096 Adressen, 64 gleichzeitig. Ein Klick übernimmt
+  das eigene Netz. Die Liste zeigt Antwortzeit, TTL (mit Tipp, ob Netzwerkgerät, Windows oder
+  Linux), auf Wunsch den DNS-Namen und den Namen der passenden Session. Filter für erreichbar
+  und ohne Antwort, erreichbare Adressen kopieren, Doppelklick verbindet.
+- „Wiederholen alle n s“ pingt immer weiter und zeigt den Verlust pro Gerät. Kommt ein Gerät
+  zurück oder geht weg, meldet easyTTY das auch bei geschlossenem Fenster, etwa beim Warten auf
+  einen Switch nach dem `reload`. Unter Windows läuft der Ping ohne Admin-Rechte.
+
 ## 0.3.15 (2026-12-02)
 
 ### Neu

@@ -153,7 +153,14 @@ MCP-Werkzeug hier steht.
 | `OpenFirmwareDir` | `dir: string` | `error` | |
 | `FirewallStatus` | – | `FirewallInfo` | Liest nur, ändert keine Regeln |
 
-### Running-Configs sichern
+### Ping-Pool
+
+| Methode | Argumente | Ergebnis | Hinweis |
+|---|---|---|---|
+| `PingState` | – | `PingState` | Letzter oder laufender Lauf (`ping.State`) plus `networks[{cidr, interface, ip}]`: die IPv4-Netze dieses PCs, höchstens /24 |
+| `PingStart` | `cfg: ping.Config` | `ping.State, error` | `{spec, timeoutMs (200–5000, 0 = 1000), intervalSec (0 = eine Runde, sonst 2–3600), names}`. `spec`: IPs, Bereiche (`10.0.0.1-50`, `10.0.0.1-10.0.1.20`), Netze (`10.0.0.0/24` ohne Netz- und Broadcast-Adresse, IPv6 höchstens /120), `10.0.0.*` und Namen, getrennt durch Leerzeichen, Komma, Semikolon oder Zeilen. Höchstens 4096 Adressen. Ersetzt einen laufenden Pool. 64 Pings gleichzeitig, unter Windows über `IcmpSendEcho` (keine Admin-Rechte nötig). Fortschritt per `ping:update` |
+| `PingStop` | – | – | Wartet höchstens eine Ping-Wartezeit |
+
 
 | Methode | Argumente | Ergebnis | Hinweis |
 |---|---|---|---|
@@ -259,6 +266,7 @@ MCP-Werkzeug hier steht.
 | `update:progress` | Prozent des Downloads (0–100) |
 | `rdp:key` | `{id, state: "key", message}`; `w e f s k t 0-9 ArrowLeft ArrowUp ArrowRight ArrowDown` |
 | `fw:event` | `{time, proto, client, file, state (läuft/fertig/abgebrochen/fehler/abgelehnt/info), done, total, detail, md5?, upload?}`; `upload`: das Gerät hat die Datei geschickt, `detail` nennt dann den gespeicherten Namen |
+| `ping:update` | `{run, round, running, roundDone, up, down, hosts[], changes?[{target, ip, name, alive}]}`. `hosts`: nur die seit dem letzten Update geänderten, je `{index, target, ip, name, pinged, alive, rttMs, ttl, status, sent, received, since}`; höchstens alle 250 ms und am Rundenende. `changes`: Geräte, die seit der vorigen Runde gekommen oder gegangen sind (höchstens 50) |
 | `task:run` | `automation.Run`, meist ohne Befehlsausgabe |
 | `mcp:approve` | `{id, client, action, target, detail, grantable, timeout}` |
 | `mcp:approve:cancel` | Anfrage-ID |

@@ -19,6 +19,7 @@ import (
 	"easytty/internal/fsutil"
 	"easytty/internal/fwserver"
 	"easytty/internal/mcpserver"
+	"easytty/internal/ping"
 	"easytty/internal/rdpview"
 	"easytty/internal/store"
 	"easytty/internal/terminal"
@@ -53,6 +54,7 @@ type App struct {
 	lastDown     string
 	fw           *fwserver.Server // firmware server, created on first use
 	fwEvents     []fwserver.Event
+	ping         *ping.Monitor                  // ping pool, created on first use
 	auto         *automation.Engine             // scheduled tasks (nil if the store failed to load)
 	rdp          *rdpview.Host                  // RDP controls inside the window, started on first use
 	relaunch     []string                       // command to run after shutdown (set by an update)
@@ -195,10 +197,13 @@ func (a *App) shutdown(ctx context.Context) {
 	for _, cancel := range a.jobs {
 		cancel()
 	}
-	fw := a.fw
+	fw, pm := a.fw, a.ping
 	a.mu.Unlock()
 	if fw != nil {
 		fw.Stop()
+	}
+	if pm != nil {
+		pm.Stop()
 	}
 	a.stopMCP()
 	if h := a.runningRDP(); h != nil {
