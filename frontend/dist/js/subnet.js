@@ -3,7 +3,7 @@
 // value copies on click; a network can go straight into the ping pool.
 import { clipboard } from "./api.js";
 import { h, modal, store, toast } from "./ui.js";
-import { calc, parseInput, split, toBin, toIp } from "./subnetCalc.js";
+import { calc, parseInput, prefixInfo, split, toBin, toIp } from "./subnetCalc.js";
 
 const LAST_KEY = "easytty.subnet";
 const SPLIT_STEPS = 8; // offer /n+1 … /n+8
@@ -11,6 +11,9 @@ const MAX_PING = 4096; // as internal/ping takes (a /20 still fits)
 
 const copy = (text) => { clipboard.set(text); toast(`„${text}“ kopiert.`); };
 const fmt = (n) => n.toLocaleString("de-DE");
+const OCTET = ["", "1.", "2.", "3.", "4."];
+const TABLE_FROM = 8; // the cheat sheet lists /8 … /32
+const STARTS_SHOWN = 16;
 
 /** A value that copies itself on click. */
 const val = (text, cls = "") => h("button", { class: "sn-val " + cls, type: "button", title: "Klicken: kopieren", onclick: () => copy(text) }, text);
@@ -34,6 +37,10 @@ export function openSubnet(hooks = {}, start = "") {
   const pingBtn = h("button", { class: "btn", type: "button", onclick: () => cur && ping(`${toIp(cur.network)}/${cur.prefix}`, `${toIp(cur.network)}/${cur.prefix}`) }, "Im Ping-Pool anpingen");
   const splitSel = h("select", {});
   const splitOut = h("div", { class: "sn-split" });
+  const splitBox = h("div", { class: "sn-split-box" },
+    h("div", { class: "sn-section" }, "Aufteilen"),
+    h("div", { class: "row sn-split-pick" }, splitSel),
+    splitOut);
   let cur = null;
   let close;
 
@@ -53,23 +60,65 @@ export function openSubnet(hooks = {}, start = "") {
           onclick: () => ping(`${toIp(s.network)}/${s.prefix}`, `${toIp(s.network)}/${s.prefix}`) }, "Pingen")))));
   };
 
+  const row = (label, ...v) => [h("span", { class: "sn-label" }, label), h("div", { class: "sn-cell" }, ...v)];
+
+  const noNetwork = () => {
+    cur = null;
+    splitBox.hidden = true;
+    pingBtn.disabled = true;
+    splitSel.replaceChildren();
+    renderSplit();
+  };
+
+  /** Empty field: all prefixes at a glance; a click takes one. */
+  const cheatSheet = () => h("div", {},
+    h("div", { class: "hint" }, "Adresse mit Präfix (10.1.2.77/26) oder nur ein Präfix (/27), eine Maske oder eine Wildcard. Oder hier eine Zeile anklicken:"),
+    h("div", { class: "sn-table" },
+      h("div", { class: "sn-trow head" }, h("span", {}, "Präfix"), h("span", {}, "Maske"), h("span", {}, "Wildcard"), h("span", {}, "nutzbar"), h("span", {}, "Adressen")),
+      Array.from({ length: 33 - TABLE_FROM }, (_, k) => prefixInfo(TABLE_FROM + k)).map((i) => h("button", {
+        class: "sn-trow", type: "button", title: `/${i.prefix} ansehen`,
+        onclick: () => { input.value = `/${i.prefix}`; render(); input.focus(); },
+      }, h("span", {}, `/${i.prefix}`), h("span", {}, toIp(i.mask)), h("span", {}, toIp(i.wildcard)), h("span", {}, fmt(i.usable)), h("span", {}, fmt(i.total))))));
+
+  /** A prefix, mask or wildcard without an address: what follows from it alone. */
+  const prefixOnly = (r) => {
+    const i = prefixInfo(r.prefix);
+    const starts = i.starts.length > STARTS_SHOWN ? [...i.starts.slice(0, STARTS_SHOWN / 2).map(String), "…", String(i.starts.at(-1))] : i.starts.map(String);
+    return h("div", {},
+      r.from ? h("div", { class: "hint" }, `Als ${r.from === "mask" ? "Netzmaske" : "Cisco-Wildcard"} gelesen.`) : "",
+      h("div", { class: "sn-grid" },
+        ...row("Präfix", val(`/${i.prefix}`, "big")),
+        ...row("Netzmaske", val(toIp(i.mask))),
+        ...row("Wildcard", val(toIp(i.wildcard)), h("span", { class: "muted" }, "für ACLs und OSPF")),
+        ...row("Anzahl", h("span", {}, `${fmt(i.usable)} nutzbar`), h("span", { class: "muted" }, `von ${fmt(i.total)} Adressen pro Netz`)),
+        ...row("Schrittweite", h("span", {}, `${i.block} im ${OCTET[i.octet]} Oktett`),
+          h("span", { class: "muted" }, i.prefix > 0 ? `${fmt(i.perParent)} Netze pro /${i.parent}` : "das ganze Internet")),
+        ...row("Netze beginnen bei", h("span", { class: "sn-starts" }, starts.join("  ")),
+          h("span", { class: "muted" }, `(im ${OCTET[i.octet]} Oktett)`)),
+        ...row("Binär", h("div", { class: "sn-bins" }, h("div", {}, h("span", { class: "muted" }, "Maske   "), binary(i.mask, i.prefix))))),
+      h("div", { class: "hint" }, `Mit Adresse davor (z. B. 10.1.2.77/${i.prefix}) rechnet er das konkrete Netz aus, mit Broadcast, Hosts und Aufteilen.`));
+  };
+
   const render = () => {
     const r = parseInput(input.value);
-    if (r.error) {
-      cur = null;
-      pingBtn.disabled = true;
-      out.replaceChildren(h("div", { class: input.value.trim() ? "sn-err" : "hint" }, r.error));
-      splitSel.replaceChildren();
-      renderSplit();
+    if (!input.value.trim()) {
+      noNetwork();
+      out.replaceChildren(cheatSheet());
+      return;
+    }
+    if (r.error || r.prefixOnly) {
+      noNetwork();
+      out.replaceChildren(r.error ? h("div", { class: "sn-err" }, r.error) : prefixOnly(r));
+      if (r.prefixOnly) store.set(LAST_KEY, input.value.trim());
       return;
     }
     store.set(LAST_KEY, input.value.trim());
+    splitBox.hidden = false;
     const c = calc(r.ip, r.prefix);
     cur = c;
     pingBtn.disabled = c.total > MAX_PING;
     pingBtn.title = pingBtn.disabled ? `Der Ping-Pool nimmt höchstens ${fmt(MAX_PING)} Adressen, teil das Netz unten auf` : "Alle Adressen dieses Netzes im Ping-Pool anpingen";
     const net = `${toIp(c.network)}/${c.prefix}`;
-    const row = (label, ...v) => [h("span", { class: "sn-label" }, label), h("div", { class: "sn-cell" }, ...v)];
     const ciscoLines = [
       ["Interface", `ip address ${toIp(c.first)} ${toIp(c.mask)}`],
       ["Route", `ip route ${toIp(c.network)} ${toIp(c.mask)} NEXT-HOP`],
@@ -115,11 +164,9 @@ export function openSubnet(hooks = {}, start = "") {
       wide: true,
       onKey: (e) => { if (e.key === "Enter" && e.target === input && cur) { e.preventDefault(); copy(`${toIp(cur.network)}/${cur.prefix}`); } },
       body: h("div", { class: "sn" },
-        h("label", { class: "field" }, h("span", {}, "Adresse mit Präfix, Maske oder Wildcard (Enter kopiert das Netz)"), input),
+        h("label", { class: "field" }, h("span", {}, "Adresse mit Präfix, Maske oder Wildcard – oder nur /27, eine Maske, eine Wildcard (Enter kopiert das Netz)"), input),
         out,
-        h("div", { class: "sn-section" }, "Aufteilen"),
-        h("div", { class: "row sn-split-pick" }, splitSel),
-        splitOut),
+        splitBox),
       foot: [
         pingBtn,
         h("button", { class: "btn primary", onclick: () => c() }, "Schließen"),

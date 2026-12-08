@@ -1,7 +1,7 @@
 // Run: node --test frontend/tests
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { calc, kindOf, parseInput, parseIp, split, toBin, toIp } from "../dist/js/subnetCalc.js";
+import { calc, kindOf, parseInput, parseIp, prefixInfo, split, toBin, toIp } from "../dist/js/subnetCalc.js";
 
 const show = (text) => {
   const r = parseInput(text);
@@ -58,4 +58,32 @@ test("split and binary", () => {
   assert.equal(big.subnets.length, 256);
   assert.equal(split(0, 24, 24).count, 0);
   assert.equal(toBin(parseIp("255.255.255.192")), "11111111.11111111.11111111.11000000");
+});
+
+test("a prefix, mask or wildcard alone", () => {
+  for (const t of ["/27", "27", " / 27 ", "255.255.255.224", "0.0.0.31"]) {
+    const r = parseInput(t);
+    assert.equal(r.prefixOnly, true, t);
+    assert.equal(r.prefix, 27, t);
+  }
+  assert.equal(parseInput("255.255.255.224").from, "mask");
+  assert.equal(parseInput("0.0.0.31").from, "wildcard");
+  assert.ok(parseInput("/33").error);
+  // ordinary addresses stay addresses
+  assert.equal(parseInput("10.1.2.3").prefixOnly, undefined);
+  assert.equal(parseInput("192.168.10.0").prefixOnly, undefined);
+  assert.equal(parseInput("10.1.2.3/27").prefixOnly, undefined);
+});
+
+test("prefix info", () => {
+  const i = prefixInfo(27);
+  assert.equal(toIp(i.mask), "255.255.255.224");
+  assert.equal(toIp(i.wildcard), "0.0.0.31");
+  assert.deepEqual([i.total, i.usable, i.octet, i.block, i.parent, i.perParent], [32, 30, 4, 32, 24, 8]);
+  assert.deepEqual(i.starts, [0, 32, 64, 96, 128, 160, 192, 224]);
+  const s20 = prefixInfo(20);
+  assert.deepEqual([s20.octet, s20.block, s20.parent, s20.perParent], [3, 16, 16, 16]);
+  const s24 = prefixInfo(24);
+  assert.deepEqual([s24.octet, s24.block, s24.perParent], [3, 1, 256]);
+  assert.deepEqual([prefixInfo(31).usable, prefixInfo(32).usable, prefixInfo(0).octet], [2, 1, 1]);
 });

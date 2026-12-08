@@ -1,5 +1,14 @@
 # Änderungen
 
+## Unveröffentlicht
+
+### Verbessert
+
+- Subnetz-Rechner versteht auch nur ein Präfix (`/27` oder `27`), eine Maske
+  (`255.255.255.224`) oder eine Wildcard (`0.0.0.31`) allein. Er zeigt dann Maske, Wildcard,
+  Anzahl, Schrittweite (`32 im 4. Oktett`, `8 Netze pro /24`) und wo die Netze beginnen
+  (0, 32, 64 …). Bei leerem Feld steht eine Tabelle /8 bis /32 da, ein Klick übernimmt die Zeile.
+
 ## 0.3.18 (2026-12-08)
 
 ### Neu

@@ -29,6 +29,18 @@ function prefixOfMask(mask) {
 export function parseInput(text) {
   const t = text.trim();
   if (!t) return { error: "Adresse eingeben, z. B. 10.1.2.77/26" };
+  // Only a prefix ("/27", "27"), a mask or a wildcard: everything that does not need an address.
+  if (/^\/?\s*\d{1,2}$/.test(t)) {
+    const prefix = +t.replace(/[/\s]/g, "");
+    return prefix <= 32 ? { prefixOnly: true, prefix } : { error: "Präfix 0 bis 32" };
+  }
+  const lone = parseIp(t);
+  if (lone !== null) {
+    const asMask = prefixOfMask(lone);
+    if (lone >= 0x80000000 && asMask > 0) return { prefixOnly: true, prefix: asMask, from: "mask" };
+    const asWild = prefixOfMask(~lone >>> 0);
+    if (lone > 0 && lone < 0x01000000 && asWild >= 8) return { prefixOnly: true, prefix: asWild, from: "wildcard" };
+  }
   const [addr, maskPart, extra] = t.split(/\s*\/\s*|\s+/);
   if (extra !== undefined) return { error: "Zu viele Teile: Adresse und Maske oder /Präfix" };
   const ip = parseIp(addr);
@@ -89,6 +101,24 @@ export function calc(ip, prefix) {
     last: tight ? broadcast : broadcast - 1,
     usable: prefix === 32 ? 1 : prefix === 31 ? 2 : total - 2,
     kind: kindOf(ip),
+  };
+}
+
+/**
+ * What a prefix alone tells: mask, wildcard, sizes, and where its networks
+ * start in the octet the boundary falls into (/27: every 32 in the 4th).
+ */
+export function prefixInfo(prefix) {
+  const mask = maskOf(prefix);
+  const total = 2 ** (32 - prefix);
+  const octet = Math.max(1, Math.ceil(prefix / 8)); // 1-based
+  const block = 2 ** (8 * octet - prefix); // step in that octet
+  const starts = [];
+  for (let v = 0; v < 256; v += block) starts.push(v);
+  return {
+    prefix, mask, wildcard: ~mask >>> 0, total,
+    usable: prefix === 32 ? 1 : prefix === 31 ? 2 : total - 2,
+    octet, block, starts, parent: 8 * (octet - 1), perParent: starts.length,
   };
 }
 
