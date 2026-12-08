@@ -28,6 +28,7 @@ type Config struct {
 	TimeoutMs   int    `json:"timeoutMs"`   // per echo, 200–5000, 0 = 1000
 	IntervalSec int    `json:"intervalSec"` // 0 = one round, else repeat every n seconds (2–3600)
 	Names       bool   `json:"names"`       // reverse DNS for hosts that answer
+	Ports       []int  `json:"ports"`       // TCP ports to try on every host (max. 8)
 }
 
 // Host is the state of one target.
@@ -44,6 +45,10 @@ type Host struct {
 	Sent     int     `json:"sent"`
 	Received int     `json:"received"`
 	Since    int64   `json:"since"` // unix ms of the last change between alive and not
+	// Ports: one state per configured TCP port. A host that ignores ping
+	// but has an open port counts as alive (NoPing).
+	Ports  []PortState `json:"ports,omitempty"`
+	NoPing bool        `json:"noPing,omitempty"`
 }
 
 // Change is a host that came up or went down between two rounds.
@@ -83,6 +88,7 @@ type Monitor struct {
 	NewPinger  func() (Pinger, error)
 	LookupHost func(ctx context.Context, host string) (netip.Addr, error)
 	LookupName func(ctx context.Context, addr netip.Addr) string
+	Probe      Prober
 
 	emit func(Update)
 
@@ -100,7 +106,7 @@ type Monitor struct {
 
 // New returns a monitor that reports through emit.
 func New(emit func(Update)) *Monitor {
-	return &Monitor{NewPinger: NewPinger, LookupHost: lookupHost, LookupName: lookupName, emit: emit}
+	return &Monitor{NewPinger: NewPinger, LookupHost: lookupHost, LookupName: lookupName, Probe: probeTCP, emit: emit}
 }
 
 // Normalize fills defaults and checks limits.
@@ -115,6 +121,11 @@ func (c Config) Normalize() (Config, error) {
 		return c, errors.New("Wiederholen: alle 2 bis 3600 Sekunden")
 	}
 	c.Spec = strings.TrimSpace(c.Spec)
+	ports, err := checkPorts(c.Ports)
+	if err != nil {
+		return c, err
+	}
+	c.Ports = ports
 	return c, nil
 }
 
@@ -250,8 +261,10 @@ func (m *Monitor) round(ctx context.Context, p Pinger) {
 	targets := m.targets
 	timeout := time.Duration(m.state.Config.TimeoutMs) * time.Millisecond
 	names := m.state.Config.Names
+	ports := m.state.Config.Ports
 	m.mu.Unlock()
 
+	dials := make(chan struct{}, maxDials)
 	jobs := make(chan int)
 	var wg sync.WaitGroup
 	for range min(workers, len(targets)) {
@@ -259,7 +272,7 @@ func (m *Monitor) round(ctx context.Context, p Pinger) {
 		go func() {
 			defer wg.Done()
 			for i := range jobs {
-				m.pingOne(ctx, p, i, targets[i], timeout, names)
+				m.pingOne(ctx, p, i, targets[i], timeout, names, ports, dials)
 			}
 		}()
 	}
@@ -276,7 +289,7 @@ func (m *Monitor) round(ctx context.Context, p Pinger) {
 	wg.Wait()
 }
 
-func (m *Monitor) pingOne(ctx context.Context, p Pinger, i int, t Target, timeout time.Duration, names bool) {
+func (m *Monitor) pingOne(ctx context.Context, p Pinger, i int, t Target, timeout time.Duration, names bool, ports []int, dials chan struct{}) {
 	addr := t.Addr
 	if !addr.IsValid() {
 		m.mu.Lock()
@@ -292,17 +305,27 @@ func (m *Monitor) pingOne(ctx context.Context, p Pinger, i int, t Target, timeou
 				return
 			}
 			if err != nil {
-				m.record(i, netip.Addr{}, Reply{Status: "Name unbekannt"})
+				m.record(i, netip.Addr{}, Reply{Status: "Name unbekannt"}, nil)
 				return
 			}
 			addr = a
 		}
 	}
 	r := p.Ping(addr, timeout)
+	states, connect := m.probePorts(ctx, addr, ports, timeout, dials)
 	if ctx.Err() != nil {
 		return
 	}
-	m.record(i, addr, r)
+	noPing := !r.OK && connect > 0
+	if noPing { // no ping, but a port answered: the host is there
+		r = Reply{OK: true, RTT: connect}
+	}
+	m.record(i, addr, r, states)
+	if noPing {
+		m.mu.Lock()
+		m.state.Hosts[i].NoPing = true
+		m.mu.Unlock()
+	}
 	if names && r.OK {
 		m.mu.Lock()
 		tried := m.named[i]
@@ -322,7 +345,41 @@ func (m *Monitor) pingOne(ctx context.Context, p Pinger, i int, t Target, timeou
 	}
 }
 
-func (m *Monitor) record(i int, addr netip.Addr, r Reply) {
+// probePorts tries every port in parallel. connect is the time of the
+// first open port (0 = none open).
+func (m *Monitor) probePorts(ctx context.Context, addr netip.Addr, ports []int, timeout time.Duration, dials chan struct{}) ([]PortState, time.Duration) {
+	if len(ports) == 0 {
+		return nil, 0
+	}
+	states := make([]PortState, len(ports))
+	took := make([]time.Duration, len(ports))
+	var wg sync.WaitGroup
+	for k, port := range ports {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			select {
+			case dials <- struct{}{}:
+			case <-ctx.Done():
+				states[k] = PortState{Port: port, State: PortSilent}
+				return
+			}
+			defer func() { <-dials }()
+			st, d := m.Probe(ctx, netip.AddrPortFrom(addr, uint16(port)), timeout)
+			states[k], took[k] = PortState{Port: port, State: st}, d
+		}()
+	}
+	wg.Wait()
+	var connect time.Duration
+	for k, s := range states {
+		if s.State == PortOpen && connect == 0 {
+			connect = max(took[k], time.Microsecond)
+		}
+	}
+	return states, connect
+}
+
+func (m *Monitor) record(i int, addr netip.Addr, r Reply, ports []PortState) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	h := &m.state.Hosts[i]
@@ -333,20 +390,26 @@ func (m *Monitor) record(i int, addr netip.Addr, r Reply) {
 	if r.OK {
 		h.Received++
 	}
-	if h.Pinged && h.Alive != r.OK {
-		h.Since = time.Now().UnixMilli()
-		if len(m.changes) < maxChanges {
-			m.changes = append(m.changes, Change{Target: h.Target, IP: h.IP, Name: h.Name, Alive: r.OK})
-		}
-	} else if !h.Pinged {
-		h.Since = time.Now().UnixMilli()
-	}
-	h.Pinged, h.Alive, h.TTL, h.Status = true, r.OK, r.TTL, r.Status
+	m.setAlive(h, r.OK)
+	h.TTL, h.Status, h.Ports, h.NoPing = r.TTL, r.Status, ports, false
 	h.RTTms = 0
 	if r.OK {
 		h.RTTms = float64(r.RTT.Microseconds()) / 1000
 	}
 	m.dirty[i] = true
+}
+
+// setAlive marks a result; a change against the previous round is reported.
+func (m *Monitor) setAlive(h *Host, alive bool) {
+	if h.Pinged && h.Alive != alive {
+		h.Since = time.Now().UnixMilli()
+		if len(m.changes) < maxChanges {
+			m.changes = append(m.changes, Change{Target: h.Target, IP: h.IP, Name: h.Name, Alive: alive})
+		}
+	} else if !h.Pinged {
+		h.Since = time.Now().UnixMilli()
+	}
+	h.Pinged, h.Alive = true, alive
 }
 
 // flush emits the hosts changed since the last update (always when final).

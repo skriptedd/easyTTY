@@ -23,7 +23,7 @@ SFTP and RDP in one app. The user interface and the documentation are in German.
 | **Ordnen** | Sessions in Ordnern, Farbe nach Protokoll, Icon nach Gerätetyp, Notizen, Suche, „Zuletzt verwendet“ |
 | **Arbeiten** | Tabs, Fenster-Layouts als Blöcke in der Tableiste, sicheres Einfügen ganzer Configs |
 | **Dateien** | SFTP-Browser, Firmware-Server für Switche (HTTP, TFTP, SCP/SFTP) |
-| **Netz** | Ping-Pool: viele Adressen, Bereiche und Netze auf einmal anpingen, auch immer wieder |
+| **Netz** | Ping-Pool (auch TCP-Ports), Subnetz-Rechner |
 | **Überblick** | Server-Status, Session-Logs mit Zeitstempel |
 | **Automatisieren** | Aufgaben mit Zeitplan, KI-Zugriff per MCP mit Freigabe |
 | **Mitnehmen** | Import aus PuTTY und SecureCRT, Export ohne Zugangsdaten, portable Version |
@@ -97,7 +97,8 @@ Aus SecureCRT kommst du genauso, siehe Einstellungen → „Aus anderen Programm
 **Dateien und Geräte**
 
 - **SFTP-Browser** pro Tab: Server und PC nebeneinander, Ordner, Drag & Drop aus dem Explorer, Fortschritt mit Abbruch. Downloads überschreiben nie. Bei vorhandenen Namen fragt der Upload: überschreiben, umbenennen oder überspringen. Ersetzt wird erst nach vollständiger Übertragung.
-- **Ping-Pool** (Alt+O oder Ordner-Rechtsklick → „Ordner anpingen“): pingt einzelne IPs, Bereiche (`10.0.0.1-50`), Netze (`10.0.0.0/24`), `10.0.0.*` und Namen, bis 4096 Adressen, 64 gleichzeitig. Zeigt Antwortzeit, TTL und auf Wunsch den DNS-Namen, gespeicherte Sessions erkennt er am Namen. „Wiederholen“ pingt immer wieder und meldet, wenn ein Gerät weg ist oder zurückkommt, auch bei geschlossenem Fenster, praktisch nach einem `reload`. Doppelklick verbindet. „Kopieren ▾“ kopiert erreichbare, unerreichbare oder alle Adressen, auf Wunsch mit Namen oder als Tabelle für Excel. Braucht keine Admin-Rechte.
+- **Ping-Pool** (Alt+O oder Ordner-Rechtsklick → „Ordner anpingen“): pingt einzelne IPs, Bereiche (`10.0.0.1-50`), Netze (`10.0.0.0/24`), `10.0.0.*` und Namen, bis 4096 Adressen, 64 gleichzeitig. Zeigt Antwortzeit, TTL und auf Wunsch den DNS-Namen, gespeicherte Sessions erkennt er am Namen. „Wiederholen“ pingt immer wieder und meldet, wenn ein Gerät weg ist oder zurückkommt, auch bei geschlossenem Fenster, praktisch nach einem `reload`. Optional prüft er TCP-Ports (z. B. 22, 23, 443, bis 8): offen, zu oder keine Antwort, Geräte, die Ping blocken, aber einen offenen Port haben, zählen als erreichbar. Doppelklick verbindet. „Kopieren ▾“ kopiert erreichbare, unerreichbare oder alle Adressen, auf Wunsch mit Namen oder als Tabelle für Excel. Braucht keine Admin-Rechte.
+- **Subnetz-Rechner** (Alt+M): `10.1.2.77/26`, mit Maske oder Cisco-Wildcard. Zeigt Netz, Broadcast, Host-Bereich, Anzahl, Maske, Wildcard, Adressart und die Bits binär, dazu fertige Cisco-Zeilen (Interface, Route, ACL, OSPF). Teilt Netze auf, jeder Wert kopiert sich per Klick, jedes Netz lässt sich direkt im Ping-Pool anpingen.
 - **Firmware-Server**: gibt einen Ordner nur lesend per TFTP, HTTP und SCP/SFTP frei und zeigt fertige Befehle wie `copy tftp://…`. Auf Wunsch nimmt er Running-Configs per TFTP an.
 - **Running-Config sichern**: Rechtsklick auf den Tab, auch über eine reine Konsole. Landet im wählbaren Config-Ordner.
 - **Ausgabe in Datei**: Befehle aus dem Einfügen-Fenster oder einem Schnipsel laufen nacheinander, die Ausgabe landet im Config-Ordner. Auf Wunsch eine Datei pro Befehl und gleich geöffnet.
@@ -129,6 +130,7 @@ Alle Kürzel zeigt **Alt+K**. Die Alt-Kürzel lassen sich in den Einstellungen a
 | Alt+0, Esc | Zurück ins Terminal |
 | Alt+I | Server-Status |
 | Alt+O | Ping-Pool |
+| Alt+M | Subnetz-Rechner |
 | Alt+R, Strg+Pause | Break senden |
 | Alt+U | Firmware-Server |
 | Alt+A | Aufgaben |

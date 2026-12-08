@@ -6,6 +6,7 @@ import { editManySessions } from "./bulkEdit.js";
 import { editFolderDefaults } from "./folderDefaults.js";
 import { initFirmware, openFirmware } from "./firmware.js";
 import { initPing, openPing } from "./ping.js";
+import { openSubnet } from "./subnet.js";
 import { editTask, initTasks, openTasks } from "./tasks.js";
 import { initMcp } from "./mcp.js";
 import { exportShare, importShare } from "./share.js";
@@ -160,6 +161,11 @@ function sessionsInFolder(folderId) {
     for (const f of treeData.folders) if (ids.has(f.parentId) && !ids.has(f.id)) { ids.add(f.id); grew = true; }
   }
   return treeData.sessions.filter((s) => ids.has(s.folderId));
+}
+
+/** Subnet calculator; a network from it opens in the ping pool. */
+function openSubnetCalc() {
+  openSubnet({ ping: (spec, title) => openPing({ spec, title }) });
 }
 
 /** Pings every host of a folder (with subfolders); serial and local sessions have none. */
@@ -650,6 +656,7 @@ function runAction(action) {
     case "terminal": tabs.current()?.focus(); return true;
     case "firmware": openFirmware(tabs); return true;
     case "ping": openPing(); return true;
+    case "subnet": openSubnetCalc(); return true;
     case "tasks": openTasks(); return true;
     case "log": showFiles({ select: tab?.logPath || "" }); return true;
     case "newfolder": newFolderHere(); return true;
@@ -779,6 +786,8 @@ async function main() {
   $("btn-firmware").append(icon("firmware"));
   $("btn-firmware").addEventListener("click", () => openFirmware(tabs));
   initFirmware((on) => $("btn-firmware").classList.toggle("running", on), () => tabs.current());
+  $("btn-subnet").append(icon("subnet"));
+  $("btn-subnet").addEventListener("click", () => openSubnetCalc());
   $("btn-ping").append(icon("ping"));
   $("btn-ping").addEventListener("click", () => openPing());
   initPing((on) => $("btn-ping").classList.toggle("running", on), {

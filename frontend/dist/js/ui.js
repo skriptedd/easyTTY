@@ -42,6 +42,7 @@ const ICONS = {
   search: ["M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13z", "M20 20l-4.8-4.8"],
   "zoom-in": ["M9 6l6 6-6 6"],
   "zoom-out": ["M15 6l-6 6 6 6"],
+  subnet: ["M4 4h7v7H4z", "M13 4h7v7h-7z", "M4 13h7v7H4z", "M13 13h7v7h-7z"],
   ping: ["M12 12h.01", "M8.5 15.5a5 5 0 0 1 0-7", "M15.5 8.5a5 5 0 0 1 0 7", "M5.6 18.4a9 9 0 0 1 0-12.8", "M18.4 5.6a9 9 0 0 1 0 12.8"],
   // A line held low for a while: what a break is on the wire.
   break: ["M2 8h5v8h10V8h5"],

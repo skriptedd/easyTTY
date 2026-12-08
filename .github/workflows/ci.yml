@@ -22,6 +22,9 @@ jobs:
         shell: bash
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
       - run: go vet ./...
+      - name: Oberflächen-Logik
+        shell: bash
+        run: node --test frontend/tests/*.test.mjs
       - name: Tests
         shell: bash
         run: |

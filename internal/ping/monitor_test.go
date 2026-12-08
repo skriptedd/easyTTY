@@ -3,6 +3,7 @@ package ping
 import (
 	"context"
 	"errors"
+	"net"
 	"net/netip"
 	"sync"
 	"testing"
@@ -221,5 +222,77 @@ func TestConcurrentStartsLeaveOneRun(t *testing.T) {
 	m.Stop()
 	if m.State().Running {
 		t.Fatal("still running after Stop")
+	}
+}
+
+func TestPortsAndHostsThatIgnorePing(t *testing.T) {
+	f := &fakePinger{up: map[string]bool{"10.0.0.1": true}}
+	u := &updates{}
+	m := testMonitor(f, u)
+	open := map[string]string{"10.0.0.1:22": PortOpen, "10.0.0.1:23": PortClosed, "10.0.0.2:443": PortOpen}
+	m.Probe = func(_ context.Context, ap netip.AddrPort, _ time.Duration) (string, time.Duration) {
+		if s, ok := open[ap.String()]; ok {
+			return s, 3 * time.Millisecond
+		}
+		return PortSilent, 0
+	}
+	if _, err := m.Start(Config{Spec: "10.0.0.1-3", Ports: []int{22, 23, 443, 22}}); err != nil {
+		t.Fatal(err)
+	}
+	waitStopped(t, m)
+	m.Stop()
+	h := m.State().Hosts
+	if got := h[0].Ports; len(got) != 3 || got[0] != (PortState{22, PortOpen}) || got[1].State != PortClosed || got[2].State != PortSilent {
+		t.Fatalf("ports of 10.0.0.1 wrong (duplicates dropped, order kept): %+v", got)
+	}
+	if h[0].NoPing {
+		t.Error("a host that pings is no NoPing host")
+	}
+	if !h[1].Alive || !h[1].NoPing || h[1].RTTms != 3 || h[1].Status != "" {
+		t.Fatalf("open port without ping should count as alive: %+v", h[1])
+	}
+	if h[2].Alive || h[2].NoPing {
+		t.Fatalf("nothing answered: %+v", h[2])
+	}
+	if st := m.State(); st.Up != 2 || st.Down != 1 {
+		t.Fatalf("counts: %+v", st)
+	}
+	for _, x := range u.all() {
+		if len(x.Changes) != 0 {
+			t.Fatalf("one round has no changes: %+v", x.Changes)
+		}
+	}
+}
+
+func TestPortLimits(t *testing.T) {
+	for _, ports := range [][]int{{0}, {65536}, {1, 2, 3, 4, 5, 6, 7, 8, 9}} {
+		if _, err := (Config{Spec: "10.0.0.1", Ports: ports}).Normalize(); err == nil {
+			t.Errorf("ports %v should be refused", ports)
+		}
+	}
+}
+
+func TestProbeTCPReal(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			c.Close()
+		}
+	}()
+	ap := netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), uint16(port))
+	if st, _ := probeTCP(context.Background(), ap, time.Second); st != PortOpen {
+		t.Fatalf("listening port: %s", st)
+	}
+	ln.Close()
+	if st, _ := probeTCP(context.Background(), ap, time.Second); st != PortClosed {
+		t.Fatalf("closed port on a live host should be %q, got %q", PortClosed, st)
 	}
 }

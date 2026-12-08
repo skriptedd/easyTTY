@@ -3,9 +3,11 @@
 // lives in the backend, so the dialog can close while it keeps watching.
 import { api, clipboard, errMsg, events } from "./api.js";
 import { contextMenu, h, modal, store, toast } from "./ui.js";
+import { parsePorts } from "./pingPorts.js";
 
 const CFG_KEY = "easytty.ping";
-const DEFAULTS = { spec: "", timeoutMs: 1000, repeat: false, intervalSec: 5, names: false };
+const DEFAULTS = { spec: "", timeoutMs: 1000, repeat: false, intervalSec: 5, names: false, ports: "" };
+const PORT_PICKS = [["SSH", 22], ["Telnet", 23], ["HTTPS", 443], ["RDP", 3389]];
 const TIMEOUTS = [500, 1000, 2000, 3000];
 const MAX_TOASTS = 3; // changes shown one by one while the dialog is closed
 
@@ -51,6 +53,8 @@ function announce(changes) {
   }
 }
 
+const portOf = (x, port) => x.ports?.find((p) => p.port === port)?.state || "";
+
 /** TTL on arrival hints at the system: start values 255, 128 and 64 minus the hops. */
 function ttlHint(ttl) {
   if (!ttl) return "";
@@ -84,12 +88,14 @@ export function copyLines(hosts, sessions, withNames) {
 /** Every host with status, tab-separated with a header row. */
 export function copyTable(st, sessions) {
   const repeatRun = st.config?.intervalSec > 0;
-  const head = ["Adresse", "Name", "Status", "Antwort (ms)", "TTL", ...(repeatRun ? ["Gesendet", "Beantwortet"] : [])];
+  const ports = st.config?.ports || [];
+  const head = ["Adresse", "Name", "Status", "Antwort (ms)", "TTL", ...ports.map((p) => `Port ${p}`), ...(repeatRun ? ["Gesendet", "Beantwortet"] : [])];
   const rows = st.hosts.map((x) => [
     x.ip || x.target, nameOf(x, sessions),
-    !x.pinged ? "offen" : x.alive ? "erreichbar" : x.status || "ohne Antwort",
+    !x.pinged ? "wartet" : x.alive ? (x.noPing ? "erreichbar (kein Ping, Port offen)" : "erreichbar") : x.status || "ohne Antwort",
     x.alive ? (x.rttMs < 1 ? "<1" : String(Math.round(x.rttMs * 10) / 10).replace(".", ",")) : "",
     x.alive && x.ttl ? String(x.ttl) : "",
+    ...ports.map((p) => portOf(x, p)),
     ...(repeatRun ? [String(x.sent), String(x.received)] : []),
   ]);
   return [head, ...rows].map((r) => r.join("\t")).join("\n");
@@ -114,11 +120,27 @@ export async function openPing(preset = null) {
   const repeat = h("input", { type: "checkbox", checked: state.hosts.length ? state.config.intervalSec > 0 : cfg.repeat });
   const interval = h("input", { type: "number", min: 2, max: 3600, value: state.config?.intervalSec || cfg.intervalSec, class: "ping-interval" });
   const names = h("input", { type: "checkbox", checked: state.hosts.length ? state.config.names : cfg.names });
+  const portsIn = h("input", { class: "ping-ports", spellcheck: false, placeholder: "z. B. 22, 23, 443 (leer: nur Ping)",
+    value: state.hosts.length ? (state.config.ports || []).join(", ") : cfg.ports });
+  const portPicks = PORT_PICKS.map(([label, port]) => h("button", {
+    class: "chip", type: "button", title: `Port ${port} dazu oder weg`,
+    onclick: () => {
+      const cur = parsePorts(portsIn.value).ports || [];
+      portsIn.value = (cur.includes(port) ? cur.filter((p) => p !== port) : [...cur, port]).join(", ");
+      markPicks();
+    },
+  }, `${label} ${port}`));
+  const markPicks = () => {
+    const cur = parsePorts(portsIn.value).ports || [];
+    portPicks.forEach((b, k) => b.classList.toggle("on", cur.includes(PORT_PICKS[k][1])));
+  };
+  portsIn.addEventListener("input", markPicks);
+  markPicks();
   const startBtn = h("button", { class: "btn primary" });
   const statusEl = h("div", { class: "fw-status" });
   const counts = h("div", { class: "ping-filter" });
   const list = h("div", { class: "ping-list" });
-  const configEls = [spec, timeout, repeat, interval, names];
+  const configEls = [spec, timeout, repeat, interval, names, portsIn, ...portPicks];
   let rows = []; // row elements by host index
 
   const nets = (info.networks || []).map((n) => h("button", {
@@ -149,6 +171,7 @@ export async function openPing(preset = null) {
       onclick: () => { filter = key; renderCounts(); rows.forEach((r, i) => showRow(r, state.hosts[i])); } }, `${label} (${n})`);
     counts.replaceChildren(
       chip("all", "Alle", state.hosts.length), chip("up", "Erreichbar", state.up), chip("down", "Ohne Antwort", state.down),
+      ...(state.config.ports || []).map((p) => chip(`port:${p}`, `${p} offen`, state.hosts.filter((x) => portOf(x, p) === "offen").length)),
       h("button", { class: "btn small", type: "button", disabled: !state.hosts.some((x) => x.pinged),
         title: "Erreichbare, unerreichbare oder alle Adressen kopieren, auf Wunsch mit Namen",
         onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); copyMenu(r.left, r.bottom + 4); } }, "Kopieren ▾"));
@@ -158,6 +181,7 @@ export async function openPing(preset = null) {
     const groups = [
       ["Erreichbare", state.hosts.filter((x) => x.alive)],
       ["Ohne Antwort", state.hosts.filter((x) => x.pinged && !x.alive)],
+      ...(state.config.ports || []).map((p) => [`Port ${p} offen`, state.hosts.filter((x) => portOf(x, p) === "offen")]),
       ["Alle", state.hosts],
     ];
     const put = (text, n, what) => { clipboard.set(text); toast(`${n} ${what} kopiert.`); };
@@ -175,7 +199,8 @@ export async function openPing(preset = null) {
   };
 
   const showRow = (row, x) => {
-    row.hidden = filter === "up" ? !x.alive : filter === "down" ? !(x.pinged && !x.alive) : false;
+    row.hidden = filter === "up" ? !x.alive : filter === "down" ? !(x.pinged && !x.alive)
+      : filter.startsWith("port:") ? portOf(x, +filter.slice(5)) !== "offen" : false;
   };
 
   const fillRow = (row, x) => {
@@ -183,15 +208,22 @@ export async function openPing(preset = null) {
     const repeatRun = state.config.intervalSec > 0;
     const lost = x.sent - x.received;
     const changed = x.pinged && state.round > 1 && x.since > state.started && Date.now() - x.since < (state.config.intervalSec + 2) * 1000;
-    row.className = "ping-row " + (!x.pinged ? "wait" : x.alive ? "up" : "down") + (changed ? " changed" : "");
+    const ports = state.config.ports || [];
+    row.className = "ping-row " + (!x.pinged ? "wait" : x.alive ? "up" : "down") + (changed ? " changed" : "") + (ports.length ? " with-ports" : "");
     row.title = x.alive ? "" : x.status || "";
     row.replaceChildren(
       h("span", { class: "dot" }),
       h("span", { class: "addr", title: x.ip && x.ip !== x.target ? `${x.target} → ${x.ip}` : x.target }, x.target),
       h("span", { class: "nm", title: s ? `Session „${s.name}“${x.name ? `, DNS: ${x.name}` : ""}` : x.name },
         s ? s.name : x.target !== x.ip && x.ip ? x.ip : x.name || ""),
-      h("span", { class: "rtt" }, x.alive ? (x.rttMs < 1 ? "<1 ms" : `${Math.round(x.rttMs)} ms`) : x.pinged ? x.status : "…"),
+      h("span", { class: "rtt", title: x.noPing ? "Antwortet nicht auf Ping, aber ein Port ist offen (Zeit: TCP-Verbindung)" : "" },
+        x.alive ? (x.rttMs < 1 ? "<1 ms" : `${Math.round(x.rttMs)} ms`) + (x.noPing ? " (kein Ping)" : "") : x.pinged ? x.status : "…"),
       h("span", { class: "ttl", title: ttlHint(x.ttl) }, x.alive && x.ttl ? `TTL ${x.ttl}` : ""),
+      ports.length ? h("span", { class: "pports" }, ports.map((p) => {
+        const st = portOf(x, p);
+        return h("span", { class: "pp " + (st === "offen" ? "open" : st === "zu" ? "closed" : st ? "silent" : "wait"),
+          title: `Port ${p}: ${st || "…"}` }, String(p));
+      })) : null,
       h("span", { class: "loss", title: repeatRun ? `${x.received} von ${x.sent} beantwortet` : "" },
         repeatRun && x.sent ? `${Math.round((lost / x.sent) * 100)} % Verlust` : ""),
       h("span", { class: "since", title: "Status unverändert seit" }, repeatRun && x.since ? `seit ${clock(x.since)}` : ""));
@@ -238,11 +270,13 @@ export async function openPing(preset = null) {
       if (running()) {
         await api.PingStop();
       } else {
+        const pp = parsePorts(portsIn.value);
+        if (pp.error) throw pp.error;
         const next = { spec: spec.value.trim(), timeoutMs: +timeout.value, repeat: repeat.checked,
-          intervalSec: Math.max(2, Math.min(3600, parseInt(interval.value, 10) || 5)), names: names.checked };
+          intervalSec: Math.max(2, Math.min(3600, parseInt(interval.value, 10) || 5)), names: names.checked, ports: portsIn.value.trim() };
         store.set(CFG_KEY, next);
         interval.value = next.intervalSec;
-        state = await api.PingStart({ spec: next.spec, timeoutMs: next.timeoutMs, intervalSec: next.repeat ? next.intervalSec : 0, names: next.names });
+        state = await api.PingStart({ spec: next.spec, timeoutMs: next.timeoutMs, intervalSec: next.repeat ? next.intervalSec : 0, names: next.names, ports: pp.ports });
         onRunning(true);
         buildRows();
       }
@@ -278,14 +312,18 @@ export async function openPing(preset = null) {
       body: h("div", { class: "grid ping" },
         h("label", { class: "field full" }, h("span", {}, "Adressen"), spec,
           nets.length ? h("div", { class: "ping-nets" }, nets) : null),
-        h("label", { class: "field" }, h("span", {}, "Wartezeit pro Ping"), timeout),
+        h("div", { class: "field ping-left" },
+          h("label", { class: "field" }, h("span", {}, "Wartezeit pro Ping und Port"), timeout),
+          h("label", { class: "field", title: "TCP-Ports, die auf jedem Gerät geprüft werden. Auch Geräte, die Ping blocken, zählen als erreichbar, wenn ein Port offen ist." },
+            h("span", {}, "Ports prüfen (TCP, höchstens 8)"), portsIn),
+          h("div", { class: "ping-nets" }, portPicks)),
         h("div", { class: "field" }, h("span", {}, "Optionen"),
           h("label", { class: "check", title: "Pingt immer wieder; geht ein Gerät aus oder kommt zurück, meldet easyTTY das auch bei geschlossenem Fenster." }, repeat, "Wiederholen alle", interval, "s"),
           h("label", { class: "check", title: "Holt für erreichbare Adressen den Namen per Reverse-DNS" }, names, "Namen per DNS auflösen")),
         h("div", { class: "full fw-bar" }, statusEl, startBtn),
         h("div", { class: "full ping-head" }, counts),
         h("div", { class: "full" }, list),
-        h("div", { class: "full hint" }, "Doppelklick verbindet (gespeicherte Session, sonst SSH), Rechtsklick für mehr. Läuft „Wiederholen“, kannst du das Fenster schließen: Wechsel kommen als Meldung.")),
+        h("div", { class: "full hint" }, "Doppelklick verbindet (gespeicherte Session, sonst SSH), Rechtsklick für mehr. Ports: grün offen, durchgestrichen zu (Gerät da, Dienst nicht), blass keine Antwort. Läuft „Wiederholen“, kannst du das Fenster schließen: Wechsel kommen als Meldung.")),
       foot: [h("button", { class: "btn", onclick: () => c(false) }, "Schließen")],
     };
   });

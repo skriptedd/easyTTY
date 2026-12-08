@@ -1,5 +1,25 @@
 # Änderungen
 
+## 0.3.18 (2026-12-08)
+
+### Neu
+
+- **Subnetz-Rechner** (Alt+M, Knopf oben): `10.1.2.77/26`, `10.1.2.77 255.255.255.192` oder
+  Cisco-Wildcard `10.1.2.64 0.0.0.63`. Zeigt Netz, Netzmaske, Präfix, Wildcard, Host-Bereich,
+  Broadcast, Anzahl, Adressart (privat, CGNAT, Multicast …) und Adresse und Maske binär. Dazu
+  fertige Cisco-Zeilen für Interface, Route, ACL und OSPF. „Aufteilen“ zerlegt ein Netz in
+  kleinere (bis 8 Stufen). Jeder Wert kopiert sich per Klick, Enter kopiert das Netz, jedes
+  Netz lässt sich direkt im Ping-Pool anpingen. /31 und /32 werden richtig gerechnet.
+- **Ping-Pool prüft TCP-Ports:** Feld „Ports prüfen“ (bis 8, auch `ssh`, `https` oder
+  `8080-8082`) und Schnellwahl SSH 22, Telnet 23, HTTPS 443, RDP 3389. Pro Gerät steht jeder
+  Port als offen (grün), zu (durchgestrichen: Gerät da, Dienst nicht) oder keine Antwort.
+  Geräte, die Ping blocken, aber einen offenen Port haben, zählen als erreichbar („kein
+  Ping“). Filter und Kopieren je Port, die Tabelle für Excel hat eine Spalte pro Port.
+
+### Intern
+
+- Die CI prüft jetzt auch die Logik der Oberfläche (`node --test frontend/tests`).
+
 ## 0.3.17 (2026-12-04)
 
 ### Neu

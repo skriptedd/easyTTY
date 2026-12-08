@@ -28,6 +28,7 @@ const ALT = {
   p: "powershell",
   x: "broadcast",
   o: "ping",
+  m: "subnet",
   r: "break", // R wie ROMMON: dafür braucht man Break meistens
   pause: "break", // Alt+Pause, wo die Tastatur eine hat
 };
@@ -59,4 +60,4 @@ export function keyAction(e, { altKeys = true } = {}) {
 }
 
 /** Actions that also work while typing in a form field (quick connect etc.). */
-export const GLOBAL_IN_FIELDS = new Set(["quick", "sidebar", "help", "status", "firmware", "ping", "tasks", "tree", "newsession", "powershell", "terminal", "close", "zoom", "next", "prev"]);
+export const GLOBAL_IN_FIELDS = new Set(["quick", "sidebar", "help", "status", "firmware", "ping", "subnet", "tasks", "tree", "newsession", "powershell", "terminal", "close", "zoom", "next", "prev"]);

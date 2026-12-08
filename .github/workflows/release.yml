@@ -16,6 +16,9 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod # the exe embeds this standard library
+      - name: Oberflächen-Logik
+        shell: bash
+        run: node --test frontend/tests/*.test.mjs
       - name: Tests
         shell: bash
         run: |
