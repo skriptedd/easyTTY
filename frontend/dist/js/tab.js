@@ -10,6 +10,9 @@ import { HOLD_LIMIT_MS, HOLD_MS, Highlighter } from "./highlight.js";
 import { SftpPanel } from "./sftp.js";
 import { showSSHInfo } from "./sshInfo.js";
 import { shellName } from "./sessionInfo.js";
+import { confirmProd, isProd, riskyLines } from "./prodGuard.js";
+import { attention } from "./attention.js";
+import { openWatch } from "./watch.js";
 
 /** Drag data of a tab or tile; the value is the tab id. */
 export const TAB_DRAG = "application/x-easytty-tab";
@@ -171,7 +174,7 @@ export class Tab {
     this.pasteBar = h("div", { class: "reconnect pastebar" },
       h("div", { class: "pastebar-text" }, this.pasteMsg, h("div", { class: "bar" }, this.pasteFill)),
       h("button", { class: "btn", title: "Zur aktuellen Zeile, an der gerade eingefügt wird", onclick: () => { this.term.scrollToBottom(); this.focus(); } }, "⤓ Nach unten"),
-      h("button", { class: "btn", title: "Esc", onclick: () => api.CancelPaste(this.id).catch(() => {}) }, "Abbrechen"),
+      h("button", { class: "btn", title: "Esc zweimal", onclick: () => api.CancelPaste(this.id).catch(() => {}) }, "Abbrechen"),
       closeX("Ausblenden, das Einfügen läuft weiter", () => { this.pasteBarHidden = true; this.pasteBar.classList.remove("open"); }));
 
     this.termWrap = h("div", { class: "term-wrap" }, this.termEl, this.searchBar, this.reconnectBar, this.pasteBar);
@@ -232,7 +235,11 @@ export class Tab {
     t.attachCustomKeyEventHandler((e) => {
       if (e.type === "keydown" || e.type === "keypress") this.keyAt = performance.now(); // see send()
       if (this.pasting) { // keystrokes would interleave with the pasted lines
-        if (e.type === "keydown" && e.key === "Escape") api.CancelPaste(this.id).catch(() => {});
+        // Esc twice stops it: a single Esc (vim habit) must not cut a config in half.
+        if (e.type === "keydown" && e.key === "Escape") {
+          if (performance.now() - (this.escAt || 0) < 1500) api.CancelPaste(this.id).catch(() => {});
+          else { this.escAt = performance.now(); toast("Noch einmal Esc bricht das Einfügen ab."); }
+        }
         return false;
       }
       // App shortcuts are handled by the document listener; the terminal must not get them.
@@ -328,13 +335,32 @@ export class Tab {
   send(d) {
     if (this.waiting) { this.waiting = ""; this.paintState(); }
     if (this.state !== "connected") return;
-    api.Write(this.id, d).catch(() => {});
     // Broadcast only what the user just typed: never a paste (a password from
     // the clipboard), never xterm's own answers to a device's queries
     // (cursor position, device attributes), which arrive without a key press.
-    if (this.pastingLocal || performance.now() - (this.keyAt || 0) > BROADCAST_KEY_MS) return;
-    if (TERM_REPLY.test(d)) return; // a device's query answered within the key window
-    const targets = this.mgr.broadcastTargets(this);
+    const typed = !this.pastingLocal && performance.now() - (this.keyAt || 0) <= BROADCAST_KEY_MS && !TERM_REPLY.test(d);
+    const targets = typed ? this.mgr.broadcastTargets(this) : [];
+    // Enter to several windows with a command that changes something on a
+    // prod device: ask first, the line stays typed until then.
+    if (targets.length && d.includes("\r") && !this.prodAsking) {
+      const sessions = [this, ...targets].map((t) => t.session).filter(Boolean);
+      const cmd = this.cursorLine().replace(/^[^#>$%]*[#>$%]\s*/, "");
+      if (sessions.some(isProd) && riskyLines(cmd).length) {
+        this.prodAsking = true;
+        confirmProd({ sessions, text: cmd, what: "Die Eingabe an alle Fenster" }).then((ok) => {
+          this.prodAsking = false;
+          this.focus();
+          if (!ok) { toast("Nicht gesendet – die Zeile steht noch da (Strg+U löscht sie)."); return; }
+          const now = this.mgr.broadcastTargets(this);
+          api.Write(this.id, d).catch(() => {});
+          for (const t of now) api.Write(t.id, d).catch(() => {});
+          if (now.length) this.mgr.bcWatch?.enter(this, now);
+        });
+        return;
+      }
+    }
+    if (this.prodAsking) return; // the question is open: no keys in the meantime
+    api.Write(this.id, d).catch(() => {});
     for (const t of targets) api.Write(t.id, d).catch(() => {});
     if (targets.length && d.includes("\r")) this.mgr.bcWatch?.enter(this, targets);
   }
@@ -389,6 +415,7 @@ export class Tab {
         : []),
       ...(this.protocol === "local" ? [] : [
         { label: "Running-Config sichern", disabled: this.state !== "connected" || this.pasting, action: () => this.saveRunningConfig() },
+        { label: "Befehl beobachten… (alle paar Sekunden, Änderungen markiert)", disabled: this.state !== "connected" || this.pasting || this.protocol === "rdp", action: () => openWatch(this) },
         { label: "Configs vergleichen…", action: () => openConfigDiff() },
       ]),
       "-",
@@ -535,6 +562,8 @@ export class Tab {
       if (!res || this.state !== "connected") return;
       ({ text, mode, delay, stopOnError } = res);
     }
+    if (!resume && !(await confirmProd({ sessions: [this.session], text, what: `Das Einfügen in „${this.title}“` }))) { this.focus(); return; }
+    if (this.state !== "connected") return;
     if (mode === "fast") { this.localPaste(text); return; }
     if (mode === "file") {
       toast("Befehle laufen, die Ausgabe kommt in eine Datei …");
@@ -619,6 +648,7 @@ export class Tab {
 
   onPasteProgress(p) {
     if (p.state === "running") { this.showPasteBar(p); return; }
+    attention(); // a long paste ended while easyTTY was in the background
     this.pasting = false;
     this.pasteBar.classList.remove("open");
     this.lastPaste = { ...p, at: new Date(), sent: this.pasteSent };

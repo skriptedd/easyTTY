@@ -66,6 +66,10 @@ func Parse(spec string) ([]Target, error) {
 
 func parseEntry(f string, have int, add func(Target) error) error {
 	bad := fmt.Errorf("„%s“ ist keine Adresse, kein Bereich, kein Netz und kein Name", f)
+	// fe80::1%12: the zone names a network card, which the ping cannot pick.
+	if strings.Contains(f, "%") {
+		return fmt.Errorf("„%s“: IPv6-Adressen mit Zone (%%…) gehen nicht, nimm eine globale Adresse", f)
+	}
 	switch {
 	case strings.Contains(f, "/"):
 		p, err := netip.ParsePrefix(f)
@@ -158,4 +162,10 @@ func addRange(start netip.Addr, to, f string, have int, add func(Target) error) 
 		}
 	}
 	return nil
+}
+
+// Count is how many addresses spec stands for (the dialog shows it before a start).
+func Count(spec string) (int, error) {
+	t, err := Parse(spec)
+	return len(t), err
 }

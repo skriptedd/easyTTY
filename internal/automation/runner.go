@@ -54,6 +54,13 @@ type Options struct {
 	AutoConfirm bool // answer "[confirm]"/"…]?" questions with Enter
 	// Transcript (optional) receives every byte the device sends.
 	Transcript io.Writer
+	// Vars fill the placeholders of the commands (see Expand); SaveConfig
+	// keeps each device's output as a config backup (Engine.SaveConfig).
+	Vars       map[string]string
+	SaveConfig bool
+	// Enable is the enable password: a device at a ">" prompt is put into
+	// privileged mode first ("" = never). Kept in memory only.
+	Enable string
 }
 
 // Step is the result of one command.
@@ -357,6 +364,14 @@ func RunCommands(ctx context.Context, rw io.ReadWriter, commands []string, opts 
 	res.Prompt = strings.TrimSpace(lastLine(text))
 	if r.prompt == nil {
 		r.prompt = promptFor(res.Prompt)
+	}
+	if r.opts.Enable != "" && needsEnable(res.Prompt) {
+		p, err := r.enable(ctx)
+		if err != nil {
+			res.Error = err.Error()
+			return res
+		}
+		res.Prompt = p
 	}
 	if isCisco(opts.Device, res.Prompt) {
 		for _, c := range []string{"terminal length 0", "terminal width 0"} {

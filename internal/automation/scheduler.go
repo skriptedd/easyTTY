@@ -22,6 +22,8 @@ type Target struct {
 	Name       string
 	Transcript io.WriteCloser // optional session log
 	LogPath    string
+	Host, User string // for the placeholders {{host}} and {{user}}
+	Enable     string // enable password of the session ("" = none)
 }
 
 // Opener connects to a saved session without any UI prompts.
@@ -36,6 +38,9 @@ type Engine struct {
 	Open     Opener
 	OnUpdate func(Run) // optional: progress for the UI
 	Now      func() time.Time
+	// SaveConfig stores a device's output as a config backup and says how
+	// many lines changed against the backup before (-1 = first one).
+	SaveConfig func(session string, res Result, at time.Time) (path string, changed int, err error)
 
 	mu      sync.Mutex
 	next    map[string]time.Time
@@ -95,13 +100,22 @@ func (e *Engine) ExecuteWith(ctx context.Context, key string, sessionIDs []strin
 		} else {
 			sr.Session, sr.LogPath = t.Name, t.LogPath
 			o := opts
+			o.Enable = t.Enable
 			if t.Transcript != nil {
 				o.Transcript = t.Transcript
 			}
-			sr.Result = RunCommands(ctx, t.Conn, commands, o, nil)
+			cmds, err := expandAll(commands, mergeVars(BuiltinVars(t.Name, t.Host, t.User, e.Now()), opts.Vars))
+			if err != nil {
+				sr.Result.Error = err.Error() // nothing half-filled reaches the device
+			} else {
+				sr.Result = RunCommands(ctx, t.Conn, cmds, o, nil)
+			}
 			t.Conn.Close()
 			if t.Transcript != nil {
 				t.Transcript.Close()
+			}
+			if err == nil && opts.SaveConfig && e.SaveConfig != nil {
+				e.saveBackup(&sr)
 			}
 		}
 		failed = failed || !sr.Result.OK()
@@ -120,6 +134,34 @@ func (e *Engine) ExecuteWith(ctx context.Context, key string, sessionIDs []strin
 	err := e.Store.SaveRun(run)
 	e.update(run.Summary())
 	return run, err
+}
+
+// expandAll fills the placeholders of every command.
+func expandAll(commands []string, vars map[string]string) ([]string, error) {
+	out := make([]string, len(commands))
+	for i, c := range commands {
+		x, err := Expand(c, vars)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = x
+	}
+	return out, nil
+}
+
+// saveBackup keeps a device's output as a config backup (only a complete run:
+// a half config would look like a big change next time).
+func (e *Engine) saveBackup(sr *SessionRun) {
+	if !sr.Result.OK() {
+		sr.BackupError = "nicht gesichert: der Lauf ist nicht sauber durchgelaufen"
+		return
+	}
+	path, changed, err := e.SaveConfig(sr.Session, sr.Result, e.Now())
+	if err != nil {
+		sr.BackupError = err.Error()
+		return
+	}
+	sr.Backup, sr.BackupChanged = path, changed
 }
 
 // RunTask executes a saved task now.

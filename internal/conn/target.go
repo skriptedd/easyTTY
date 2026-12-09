@@ -12,6 +12,8 @@ type Target struct {
 	User string `json:"user"`
 	Host string `json:"host"`
 	Port int    `json:"port"`
+	// Identity: the saved login data the user part named ("ops@sw1"), set by QuickConnect.
+	Identity string `json:"identity,omitempty"`
 }
 
 // ParseTarget parses "user@host:port" style input. Supports bracketed IPv6

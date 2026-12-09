@@ -50,6 +50,7 @@ type Session struct {
 	Auth        string `json:"auth"`
 	KeyPath     string `json:"keyPath"`
 	HasPassword bool   `json:"hasPassword"`
+	HasEnable   bool   `json:"hasEnable,omitempty"` // an enable password is stored (filled in for the UI)
 	SerialPort  string `json:"serialPort"`
 	Baud        int    `json:"baud"`
 	DataBits    int    `json:"dataBits"`

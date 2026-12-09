@@ -128,7 +128,8 @@ func (a *App) visibleOpener(client, key string) automation.Opener {
 			conn.Close()
 			return automation.Target{}, err
 		}
-		return automation.Target{Conn: conn, Name: s.Name}, nil
+		enable, _ := a.store.EnablePassword(s.ID)
+		return automation.Target{Conn: conn, Name: s.Name, Host: s.Host, User: s.User, Enable: enable}, nil
 	}
 }
 

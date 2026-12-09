@@ -253,6 +253,7 @@ func (s *tftpServer) receiveData(c *net.UDPConn, w *os.File, opts map[string]str
 		case opERROR:
 			return got, deviceError(strings.TrimRight(string(buf[4:n]), "\x00"))
 		case opDATA:
+			s.confirm(peer) // the device is real: its slot is safe from eviction
 		default:
 			continue
 		}

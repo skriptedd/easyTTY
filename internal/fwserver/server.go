@@ -442,6 +442,14 @@ func checkUploadDir(cfg Config) error {
 	if err != nil {
 		return err
 	}
+	// Compare where the folders really are: a junction or link must not
+	// smuggle the upload folder into the served one.
+	if r, err := filepath.EvalSymlinks(up); err == nil {
+		up = r
+	}
+	if r, err := filepath.EvalSymlinks(served); err == nil {
+		served = r
+	}
 	if rel, err := filepath.Rel(served, up); err == nil && !strings.HasPrefix(rel, "..") {
 		return errors.New("Der Upload-Ordner darf nicht im Firmware-Ordner liegen, sonst kann jeder im Netz die Configs lesen")
 	}

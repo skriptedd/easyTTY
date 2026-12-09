@@ -34,6 +34,22 @@ func (a *App) QuickConnect(tabID, target string, cols, rows int) (conn.Target, e
 		return conn.Target{}, err
 	}
 	s := store.Session{Name: t.Host, Protocol: store.ProtocolSSH, Host: t.Host, Port: t.Port, User: t.User, Auth: store.AuthAuto}
+	// "ops@sw1" with saved login data named "ops": its user, key and password.
+	pw := ""
+	if t.User != "" {
+		if n, p, ok, err := a.store.IdentityLogin(t.User); err == nil && ok {
+			t.Identity = n.Name
+			s.User, s.KeyPath, pw = n.User, n.KeyPath, p
+			t.User = n.User
+		}
+	}
+	a.mu.Lock()
+	if pw != "" {
+		a.quickPw[tabID] = pw
+	} else {
+		delete(a.quickPw, tabID)
+	}
+	a.mu.Unlock()
 	a.startDial(tabID, s.Normalize(), cols, rows)
 	return t, nil
 }
@@ -84,6 +100,9 @@ func (a *App) startDial(tabID string, s store.Session, cols, rows int) {
 		a.localTabs[tabID] = true
 	} else {
 		delete(a.localTabs, tabID)
+		if s.ID != "" {
+			delete(a.quickPw, tabID) // the tab now runs a saved session
+		}
 	}
 	a.mu.Unlock()
 
@@ -186,6 +205,10 @@ func (a *App) open(ctx context.Context, tabID string, s store.Session, cols, row
 			if pw, err = a.store.Password(s.ID); err != nil {
 				pw = "" // fall back to prompting
 			}
+		} else {
+			a.mu.Lock()
+			pw = a.quickPw[tabID] // a quick connect with saved login data
+			a.mu.Unlock()
 		}
 		typed := "" // password typed at the prompt; saved once the login worked
 		d := conn.Dialer{
@@ -300,6 +323,7 @@ func (a *App) CloseTab(tabID string) {
 	}
 	delete(a.tabMeta, tabID)
 	delete(a.localTabs, tabID)
+	delete(a.quickPw, tabID)
 	a.mu.Unlock()
 	_ = a.terms.Close(tabID)
 }

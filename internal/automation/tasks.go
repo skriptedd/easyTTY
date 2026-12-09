@@ -33,11 +33,17 @@ type Task struct {
 	Device      string   `json:"device"` // auto | cisco | other
 	StopOnError bool     `json:"stopOnError"`
 	AutoConfirm bool     `json:"autoConfirm"`
-	IdleTimeout int      `json:"idleTimeout"`          // s, 0 = 30
-	CreatedBy   string   `json:"createdBy,omitempty"`  // "" = by hand, otherwise e.g. "MCP: Claude"
-	ModifiedBy  string   `json:"modifiedBy,omitempty"` // who changed it last ("" = by hand)
-	Created     int64    `json:"created"`
-	Updated     int64    `json:"updated"`
+	IdleTimeout int      `json:"idleTimeout"` // s, 0 = 30
+	// Vars are the values of the task's own placeholders ({{vlan}} → "20");
+	// {{session}}, {{host}} … are filled per device.
+	Vars map[string]string `json:"vars,omitempty"`
+	// SaveConfig keeps the output of each device as a config backup and
+	// compares it with the one before (e.g. a nightly "show running-config").
+	SaveConfig bool   `json:"saveConfig,omitempty"`
+	CreatedBy  string `json:"createdBy,omitempty"`  // "" = by hand, otherwise e.g. "MCP: Claude"
+	ModifiedBy string `json:"modifiedBy,omitempty"` // who changed it last ("" = by hand)
+	Created    int64  `json:"created"`
+	Updated    int64  `json:"updated"`
 }
 
 // Validate checks and normalises a task.
@@ -63,6 +69,22 @@ func (t *Task) Validate() error {
 	if n > maxTaskCommands {
 		return fmt.Errorf("höchstens %d Befehle", maxTaskCommands)
 	}
+	// A task runs unattended: every placeholder of its own needs its value now.
+	vars := map[string]string{}
+	for _, name := range Placeholders(t.Commands) {
+		v := strings.TrimSpace(t.Vars[name])
+		if v == "" {
+			return fmt.Errorf("Platzhalter {{%s}} hat keinen Wert", name)
+		}
+		if strings.ContainsAny(v, "\r\n") || HasHiddenChars(v) {
+			return fmt.Errorf("Platzhalter {{%s}}: der Wert enthält Steuerzeichen", name)
+		}
+		vars[name] = v
+	}
+	t.Vars = nil
+	if len(vars) > 0 {
+		t.Vars = vars // values of placeholders no longer in the commands are dropped
+	}
 	switch t.Device {
 	case "":
 		t.Device = DeviceAuto
@@ -82,7 +104,7 @@ func (t *Task) Validate() error {
 // Options returns the runner options for this task.
 func (t Task) Options() Options {
 	return Options{Device: t.Device, StopOnError: t.StopOnError, AutoConfirm: t.AutoConfirm,
-		IdleTimeout: time.Duration(t.IdleTimeout) * time.Second}
+		IdleTimeout: time.Duration(t.IdleTimeout) * time.Second, Vars: t.Vars, SaveConfig: t.SaveConfig}
 }
 
 // Run states.
@@ -100,6 +122,11 @@ type SessionRun struct {
 	Session   string `json:"session"`
 	Result    Result `json:"result"`
 	LogPath   string `json:"logPath,omitempty"`
+	// With Task.SaveConfig: the backup file, how many lines changed against
+	// the backup before (-1 = the first backup of this device), or why none.
+	Backup        string `json:"backup,omitempty"`
+	BackupChanged int    `json:"backupChanged,omitempty"`
+	BackupError   string `json:"backupError,omitempty"`
 }
 
 // Run is one execution of a task (or of ad-hoc commands from MCP).

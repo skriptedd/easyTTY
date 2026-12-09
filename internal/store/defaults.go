@@ -198,6 +198,7 @@ func (s *Store) ConnectSession(id string) (Session, error) {
 	}
 	out := s.data.Sessions[i]
 	out.HasPassword = s.data.Secrets[id] != ""
+	out.HasEnable = s.data.Secrets[enableSecret(id)] != ""
 	out, _ = s.data.resolve(out)
 	return out, nil
 }

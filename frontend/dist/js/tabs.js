@@ -259,6 +259,7 @@ export class TabManager {
     const g = this.groupOf(tab);
     if (!g) return;
     g.slots[tab.slot] = null;
+    tab.bcOdd = ""; // "weicht ab" belongs to the view it left
     tab.setGroup(null);
     this.afterRemove(g);
   }

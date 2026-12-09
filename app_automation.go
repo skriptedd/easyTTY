@@ -33,6 +33,7 @@ func (a *App) startAutomation() {
 	}
 	e := automation.NewEngine(st, a.openHeadless)
 	e.OnUpdate = func(r automation.Run) { a.emit(EventTaskRun, r) }
+	e.SaveConfig = a.saveTaskBackup // tasks with "Ausgabe als Config sichern"
 	e.Start(a.ctx)
 	a.mu.Lock()
 	a.auto = e
@@ -107,7 +108,8 @@ func (a *App) openHeadless(ctx context.Context, sessionID string) (automation.Ta
 		conn.Close()
 		return automation.Target{}, err
 	}
-	t := automation.Target{Conn: conn, Name: s.Name}
+	enable, _ := a.store.EnablePassword(s.ID)
+	t := automation.Target{Conn: conn, Name: s.Name, Host: s.Host, User: s.User, Enable: enable}
 	if l, path := a.openLog(s); l != nil {
 		t.Transcript, t.LogPath = l, path
 	}

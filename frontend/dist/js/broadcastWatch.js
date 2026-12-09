@@ -3,7 +3,7 @@
 // the others do not (see broadcastCheck.js). The odd windows get marked;
 // typing then goes only to the active window until Alt+X resumes.
 import { toast } from "./ui.js";
-import { MAX_CHARS, MAX_MS, QUIET_MS, answerOf, verdict } from "./broadcastCheck.js";
+import { MAX_CHARS, MAX_MS, QUIET_MS, SLOW_MS, answerOf, atPrompt, verdict } from "./broadcastCheck.js";
 import { showBroadcastCompare } from "./broadcastCompare.js";
 
 const TICK_MS = 200;
@@ -19,18 +19,30 @@ export class BroadcastWatch {
   enter(src, targets) {
     const g = this.mgr.groupOf(src);
     if (!g) return;
-    this.finish(g); // a quick second Enter: judge the first one with what came so far
-    if (src.term?.buffer.active.type === "alternate") return; // vim, top, less: nothing to compare
-    const panes = [src, ...targets].map((tab) => ({
+    // A second Enter before the answers are complete: the late answers of the
+    // first command would land in the check of the second. Judge neither.
+    if (g.check) { this.drop(g); return; }
+    // vim, top, less: a full-screen program redraws, nothing to compare.
+    const plain = (t) => t.term?.buffer.active.type !== "alternate";
+    if (!plain(src)) return;
+    const panes = [src, ...targets.filter(plain)].map((tab) => ({
       tab, title: tab.title, command: tab.cursorLine(), raw: "", last: 0, decoder: new TextDecoder("utf-8"),
     }));
     const check = { started: performance.now(), panes };
     check.timer = setInterval(() => {
       const now = performance.now();
-      const quiet = panes.every((p) => p.last) && now - Math.max(...panes.map((p) => p.last)) > QUIET_MS;
-      if (quiet || now - check.started > MAX_MS) this.finish(g);
+      // Done when every window is back at its prompt (or has been silent a long
+      // time): a device still looking up a name must not count as "no error".
+      const done = (p) => p.last && (now - p.last > SLOW_MS || (now - p.last > QUIET_MS && atPrompt(p.raw)));
+      if (panes.every(done) || now - check.started > MAX_MS) this.finish(g);
     }, TICK_MS);
     g.check = check;
+  }
+
+  /** Forgets the running check of view g without judging it. */
+  drop(g) {
+    if (g?.check) clearInterval(g.check.timer);
+    if (g) g.check = null;
   }
 
   /** Output of a tab: part of the answers while its view is being checked. */
@@ -47,9 +59,10 @@ export class BroadcastWatch {
     if (!check) return;
     clearInterval(check.timer);
     g.check = null;
-    const panes = check.panes.filter((p) => this.mgr.tabs.includes(p.tab))
+    // Only windows still in this view: one closed or moved away meanwhile is not judged.
+    const panes = check.panes.filter((p) => this.mgr.tabs.includes(p.tab) && p.tab.groupId === g.id)
       .map((p) => ({ tab: p.tab, title: p.title, command: p.command, ...answerOf(p.raw) }));
-    g.lastCheck = panes;
+    g.lastCheck = panes.map(({ tab, ...answer }) => answer); // no tab kept alive for the compare view
     const odd = g.broadcast && !g.bcPaused ? verdict(panes) : null;
     if (!odd) return;
     g.bcPaused = true;
@@ -77,19 +90,29 @@ export class BroadcastWatch {
     this.clearMarks(g);
   }
 
+  /** Input to all is off for view g (button in the compare view): not resumed. */
+  stop(g) {
+    if (!g) return;
+    g.broadcast = false;
+    this.reset(g);
+    this.mgr.arrange();
+    toast("Eingabe wieder nur ins aktive Fenster.", "ok");
+  }
+
   clearMarks(g) {
     g.bcPaused = false;
-    for (const t of this.mgr.tabs) if (t.groupId === g.id) t.bcOdd = "";
+    // Also windows that left the view: their "weicht ab" mark must not stay.
+    for (const t of this.mgr.tabs) if (t.groupId === g.id || (t.bcOdd && !t.groupId)) t.bcOdd = "";
   }
 
   /** The answers of the last input to all, side by side. */
   compare(g) {
     if (!g?.lastCheck?.length) { toast("Noch keine Eingabe an alle zum Vergleichen."); return; }
-    const anyTab = this.mgr.tabs.find((t) => t.groupId === g.id);
+    // "Eingabe an alle aus" really switches it off: toggleBroadcast would resume a paused one.
     showBroadcastCompare(g.lastCheck, {
       paused: !!g.bcPaused,
       resume: () => this.resume(g),
-      stop: () => { if (g.broadcast) this.mgr.toggleBroadcast(anyTab); },
+      stop: () => this.stop(g),
     });
   }
 }

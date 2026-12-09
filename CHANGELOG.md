@@ -1,6 +1,31 @@
 # Änderungen
 
-## Unveröffentlicht
+## 0.3.19 (2026-12-09)
+
+### Neu
+
+- Ping-Pool: zeigt schon beim Tippen, wie viele Adressen die Eingabe ergibt (oder was daran
+  falsch ist).
+- Platzhalter in Schnipseln und Aufgaben: `{{vlan}}` fragt easyTTY einmal ab (Schnipsel) oder
+  nimmt den in der Aufgabe gespeicherten Wert; `{{session}}`, `{{host}}`, `{{user}}`, `{{date}}`
+  und `{{time}}` füllt es pro Gerät selbst. Ohne Wert geht nichts raus.
+- Aufgaben als Config-Backup: „Ausgabe als Config sichern“ legt die Ausgabe jedes Geräts im
+  Config-Ordner ab und vergleicht sie mit der letzten Sicherung. Im Ergebnis steht „unverändert“
+  oder „4 Zeilen geändert“ mit „Vergleichen“.
+- Enable-Passwort pro Session: Zeigt das Gerät nach dem Login „>“, senden Tab, Startbefehl,
+  Aufgaben und KI-Läufe „enable“ und das Passwort. Verschlüsselt gespeichert, nie geteilt.
+- Produktions-Schutz: Sessions mit dem Tag `prod` fragen nach, bevor Befehle wie `conf t`,
+  `write`, `reload`, `no …` oder `delete` per Einfügen, Schnipsel, Aufgabe oder Eingabe an alle
+  zu ihnen gehen. Enter bestätigt die Frage nicht. Tippen in einem einzelnen Tab bleibt frei.
+- SSH-Config importieren (Rechtsklick auf „Alle Sessions“): jeder Host aus `~/.ssh/config` mit
+  HostName, User, Port und Schlüssel; ProxyJump auf einen Host derselben Datei wird zum
+  Sprung-Host.
+- Quick Connect mit Anmeldedaten: `ops@sw1` nimmt Benutzer, Passwort und Schlüssel der
+  gespeicherten Anmeldedaten „ops“.
+- Befehl beobachten (Rechtsklick auf den Tab): führt z. B. `show interfaces status` alle paar
+  Sekunden aus und markiert die geänderten Zeilen.
+- Wird im Hintergrund etwas Langes fertig (Einfügen, Aufgabe, Firmware-Übertragung, ein Gerät
+  im Ping-Pool kommt oder geht), blinkt easyTTY in der Taskleiste.
 
 ### Verbessert
 
@@ -8,7 +33,39 @@
   (`255.255.255.224`) oder eine Wildcard (`0.0.0.31`) allein. Er zeigt dann Maske, Wildcard,
   Anzahl, Schrittweite (`32 im 4. Oktett`, `8 Netze pro /24`) und wo die Netze beginnen
   (0, 32, 64 …). Bei leerem Feld steht eine Tabelle /8 bis /32 da, ein Klick übernimmt die Zeile.
+- Ein laufendes Einfügen bricht erst bei zweimal Esc ab (ein einzelnes Esc aus Gewohnheit
+  schnitt sonst eine Config mittendrin ab). Strg+Enter steht jetzt an den Knöpfen und in der
+  Kürzel-Übersicht.
 
+### Behoben
+
+- Ping-Pool: Auf einem deutschen Windows zeigte ein geschlossener Port „keine Antwort“ statt
+  „zu“ (die Fehlermeldung lautet dort „verweigerte“, nicht „refused“).
+- Eingabe an alle: „Eingabe an alle aus“ im Vergleichsfenster schaltete sie nach einem Halt
+  wieder ein statt aus. Jetzt ist sie wirklich aus.
+- Eingabe an alle hielt fälschlich an, wenn ein Gerät langsamer antwortet (Namensauflösung,
+  AAA): Eine Antwort gilt erst als fertig, wenn der Prompt zurück ist oder das Fenster 3 s
+  schweigt. Fehlerwörter zählen nur in den ersten Zeilen einer Antwort, nicht tief in einer
+  Ausgabe; scheitern alle Fenster auf dieselbe Art („could not resolve host sw1/sw2“), hält
+  nichts an. Fenster mit vim/less/top werden nicht verglichen, ein zweites Enter vor der
+  Antwort verwirft den Vergleich, und ein Fenster, das die Ansicht verlässt, verliert sein
+  „weicht ab“.
+- Break: Alt+R oder Strg+Pause gedrückt halten sendet einen Break, nicht einen pro
+  Tastenwiederholung. Ein SSH-Server, der auf das Break nicht antwortet, hält den Knopf nicht
+  mehr fest (nach 5 s Fehlermeldung).
+- Ping-Pool: „alle 5 s“ zählt ab dem Start einer Runde; vorher kam die Dauer der Runde dazu
+  (bei vielen toten Adressen ein Vielfaches). Namen werden jede Runde neu aufgelöst, ein Gerät
+  mit neuer Adresse wird dort gepingt. DNS-Namen der Antwortenden bremsen die Runde nicht
+  mehr. Die Sammelmeldung zählt alle Änderungen, nicht nur die ersten 50. IPv6-Adressen mit
+  Zone (fe80::1%12) werden mit klarer Meldung abgelehnt statt jede Runde zu scheitern.
+- Firmware-Server: Gefälschte TFTP-Anfragen ohne Antwort können die 16 Plätze nicht mehr
+  blockieren, der älteste unbeantwortete macht einem neuen Gerät Platz. Ein Upload-Ordner,
+  der über eine Verknüpfung im Firmware-Ordner liegt, wird abgelehnt wie ein direkter.
+- SFTP: Ein hochgeladener Ordner, der eine Verknüpfung (Junction) ist, wurde still
+  übersprungen.
+- KI/MCP: Per MCP gespeicherte Aufgaben beantworten `[confirm]`-Fragen (erase, reload) nur
+  noch, wenn der Client das ausdrücklich verlangt. Die MCP-Brücke folgt keinen Umleitungen
+  mit ihrem Zugangsschlüssel.
 ## 0.3.18 (2026-12-08)
 
 ### Neu

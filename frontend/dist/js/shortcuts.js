@@ -25,6 +25,8 @@ export const SHORTCUTS = [
     [["Alt", "B"], "SFTP öffnen, hineinspringen, schließen"],
     [["Alt", "0"], "Von überall ins Terminal"],
     [["Esc"], "Aus Baum oder SFTP zurück ins Terminal"],
+    [["Strg", "Enter"], "In Dialogen: Speichern & verbinden, Ping starten, Werte übernehmen"],
+    [["Esc", "Esc"], "Laufendes Einfügen abbrechen (zweimal kurz hintereinander)"],
   ]],
   ["Terminal", [
     [["Alt", "C"], "Kopieren (Markieren kopiert auch automatisch)"],

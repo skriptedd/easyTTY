@@ -147,6 +147,7 @@ func (s *Store) Tree() Tree {
 	}
 	for _, x := range s.data.Sessions {
 		x.HasPassword = s.data.Secrets[x.ID] != ""
+		x.HasEnable = s.data.Secrets[enableSecret(x.ID)] != ""
 		t.Sessions = append(t.Sessions, x)
 	}
 	for i, f := range t.Folders {
@@ -170,6 +171,7 @@ func (s *Store) Session(id string) (Session, error) {
 	}
 	out := s.data.Sessions[i]
 	out.HasPassword = s.data.Secrets[id] != ""
+	out.HasEnable = s.data.Secrets[enableSecret(id)] != ""
 	return out, nil
 }
 
@@ -264,6 +266,7 @@ func dropSessions(next *snapshot, ids []string) {
 	for _, id := range ids {
 		gone[id] = true
 		delete(next.Secrets, id)
+		delete(next.Secrets, enableSecret(id))
 	}
 	kept := next.Sessions[:0:0]
 	for _, x := range next.Sessions {
@@ -655,7 +658,7 @@ func (s snapshot) neededVersion() int {
 		}
 	}
 	for k := range s.Secrets {
-		if strings.HasPrefix(k, "folder:") {
+		if strings.HasPrefix(k, "folder:") || strings.HasPrefix(k, "enable:") {
 			return 2
 		}
 	}

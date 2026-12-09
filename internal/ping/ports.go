@@ -68,7 +68,16 @@ func probeTCP(ctx context.Context, ap netip.AddrPort, timeout time.Duration) (st
 	return PortSilent, took
 }
 
-// refused: the host sent a reset. Windows words it "actively refused".
+// wsaeConnRefused is WSAECONNREFUSED: Windows' own number for a reset, which
+// syscall.ECONNREFUSED does not match there.
+const wsaeConnRefused syscall.Errno = 10061
+
+// refused: the host sent a reset. Decided by the error number, not the text:
+// a German Windows says "… die Verbindung verweigerte", not "refused".
 func refused(err error) bool {
+	var errno syscall.Errno
+	if errors.As(err, &errno) && (errno == syscall.ECONNREFUSED || errno == wsaeConnRefused) {
+		return true
+	}
 	return errors.Is(err, syscall.ECONNREFUSED) || strings.Contains(strings.ToLower(err.Error()), "refused")
 }

@@ -21,7 +21,8 @@ const (
 // telnet) waits longer, for a manual login.
 func (a *App) runStartCommand(tabID string, s store.Session, strict bool, c terminal.Conn) {
 	text := strings.TrimSpace(s.StartCommand)
-	if text == "" || !a.stillOn(tabID, c) {
+	enable, _ := a.store.EnablePassword(s.ID)
+	if (text == "" && enable == "") || !a.stillOn(tabID, c) {
 		return
 	}
 	wait := promptWaitSSH
@@ -29,8 +30,9 @@ func (a *App) runStartCommand(tabID string, s store.Session, strict bool, c term
 		wait = promptWaitLogin
 	}
 	// Only at a real prompt: never into a menu, a pager, a password question
-	// or a tab an automation or login is driving right now.
-	if !a.awaitPrompt(tabID, wait, c) {
+	// or a tab an automation or login is driving right now. A ">" prompt gets
+	// "enable" first when an enable password is stored.
+	if !a.awaitPrompt(tabID, wait, c, enable, s.Name) || text == "" {
 		return
 	}
 	// Someone else (an AI run, a task, a reconnect) may have taken the tab meanwhile: then not.
@@ -49,7 +51,7 @@ func (a *App) runStartCommand(tabID string, s store.Session, strict bool, c term
 
 // awaitPrompt watches the tab's output for a CLI prompt; after a quiet start
 // it sends one Enter, since the prompt may have come before the watch began.
-func (a *App) awaitPrompt(tabID string, wait time.Duration, c terminal.Conn) bool {
+func (a *App) awaitPrompt(tabID string, wait time.Duration, c terminal.Conn, enable, name string) bool {
 	stream, err := a.terms.Tap(tabID)
 	if err != nil {
 		return false // an automation or login drives the tab right now
@@ -82,9 +84,18 @@ func (a *App) awaitPrompt(tabID string, wait time.Duration, c terminal.Conn) boo
 			if len(seen) > 4096 {
 				seen = seen[len(seen)-4096:]
 			}
-			if atPrompt(automation.CleanText(seen)) {
-				return true
+			text := automation.CleanText(seen)
+			if !atPrompt(text) {
+				continue
 			}
+			if enable != "" && userExecPrompt.MatchString(lastLine(text)) {
+				if err := enterEnable(ctx, rw, enable); err != nil {
+					a.emit(terminal.EventNotify, terminal.Notice{Kind: "err", Message: name + ": " + err.Error()})
+					return false // no start command at an unprivileged or unknown prompt
+				}
+				a.emit(terminal.EventNotify, terminal.Notice{Kind: "ok", Message: name + ": Enable-Modus aktiv"})
+			}
+			return true
 		}
 	}
 }

@@ -22,7 +22,7 @@ MCP-Werkzeug hier steht.
 | Methode | Argumente | Ergebnis | Hinweis |
 |---|---|---|---|
 | `Connect` | `tabID, sessionID: string, cols, rows: int` | `error` | Ergebnis kommt als `term:state` |
-| `QuickConnect` | `tabID, target: string, cols, rows: int` | `conn.Target, error` | Liest `user@host:port`, speichert nichts |
+| `QuickConnect` | `tabID, target: string, cols, rows: int` | `conn.Target, error` | Liest `user@host:port`, speichert nichts. Ist der Teil vor dem `@` der Name gespeicherter Anmeldedaten (`ops@sw1`), gelten deren Benutzer, Schlüssel und Passwort (nur im Speicher); `conn.Target.identity` nennt sie dann |
 | `OpenLocalShell` | `tabID, shell: string, cols, rows: int` | `error` | Shell auf diesem PC in einer Windows-Pseudo-Konsole: `powershell` (Standard), `pwsh` oder `cmd`, Startordner ist das Benutzerverzeichnis. Speichert nichts. Lokale Tabs sind für KI-Zugriff und Aufgaben gesperrt |
 | `CloseTab` | `tabID: string` | – | Bricht Verbindungsaufbau und Einfügen ab |
 | `Write` | `tabID, data: string` | `error` | Tastatureingabe |
@@ -46,6 +46,7 @@ MCP-Werkzeug hier steht.
 |---|---|---|---|
 | `GetTree` | – | `store.Tree` | Enthält nie Geheimnisse |
 | `SaveSession` | `s: store.Session, password: *string` | `store.Session, error` | `null` = unverändert, `""` = entfernen, sonst verschlüsselt speichern |
+| `SetEnablePassword` | `id, password` | `error` | Enable-Passwort einer Session (verschlüsselt, `""` = entfernen). Zeigt das Gerät nach dem Login `>`, senden Tab, Aufgaben und KI-Läufe `enable` und dieses Passwort. `store.Session.hasEnable` sagt, ob eins gespeichert ist |
 | `DeleteSession` | `id: string` | `error` | |
 | `DeleteSessions` | `ids: string[]` | `error` | Alles oder nichts |
 | `DuplicateSession` | `id: string` | `store.Session, error` | Ohne Passwort |
@@ -84,6 +85,7 @@ MCP-Werkzeug hier steht.
 | Methode | Argumente | Ergebnis | Hinweis |
 |---|---|---|---|
 | `ImportPutty` | – | `ImportResult, error` | Ordner „PuTTY Import“ |
+| `ImportSSHConfig` | `path` ("" = `~/.ssh/config`) | `SSHConfigResult, error` | Ordner „SSH-Config Import“: je `Host`-Alias eine SSH-Session (HostName, User, Port, IdentityFile, ServerAliveInterval); `ProxyJump` auf einen Host derselben Datei wird zum Sprung-Host. Platzhalter-Hosts, `Match` und `Include` werden nicht übernommen. `{imported, skipped, notFound, path, linked, notes[]}` |
 | `ImportSecureCRT` | `from: string` | `SecureCRTResult, error` | `""` sucht selbst, `"dir"`, `"xml"` |
 | `ExportShare` | `folderIDs, sessionIDs: string[], all, withSettings: bool` | `string, error` | Pfad, `""` bei Abbruch |
 | `PickShare` | – | `*SharePreview, error` | `null` bei Abbruch |
@@ -160,6 +162,8 @@ MCP-Werkzeug hier steht.
 | `PingState` | – | `PingState` | Letzter oder laufender Lauf (`ping.State`) plus `networks[{cidr, interface, ip}]`: die IPv4-Netze dieses PCs, höchstens /24 |
 | `PingStart` | `cfg: ping.Config` | `ping.State, error` | `{spec, timeoutMs (200–5000, 0 = 1000), intervalSec (0 = eine Runde, sonst 2–3600), names, ports (TCP, höchstens 8)}`. `spec`: IPs, Bereiche (`10.0.0.1-50`, `10.0.0.1-10.0.1.20`), Netze (`10.0.0.0/24` ohne Netz- und Broadcast-Adresse, IPv6 höchstens /120), `10.0.0.*` und Namen, getrennt durch Leerzeichen, Komma, Semikolon oder Zeilen. Höchstens 4096 Adressen. Ersetzt einen laufenden Pool. 64 Pings gleichzeitig, unter Windows über `IcmpSendEcho` (keine Admin-Rechte nötig). Fortschritt per `ping:update` |
 | `PingStop` | – | – | Wartet höchstens eine Ping-Wartezeit |
+| `PingPreview` | `spec` | `int, error` | Wie viele Adressen `spec` ergibt, ohne zu pingen (Vorschau im Dialog), oder was daran falsch ist |
+| `SubnetInfo` | `input, split` | `ping.SubnetInfo, error` | Subnetz-Rechner: `input` wie `10.0.0.5/22`, `10.0.0.5 255.255.252.0`, Wildcard-Maske oder IPv6-Präfix. Liefert `{version, address, prefix, cidr, network, broadcast, netmask, wildcard, first, last, hosts, addresses, kind, split, subnets[], subnetsTotal}`; Zahlen als Text (IPv6). `split` > 0: die Teilnetze dieser Länge, höchstens 256 aufgelistet |
 
 
 | Methode | Argumente | Ergebnis | Hinweis |
@@ -168,6 +172,8 @@ MCP-Werkzeug hier steht.
 | `PickConfigDir` | – | `string, error` | Ordnerdialog, speichert die Wahl in den Einstellungen |
 | `OpenConfigDir` | – | `error` | Explorer |
 | `RunSnippetToFile` | `tabID, name, text: string` | `string[], error` | Führt die Befehle im offenen Tab nacheinander aus und speichert Befehl und Ausgabe als `<Tab>_<Name>_<Datum>_<Zeit>.txt` im Unterordner `Ausgaben` des Config-Ordners. Mit `outputSplit` eine Datei pro Befehl (`<Tab>_<Befehl>_…`). Ergebnis: Pfade |
+| `RunInTab` | `tabID, command: string` | `string, error` | Ein Befehl im offenen Tab (läuft dort sichtbar mit), Ergebnis ist seine Ausgabe. Für „Befehl beobachten“, das ihn alle paar Sekunden wiederholt und geänderte Zeilen markiert. Kein Zeilenumbruch erlaubt |
+| `Attention` | – | – | Lässt den Taskleisten-Knopf blinken, bis easyTTY wieder vorne ist (nur Windows). Das Frontend ruft es, wenn im Hintergrund etwas Langes fertig wird |
 | `ConfigFiles` | – | `ConfigFile[], error` | Dateien im Config-Ordner und in `Ausgaben`, neueste zuerst, höchstens 500: `{name, path, size, modTime, device}` |
 | `DiffConfigs` | `oldPath, newPath: string, ignoreVolatile: bool` | `{lines[{kind (" "/"-"/"+"), text, oldNo?, newNo?}], removed, added}, error` | Zeilenvergleich zweier Dateien im Config-Ordner (je höchstens 5 MB). `ignoreVolatile` lässt Zeitstempel-Zeilen weg |
 | `DefaultHighlights` | – | `store.Highlight[]` | Standard-Hervorhebungen (IP, MAC, Fehler, OK) |
@@ -266,7 +272,7 @@ MCP-Werkzeug hier steht.
 | `update:progress` | Prozent des Downloads (0–100) |
 | `rdp:key` | `{id, state: "key", message}`; `w e f s k t 0-9 ArrowLeft ArrowUp ArrowRight ArrowDown` |
 | `fw:event` | `{time, proto, client, file, state (läuft/fertig/abgebrochen/fehler/abgelehnt/info), done, total, detail, md5?, upload?}`; `upload`: das Gerät hat die Datei geschickt, `detail` nennt dann den gespeicherten Namen |
-| `ping:update` | `{run, round, running, roundDone, up, down, hosts[], changes?[{target, ip, name, alive}]}`. `hosts`: nur die seit dem letzten Update geänderten, je `{index, target, ip, name, pinged, alive, rttMs, ttl, status, sent, received, since, ports?[{port, state (offen/zu/keine Antwort)}], noPing?}`; `noPing`: kein Ping, aber ein Port offen, zählt als erreichbar; höchstens alle 250 ms und am Rundenende. `changes`: Geräte, die seit der vorigen Runde gekommen oder gegangen sind (höchstens 50) |
+| `ping:update` | `{run, round, running, roundDone, up, down, hosts[], changes?[{target, ip, name, alive}], cameUp?, wentDown?}` (`cameUp`/`wentDown`: alle Wechsel, auch über die 50 hinaus). `hosts`: nur die seit dem letzten Update geänderten, je `{index, target, ip, name, pinged, alive, rttMs, ttl, status, sent, received, since, ports?[{port, state (offen/zu/keine Antwort)}], noPing?}`; `noPing`: kein Ping, aber ein Port offen, zählt als erreichbar; höchstens alle 250 ms und am Rundenende. `changes`: Geräte, die seit der vorigen Runde gekommen oder gegangen sind (höchstens 50) |
 | `task:run` | `automation.Run`, meist ohne Befehlsausgabe |
 | `mcp:approve` | `{id, client, action, target, detail, grantable, timeout}` |
 | `mcp:approve:cancel` | Anfrage-ID |

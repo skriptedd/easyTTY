@@ -75,6 +75,7 @@ type App struct {
 	logFiles map[string]bool   // session logs written this run (FileList, OpenFile)
 	// localTabs are shells on this PC: never visible to MCP or automation.
 	localTabs map[string]bool
+	quickPw   map[string]string // tab → password of the login data a quick connect named ("ops@sw1"), memory only
 }
 
 type promptAnswer struct {
@@ -106,6 +107,7 @@ func NewApp() *App {
 		mcpRuns:    make(chan struct{}, maxMcpConcurrent),
 		aiTabs:     map[string]string{},
 		localTabs:  map[string]bool{},
+		quickPw:    map[string]string{},
 	}
 	a.gate = approval.NewGate(approvalUI{a}, fsutil.NewID)
 	return a

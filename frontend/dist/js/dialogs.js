@@ -208,6 +208,14 @@ export async function editSession(initial, folders, sessions = [], identities = 
   // Start command: typed once the device shows its prompt (SSH, serial, telnet).
   const startCommand = h("textarea", { rows: 2, spellcheck: "false", placeholder: "z. B. terminal length 0  (eine Zeile pro Befehl)" }, s.startCommand || "");
   const startRow = field("Startbefehl – nach dem Login, sobald der Prompt da ist (Zeile für Zeile, hält bei abgelehnter Zeile an)", startCommand, "full");
+  // Privileged mode: a device that logs in at "sw1>" gets "enable" and this password.
+  const enablePw = h("input", { type: "password", autocomplete: "new-password",
+    placeholder: s.hasEnable ? "gespeichert – leer lassen zum Behalten" : "optional – für Geräte, die nach dem Login „>“ zeigen" });
+  const clearEnable = h("input", { type: "checkbox" });
+  const enableRow = h("div", { class: "grid full" },
+    field("Enable-Passwort (erhöhte Rechte)", enablePw),
+    s.hasEnable ? h("label", { class: "check" }, clearEnable, "Gespeichertes Enable-Passwort entfernen") : h("span"),
+    h("div", { class: "full hint" }, "Zeigt das Gerät nach dem Login „>“, sendet easyTTY „enable“ und dieses Passwort – im Tab, in Aufgaben und bei KI-Läufen. Verschlüsselt gespeichert, wird nie geteilt."));
   const rdpBox = h("div", { class: "grid full" },
     field("Host", rdpHost), field("Port", rdpPort),
     field("Benutzer", rdpUser), field("Passwort", rdpPw),
@@ -272,6 +280,7 @@ export async function editSession(initial, folders, sessions = [], identities = 
     localBox.style.display = protocol === "local" ? "" : "none";
     telnetBox.style.display = protocol === "telnet" ? "" : "none";
     startRow.style.display = ["ssh", "serial", "telnet"].includes(protocol) ? "" : "none";
+    enableRow.style.display = ["ssh", "serial", "telnet"].includes(protocol) ? "" : "none";
     logRow.style.display = protocol === "rdp" ? "none" : "";
     sshBox.querySelector(".key-row").style.display = auth.value === "key" ? "" : "none";
     group.refresh();
@@ -351,6 +360,9 @@ export async function editSession(initial, folders, sessions = [], identities = 
     const save = async (connect) => {
       try {
         const saved = await api.SaveSession(collect(), pwArg());
+        const device = ["ssh", "serial", "telnet"].includes(protocol);
+        if (device && enablePw.value) await api.SetEnablePassword(saved.id, enablePw.value);
+        else if ((s.hasEnable && clearEnable.checked) || (s.hasEnable && !device)) await api.SetEnablePassword(saved.id, "");
         close({ session: saved, connect });
       } catch (e) {
         toast(errMsg(e), "err");
@@ -363,7 +375,7 @@ export async function editSession(initial, folders, sessions = [], identities = 
       body: h("div", { class: "grid" },
         h("label", { class: "field" }, h("span", {}, "Name"), name, nameHint), field("Ordner", folder),
         h("div", { class: "field full" }, h("span", {}, "Protokoll"), seg),
-        identityRow, sshBox, serialBox, telnetBox, rdpBox, localBox, startRow, inheritRow,
+        identityRow, sshBox, serialBox, telnetBox, rdpBox, localBox, startRow, enableRow, inheritRow,
         logRow,
         field("Gerätetyp (Icon im Baum – die Farbe kommt vom Protokoll)", group.el, "full"),
         field("Tags (mit Komma getrennt – filtern den Baum über alle Ordner)", tags.el, "full"),
@@ -372,7 +384,7 @@ export async function editSession(initial, folders, sessions = [], identities = 
       foot: [
         h("button", { class: "btn", onclick: () => close(null) }, "Abbrechen"),
         h("button", { class: "btn", onclick: () => save(false) }, "Speichern"),
-        h("button", { class: "btn primary", onclick: () => save(true) }, "Speichern & verbinden"),
+        h("button", { class: "btn primary", title: "Strg+Enter", onclick: () => save(true) }, "Speichern & verbinden"),
       ],
       onKey: (e) => { if (e.key === "Enter" && e.ctrlKey) { e.preventDefault(); save(true); } },
     };

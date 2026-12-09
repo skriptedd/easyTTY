@@ -152,8 +152,14 @@ func TestToolsInMemory(t *testing.T) {
 	}
 	call(t, cs, "save_task", map[string]any{"name": "Nacht", "sessions": []string{"s1"}, "commands": "show run",
 		"schedule": map[string]any{"kind": "daily", "at": "02:00"}})
-	if !fb.saved.Enabled || !fb.saved.StopOnError || !fb.saved.AutoConfirm || fb.saved.Schedule.At != "02:00" {
+	// An unattended task does not answer [confirm] (erase, reload) unless asked to.
+	if !fb.saved.Enabled || !fb.saved.StopOnError || fb.saved.AutoConfirm || fb.saved.Schedule.At != "02:00" {
 		t.Errorf("save_task defaults: %+v", fb.saved)
+	}
+	call(t, cs, "save_task", map[string]any{"name": "Nacht", "sessions": []string{"s1"}, "commands": "show run",
+		"schedule": map[string]any{"kind": "daily", "at": "02:00"}, "autoConfirm": true})
+	if !fb.saved.AutoConfirm {
+		t.Error("autoConfirm asked for explicitly must be kept")
 	}
 	if fb.clients[0] != "Claude Code" {
 		t.Errorf("client name %v", fb.clients)

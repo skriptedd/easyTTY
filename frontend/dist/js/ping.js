@@ -4,6 +4,7 @@
 import { api, clipboard, errMsg, events } from "./api.js";
 import { contextMenu, h, modal, store, toast } from "./ui.js";
 import { parsePorts } from "./pingPorts.js";
+import { attention } from "./attention.js";
 
 const CFG_KEY = "easytty.ping";
 const DEFAULTS = { spec: "", timeoutMs: 1000, repeat: false, intervalSec: 5, names: false, ports: "" };
@@ -27,7 +28,7 @@ export function initPing(running, appHooks) {
     if (state && u.run === state.run) apply(u);
     onRunning(u.running);
     if (onUpdate) onUpdate(u);
-    else announce(u.changes || []);
+    else announce(u.changes || [], u.cameUp || 0, u.wentDown || 0);
   });
 }
 
@@ -39,11 +40,14 @@ function apply(u) {
 const hostLabel = (x) => (x.name || x.ip) && x.target !== (x.name || x.ip) ? `${x.target} (${x.name || x.ip})` : x.target;
 
 /** While the dialog is closed, a repeated run reports devices that come and go. */
-function announce(changes) {
+function announce(changes, cameUp = 0, wentDown = 0) {
   if (!changes.length) return;
-  if (changes.length > MAX_TOASTS) {
-    const up = changes.filter((c) => c.alive).length;
-    toast(`Ping-Pool: ${up} wieder erreichbar, ${changes.length - up} ohne Antwort.`, "info", 8000,
+  attention();
+  // The list holds at most 50 hosts; the counts come complete from the backend.
+  if (cameUp + wentDown > MAX_TOASTS || changes.length > MAX_TOASTS) {
+    const up = cameUp || changes.filter((c) => c.alive).length;
+    const down = wentDown || changes.length - up;
+    toast(`Ping-Pool: ${up} wieder erreichbar, ${down} ohne Antwort.`, "info", 8000,
       [{ label: "Anzeigen", close: true, action: () => openPing() }]);
     return;
   }
@@ -142,6 +146,28 @@ export async function openPing(preset = null) {
   const list = h("div", { class: "ping-list" });
   const configEls = [spec, timeout, repeat, interval, names, portsIn, ...portPicks];
   let rows = []; // row elements by host index
+
+  // Before a start: how many addresses the input stands for, or what is wrong with it.
+  const preview = h("div", { class: "ping-preview hint" });
+  let previewSeq = 0;
+  let previewTimer = 0;
+  const showPreview = async () => {
+    const mine = ++previewSeq;
+    const text = spec.value.trim();
+    if (!text) { preview.replaceChildren(); return; }
+    try {
+      const n = await api.PingPreview(text);
+      if (mine !== previewSeq) return;
+      preview.className = "ping-preview hint";
+      preview.textContent = `ergibt ${n.toLocaleString("de-DE")} Adresse${n === 1 ? "" : "n"}`;
+    } catch (e) {
+      if (mine !== previewSeq) return;
+      preview.className = "ping-preview hint bad";
+      preview.textContent = errMsg(e);
+    }
+  };
+  spec.addEventListener("input", () => { clearTimeout(previewTimer); previewTimer = setTimeout(showPreview, 250); });
+  showPreview();
 
   const nets = (info.networks || []).map((n) => h("button", {
     class: "chip", type: "button", title: `${n.interface}, dieser PC: ${n.ip}`,
@@ -310,7 +336,7 @@ export async function openPing(preset = null) {
       wide: true,
       onKey: (e) => { if (e.key === "Enter" && e.ctrlKey && !running()) { e.preventDefault(); toggle(); } },
       body: h("div", { class: "grid ping" },
-        h("label", { class: "field full" }, h("span", {}, "Adressen"), spec,
+        h("label", { class: "field full" }, h("span", {}, "Adressen"), spec, preview,
           nets.length ? h("div", { class: "ping-nets" }, nets) : null),
         h("div", { class: "field ping-left" },
           h("label", { class: "field" }, h("span", {}, "Wartezeit pro Ping und Port"), timeout),

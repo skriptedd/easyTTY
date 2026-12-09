@@ -20,6 +20,7 @@ const (
 	flushEvery       = 250 * time.Millisecond
 	lookupTimeout    = 2 * time.Second
 	maxChanges       = 50 // per update; a whole /24 going dark is one message anyway
+	maxLookups       = 16 // reverse DNS lookups at once, beside the pings
 )
 
 // Config is one pool run.
@@ -80,7 +81,9 @@ type Update struct {
 	Up        int      `json:"up"`
 	Down      int      `json:"down"`
 	Hosts     []Host   `json:"hosts"`
-	Changes   []Change `json:"changes,omitempty"`
+	Changes   []Change `json:"changes,omitempty"` // at most maxChanges
+	CameUp    int      `json:"cameUp,omitempty"`  // all hosts that came up since the last update
+	WentDown  int      `json:"wentDown,omitempty"`
 }
 
 // Monitor runs one pool at a time. The fields are hooks for tests.
@@ -101,7 +104,11 @@ type Monitor struct {
 	targets []Target
 	dirty   map[int]bool
 	changes []Change
-	named   map[int]bool // reverse lookup already tried
+	cameUp  int // since the last update, all of them (changes keeps only a few)
+	wentDn  int
+	named   map[int]bool    // reverse lookup already tried
+	lookups chan struct{}   // reverse lookups running at once
+	lookWG  *sync.WaitGroup // the reverse lookups of this run
 }
 
 // New returns a monitor that reports through emit.
@@ -160,6 +167,8 @@ func (m *Monitor) Start(cfg Config) (State, error) {
 	run := m.run
 	m.cancel, m.done = cancel, make(chan struct{})
 	m.targets, m.dirty, m.changes, m.named = targets, map[int]bool{}, nil, map[int]bool{}
+	m.cameUp, m.wentDn = 0, 0
+	m.lookups, m.lookWG = make(chan struct{}, maxLookups), &sync.WaitGroup{}
 	m.state = State{Running: true, Config: cfg, Hosts: hosts, Started: time.Now().UnixMilli()}
 	st := m.snapshotLocked()
 	done := m.done
@@ -230,7 +239,8 @@ func (m *Monitor) loop(ctx context.Context, run int, p Pinger, done chan struct{
 		m.mu.Lock()
 		m.state.Round++
 		m.mu.Unlock()
-		m.round(ctx, p)
+		began := time.Now()
+		m.round(ctx, p, run)
 		if ctx.Err() != nil {
 			break
 		}
@@ -238,9 +248,11 @@ func (m *Monitor) loop(ctx context.Context, run int, p Pinger, done chan struct{
 		if interval == 0 {
 			break
 		}
+		// "Every 5 s" counts from the start of a round: a round of many dead
+		// hosts takes long itself, the next one then starts right away.
 		select {
 		case <-ctx.Done():
-		case <-time.After(interval):
+		case <-time.After(max(0, interval-time.Since(began))):
 		}
 		if ctx.Err() != nil {
 			break
@@ -248,6 +260,7 @@ func (m *Monitor) loop(ctx context.Context, run int, p Pinger, done chan struct{
 	}
 	close(stopFlush)
 	<-flushed
+	m.waitLookups(lookupTimeout + time.Second) // names found by now go into the last update
 	m.mu.Lock()
 	m.state.Running = false
 	m.cancel = nil
@@ -256,7 +269,7 @@ func (m *Monitor) loop(ctx context.Context, run int, p Pinger, done chan struct{
 }
 
 // round pings every target once, workers at a time.
-func (m *Monitor) round(ctx context.Context, p Pinger) {
+func (m *Monitor) round(ctx context.Context, p Pinger, run int) {
 	m.mu.Lock()
 	targets := m.targets
 	timeout := time.Duration(m.state.Config.TimeoutMs) * time.Millisecond
@@ -272,7 +285,7 @@ func (m *Monitor) round(ctx context.Context, p Pinger) {
 		go func() {
 			defer wg.Done()
 			for i := range jobs {
-				m.pingOne(ctx, p, i, targets[i], timeout, names, ports, dials)
+				m.pingOne(ctx, p, run, i, targets[i], timeout, names, ports, dials)
 			}
 		}()
 	}
@@ -289,27 +302,27 @@ func (m *Monitor) round(ctx context.Context, p Pinger) {
 	wg.Wait()
 }
 
-func (m *Monitor) pingOne(ctx context.Context, p Pinger, i int, t Target, timeout time.Duration, names bool, ports []int, dials chan struct{}) {
+func (m *Monitor) pingOne(ctx context.Context, p Pinger, run, i int, t Target, timeout time.Duration, names bool, ports []int, dials chan struct{}) {
 	addr := t.Addr
 	if !addr.IsValid() {
-		m.mu.Lock()
-		known := m.state.Hosts[i].IP
-		m.mu.Unlock()
-		if a, err := netip.ParseAddr(known); err == nil {
-			addr = a
-		} else {
-			lctx, cancel := context.WithTimeout(ctx, lookupTimeout)
-			a, err := m.LookupHost(lctx, t.Host)
-			cancel()
-			if ctx.Err() != nil {
-				return
-			}
-			if err != nil {
+		// A name is resolved every round: a device that got a new address
+		// (DHCP, a move) is pinged there, not at the old one.
+		lctx, cancel := context.WithTimeout(ctx, lookupTimeout)
+		a, err := m.LookupHost(lctx, t.Host)
+		cancel()
+		if ctx.Err() != nil {
+			return
+		}
+		if err != nil {
+			m.mu.Lock()
+			known := m.state.Hosts[i].IP
+			m.mu.Unlock()
+			if a, err = netip.ParseAddr(known); err != nil { // DNS hiccup: the last address still counts
 				m.record(i, netip.Addr{}, Reply{Status: "Name unbekannt"}, nil)
 				return
 			}
-			addr = a
 		}
+		addr = a
 	}
 	r := p.Ping(addr, timeout)
 	states, connect := m.probePorts(ctx, addr, ports, timeout, dials)
@@ -327,21 +340,56 @@ func (m *Monitor) pingOne(ctx context.Context, p Pinger, i int, t Target, timeou
 		m.mu.Unlock()
 	}
 	if names && r.OK {
-		m.mu.Lock()
-		tried := m.named[i]
-		m.named[i] = true
-		m.mu.Unlock()
-		if !tried {
-			lctx, cancel := context.WithTimeout(ctx, lookupTimeout)
-			name := m.LookupName(lctx, addr)
-			cancel()
-			if name != "" {
-				m.mu.Lock()
-				m.state.Hosts[i].Name = name
-				m.dirty[i] = true
-				m.mu.Unlock()
-			}
+		m.lookupName(ctx, run, i, addr)
+	}
+}
+
+// lookupName finds the DNS name of a host once, beside the pings: a slow
+// resolver must not hold up the round.
+func (m *Monitor) lookupName(ctx context.Context, run, i int, addr netip.Addr) {
+	m.mu.Lock()
+	tried := m.named[i]
+	m.named[i] = true
+	slots, wg := m.lookups, m.lookWG
+	m.mu.Unlock()
+	if tried {
+		return
+	}
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		select {
+		case slots <- struct{}{}:
+		case <-ctx.Done():
+			return
 		}
+		defer func() { <-slots }()
+		lctx, cancel := context.WithTimeout(ctx, lookupTimeout)
+		name := m.LookupName(lctx, addr)
+		cancel()
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		if name == "" || ctx.Err() != nil || m.run != run { // a new run owns the hosts now
+			return
+		}
+		m.state.Hosts[i].Name = name
+		m.dirty[i] = true
+	}()
+}
+
+// waitLookups waits for this run's reverse lookups, at most d.
+func (m *Monitor) waitLookups(d time.Duration) {
+	m.mu.Lock()
+	wg := m.lookWG
+	m.mu.Unlock()
+	if wg == nil {
+		return
+	}
+	idle := make(chan struct{})
+	go func() { wg.Wait(); close(idle) }()
+	select {
+	case <-idle:
+	case <-time.After(d):
 	}
 }
 
@@ -403,6 +451,11 @@ func (m *Monitor) record(i int, addr netip.Addr, r Reply, ports []PortState) {
 func (m *Monitor) setAlive(h *Host, alive bool) {
 	if h.Pinged && h.Alive != alive {
 		h.Since = time.Now().UnixMilli()
+		if alive {
+			m.cameUp++
+		} else {
+			m.wentDn++
+		}
 		if len(m.changes) < maxChanges {
 			m.changes = append(m.changes, Change{Target: h.Target, IP: h.IP, Name: h.Name, Alive: alive})
 		}
@@ -431,13 +484,13 @@ func (m *Monitor) flush(run int, final bool) {
 	}
 	m.state.Up, m.state.Down = up, down
 	u := Update{Run: run, Round: m.state.Round, Running: m.state.Running, RoundDone: final,
-		Up: up, Down: down, Hosts: make([]Host, 0, len(m.dirty)), Changes: m.changes}
+		Up: up, Down: down, Hosts: make([]Host, 0, len(m.dirty)), Changes: m.changes, CameUp: m.cameUp, WentDown: m.wentDn}
 	for i := range m.state.Hosts {
 		if m.dirty[i] {
 			u.Hosts = append(u.Hosts, m.state.Hosts[i])
 		}
 	}
-	m.dirty, m.changes = map[int]bool{}, nil
+	m.dirty, m.changes, m.cameUp, m.wentDn = map[int]bool{}, nil, 0, 0
 	m.mu.Unlock()
 	if m.emit != nil {
 		m.emit(u)

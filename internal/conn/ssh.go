@@ -26,6 +26,7 @@ const (
 	passwordAttempts = 3
 	termType         = "xterm-256color"
 	breakMillis      = 500
+	sshBreakTimeout  = 5 * time.Second // how long a break request waits for the server's yes or no
 )
 
 // PromptField is one input in a user prompt.
@@ -561,7 +562,23 @@ func (c *SSHConn) Resize(cols, rows int) error { return c.session.WindowChange(r
 func (c *SSHConn) SendBreak() error {
 	payload := make([]byte, 4)
 	binary.BigEndian.PutUint32(payload, breakMillis)
-	ok, err := c.session.SendRequest("break", true, payload)
+	// A server that never answers must not hang the button: the reply gets a few seconds.
+	type reply struct {
+		ok  bool
+		err error
+	}
+	done := make(chan reply, 1)
+	go func() {
+		ok, err := c.session.SendRequest("break", true, payload)
+		done <- reply{ok, err}
+	}()
+	var r reply
+	select {
+	case r = <-done:
+	case <-time.After(sshBreakTimeout):
+		return errors.New("Der SSH-Server antwortet nicht auf das Break")
+	}
+	ok, err := r.ok, r.err
 	if err != nil {
 		return err
 	}

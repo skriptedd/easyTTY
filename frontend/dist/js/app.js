@@ -7,6 +7,8 @@ import { editFolderDefaults } from "./folderDefaults.js";
 import { initFirmware, openFirmware } from "./firmware.js";
 import { initPing, openPing } from "./ping.js";
 import { openSubnet } from "./subnet.js";
+import { fillForSession } from "./placeholders.js";
+import { confirmProd } from "./prodGuard.js";
 import { editTask, initTasks, openTasks } from "./tasks.js";
 import { initMcp } from "./mcp.js";
 import { exportShare, importShare } from "./share.js";
@@ -332,7 +334,22 @@ function rootMenu(x, y) {
     { label: "📥 easyTTY-Export importieren…", action: runImport },
     { label: "PuTTY-Sessions importieren", action: importPutty },
     { label: "SecureCRT-Sessions importieren", action: () => importSecureCRT() },
+    { label: "SSH-Config importieren (~/.ssh/config)", action: importSSHConfig },
   ]);
+}
+
+/** ~/.ssh/config: hosts become sessions, ProxyJump a jump host. */
+async function importSSHConfig() {
+  try {
+    const r = await api.ImportSSHConfig("");
+    if (r.notFound) { toast("Keine SSH-Config gefunden (erwartet unter %USERPROFILE%\\.ssh\\config)."); return; }
+    const parts = [`${r.imported} Session(s) importiert`];
+    if (r.linked) parts.push(`${r.linked} mit Sprung-Host`);
+    if (r.skipped) parts.push(`${r.skipped} schon da`);
+    if (r.notes?.length) parts.push(`nicht übernommen: ${r.notes.slice(0, 3).join("; ")}${r.notes.length > 3 ? " …" : ""}`);
+    toast(parts.join(", ") + ".", r.imported ? "ok" : "info", 9000);
+    await reloadTree();
+  } catch (e) { toast("Import: " + errMsg(e), "err"); }
 }
 
 async function importPutty() {
@@ -632,7 +649,18 @@ function openSnippets(anchor = document.querySelector("#tabtools button[title^='
   const r = anchor?.getBoundingClientRect() || tab?.view?.getBoundingClientRect() || { left: 200, bottom: 120 };
   snippetMenu(r.left, r.bottom + 4, settings.snippets, {
     canSend: !!tab && tab.protocol !== "rdp" && tab.state === "connected",
-    send: (sn) => (sn.saveOutput ? tabs.current()?.runSnippetToFile(sn) : tabs.current()?.sendSnippet(sn.text)),
+    // {{vlan}} is asked first, {{session}}, {{host}} … come from the tab.
+    send: async (sn) => {
+      const t = tabs.current();
+      if (!t) return;
+      let text;
+      try {
+        text = await fillForSession(sn.text, t.session || { name: t.title, host: t.target || "" }, `Schnipsel „${sn.name}“`);
+      } catch (e) { toast(errMsg(e), "err"); return; }
+      if (text === null) { t.focus(); return; }
+      if (!(await confirmProd({ sessions: [t.session], text, what: `Der Schnipsel „${sn.name}“` }))) { t.focus(); return; }
+      if (sn.saveOutput) t.runSnippetToFile({ ...sn, text }); else t.sendSnippet(text);
+    },
     onCancel: () => tabs.current()?.focus(),
     manage: async () => {
       const saved = await manageSnippets(settings.snippets);
@@ -691,6 +719,8 @@ function runAction(action) {
 function onKeyDown(e) {
   const action = keyAction(e, { altKeys: settings.altShortcuts !== false });
   if (!action) return;
+  // A held Alt+R or Strg+Pause sends one break, not one per key repeat (ROMMON, console servers).
+  if (e.repeat && action === "break") { e.preventDefault(); return; }
   // Never act on tabs behind a dialog; form fields keep most of their keys.
   if ($("layer").childElementCount) return;
   const inField = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && !document.activeElement.closest(".xterm");

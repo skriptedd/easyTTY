@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -68,5 +69,44 @@ func TestNewSessionFieldsNeedVersion2(t *testing.T) {
 	_, _ = st.SaveSession(Session{Name: "plain", Host: "p"})
 	if v := version(path); v != 1 {
 		t.Errorf("a plain file stays version 1 for older versions: %d", v)
+	}
+}
+
+// The enable password is stored encrypted, shown only as a flag, removed
+// with its session and makes the file version 2.
+func TestEnablePassword(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "s.json")
+	st, err := Open(path, xorProtector{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, _ := st.SaveSession(Session{Name: "sw1", Host: "10.0.0.1"})
+	if err := st.SetEnablePassword(s.ID, "geheim"); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := st.EnablePassword(s.ID); p != "geheim" {
+		t.Errorf("enable = %q", p)
+	}
+	if got, _ := st.Session(s.ID); !got.HasEnable || got.HasPassword {
+		t.Errorf("flags: enable %v password %v", got.HasEnable, got.HasPassword)
+	}
+	if p, _ := st.Password(s.ID); p != "" {
+		t.Errorf("the enable password must not count as login password: %q", p)
+	}
+	raw, _ := os.ReadFile(path)
+	if strings.Contains(string(raw), "geheim") {
+		t.Error("enable password stored in clear")
+	}
+	var v struct{ Version int }
+	_ = json.Unmarshal(raw, &v)
+	if v.Version != 2 {
+		t.Errorf("version %d, want 2", v.Version)
+	}
+	if err := st.DeleteSession(s.ID); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ = os.ReadFile(path)
+	if strings.Contains(string(raw), "enable:") {
+		t.Error("enable secret left behind after the session was deleted")
 	}
 }

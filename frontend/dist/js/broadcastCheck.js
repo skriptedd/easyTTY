@@ -3,7 +3,8 @@
 // windows answer with an error and others do not, the broadcast stops.
 // Pure functions only (no DOM), so they can be tested on their own.
 
-export const QUIET_MS = 700; // all windows silent this long: the answers are complete
+export const QUIET_MS = 700; // all windows silent this long and back at a prompt: the answers are complete
+export const SLOW_MS = 3000; // a window silent this long counts as done even without a prompt
 export const MAX_MS = 8000; // a command still printing after this is judged as it is
 export const MAX_CHARS = 64 * 1024; // per window and command
 
@@ -43,9 +44,29 @@ export function cleanLines(raw) {
   });
 }
 
-/** The first error line in text, or "". */
+// A CLI reports a refused command right away: only the first lines of an
+// answer count. Further down, "not found" or "failed to" is just output
+// (a log, a grep, a man page) that may well differ between devices.
+const ERROR_LINES = 4; // the echoed command, a '^' marker, the message – and one to spare
+
+/** The first error line in the start of an answer, or "". */
 export function errorLine(lines) {
-  return lines.find((l) => ERROR.test(l) && !SYSLOG.test(l))?.trim() || "";
+  return lines.filter((l) => l.trim() && !SYSLOG.test(l)).slice(0, ERROR_LINES)
+    .find((l) => ERROR.test(l))?.trim() || "";
+}
+
+/** The kind of an error ("command not found", "% invalid"), without names, numbers or times. */
+export function errorKind(line) {
+  return (line.match(ERROR)?.[0] || line).trim().toLowerCase();
+}
+
+// The last line looks like a CLI prompt: "sw1#", "user@host:~$", "[admin@r1] >".
+const PROMPT = /[#>$%\]]\s*$/;
+
+/** A window's output ends at a prompt again (its answer is complete). */
+export function atPrompt(raw) {
+  const lines = cleanLines(raw.slice(-2048)).filter((l) => l.trim());
+  return lines.length > 1 && PROMPT.test(lines[lines.length - 1]);
 }
 
 /**
@@ -70,7 +91,8 @@ export const norm = (l) => l.trim().replace(/\s+/g, " ");
 export function verdict(panes) {
   const failed = panes.filter((p) => p.error);
   if (!failed.length || panes.length < 2) return null;
-  if (failed.length === panes.length && new Set(failed.map((p) => norm(p.error))).size === 1) return null;
+  // All failed the same way: "could not resolve host sw1" and "… sw2" are one kind of error.
+  if (failed.length === panes.length && new Set(failed.map((p) => errorKind(p.error))).size === 1) return null;
   return failed;
 }
 

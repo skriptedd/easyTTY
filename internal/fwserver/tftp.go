@@ -64,11 +64,12 @@ type tftpServer struct {
 	log           func(Event)
 	ip            net.IP // local address transfers answer from
 
-	mu     sync.Mutex
-	active map[string]*net.UDPConn // peer ip:port (the client's transfer ID) -> socket
-	closed bool
-	seen   map[string]window // requests per peer IP
-	now    func() time.Time
+	mu      sync.Mutex
+	active  map[string]*net.UDPConn // peer ip:port (the client's transfer ID) -> socket
+	pending map[string]time.Time    // transfers the device has not answered yet, since when
+	closed  bool
+	seen    map[string]window // requests per peer IP
+	now     func() time.Time
 }
 
 type window struct {
@@ -130,7 +131,7 @@ func (s *tftpServer) claim(peer *net.UDPAddr) (ok, dup bool) {
 	if _, exists := s.active[peer.String()]; exists {
 		return false, true
 	}
-	if s.closed || len(s.active) >= maxTransfers {
+	if s.closed {
 		return false, false
 	}
 	same := 0
@@ -142,8 +143,43 @@ func (s *tftpServer) claim(peer *net.UDPAddr) (ok, dup bool) {
 	if same >= maxPerDevice {
 		return false, false
 	}
+	// Full: requests from forged addresses never answer and would hold their
+	// slot for all retries. The oldest transfer still waiting for its device
+	// makes room; a real device answers within milliseconds and is safe.
+	if len(s.active) >= maxTransfers && !s.evictUnanswered() {
+		return false, false
+	}
 	s.active[peer.String()] = nil
+	if s.pending == nil {
+		s.pending = map[string]time.Time{}
+	}
+	s.pending[peer.String()] = time.Now()
 	return true, false
+}
+
+// evictUnanswered closes the oldest transfer whose device never answered
+// (under s.mu). Its goroutine ends on the closed socket and releases it.
+func (s *tftpServer) evictUnanswered() bool {
+	oldest, since := "", time.Time{}
+	for k, t := range s.pending {
+		if s.active[k] != nil && (oldest == "" || t.Before(since)) {
+			oldest, since = k, t
+		}
+	}
+	if oldest == "" {
+		return false
+	}
+	s.active[oldest].Close()
+	delete(s.active, oldest)
+	delete(s.pending, oldest)
+	return true
+}
+
+// confirm: the device answered (ACK or DATA), so it is real and keeps its slot.
+func (s *tftpServer) confirm(peer *net.UDPAddr) {
+	s.mu.Lock()
+	delete(s.pending, peer.String())
+	s.mu.Unlock()
 }
 
 // setConn attaches the transfer socket to a claimed slot (Close aborts it).
@@ -160,6 +196,7 @@ func (s *tftpServer) setConn(peer *net.UDPAddr, c *net.UDPConn) bool {
 func (s *tftpServer) release(peer *net.UDPAddr) {
 	s.mu.Lock()
 	delete(s.active, peer.String())
+	delete(s.pending, peer.String())
 	s.mu.Unlock()
 }
 
@@ -304,6 +341,7 @@ func (s *tftpServer) transfer(f *os.File, fi os.FileInfo, name string, opts map[
 				switch binary.BigEndian.Uint16(ack) {
 				case opACK:
 					if binary.BigEndian.Uint16(ack[2:]) == expectBlock {
+						s.confirm(peer)
 						return nil
 					}
 				case opERROR:

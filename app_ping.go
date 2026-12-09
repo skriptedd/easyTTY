@@ -30,3 +30,6 @@ func (a *App) PingStart(cfg ping.Config) (ping.State, error) {
 
 // PingStop ends the running pool.
 func (a *App) PingStop() { a.pinger().Stop() }
+
+// PingPreview says how many addresses spec stands for (or what is wrong with it).
+func (a *App) PingPreview(spec string) (int, error) { return ping.Count(spec) }

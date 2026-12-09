@@ -291,3 +291,10 @@ func (a *App) DefaultHighlights() []store.Highlight { return store.DefaultHighli
 // DefaultDeviceGroups returns the device groups of a fresh installation
 // ("Standard wiederherstellen" in the settings).
 func (a *App) DefaultDeviceGroups() []store.DeviceGroup { return store.DefaultDeviceGroups() }
+
+// SetEnablePassword stores the enable password of a session ("" removes it).
+// After the login, tasks, start commands and AI runs send "enable" and this
+// password when the device shows a ">" prompt.
+func (a *App) SetEnablePassword(id, password string) error {
+	return a.store.SetEnablePassword(id, password)
+}

@@ -3,6 +3,10 @@
 import { api, clipboard, errMsg, events } from "./api.js";
 import { confirmDialog, fmtDate, h, modal, toast } from "./ui.js";
 import { sessionPicker } from "./sessionPicker.js";
+import { BUILTIN, placeholderNames } from "./placeholders.js";
+import { openConfigDiff } from "./configDiff.js";
+import { confirmProd } from "./prodGuard.js";
+import { attention } from "./attention.js";
 
 const KINDS = [["manual", "Von Hand"], ["once", "Einmal"], ["daily", "Täglich"], ["weekly", "Wöchentlich"], ["interval", "Intervall"]];
 const DEVICES = [["auto", "Automatisch erkennen"], ["cisco", "Switch / Router (terminal length 0)"], ["other", "Linux / anderes (nichts extra)"]];
@@ -19,6 +23,7 @@ let currentSession = () => null; // session of the active tab (preselected in a 
 export function initTasks(getCurrentSession) {
   if (getCurrentSession) currentSession = getCurrentSession;
   events.on("task:run", (r) => {
+    if (r.state && r.state !== "läuft") attention();
     if (onRun) onRun(r);
     else if (r.state === "fehler" || r.state === "verpasst") toast(`Aufgabe „${r.taskName}“: ${STATE_LABEL[r.state]}${r.error ? " – " + r.error : ""}`, "err", 9000);
     else if (r.state === "ok") toast(`Aufgabe „${r.taskName}“ fertig.`, "ok");
@@ -90,17 +95,44 @@ export async function editTask(initial = {}) {
   renderWhen();
   const [stop, stopEl] = chk(t.stopOnError, "Bei einem Fehler (z. B. „% Invalid input“) die restlichen Befehle auf diesem Gerät auslassen");
   const [confirm, confirmEl] = chk(t.autoConfirm, "Rückfragen wie „[confirm]“ oder „Destination filename […]?“ mit Enter bestätigen");
+  const [saveCfg, saveCfgEl] = chk(t.saveConfig, "Ausgabe jedes Geräts als Config sichern und mit der letzten Sicherung vergleichen (z. B. mit „show running-config“)");
   const idle = h("input", { type: "number", min: 0, max: 600, value: t.idleTimeout || 30 });
 
-  const collect = () => ({
-    ...t, name: name.value, sessionIds: picker.value(), commands: commands.value, enabled: enabled.checked,
-    device: device.value, stopOnError: stop.checked, autoConfirm: confirm.checked, idleTimeout: +idle.value || 0,
-    schedule: { kind: kind.value, date: date.value, at: at.value, days: [...days].sort(), everyMin: +every.value || 0 },
-  });
+  // {{vlan}} in the commands: a value field per placeholder, filled before a run.
+  const vars = { ...(t.vars || {}) };
+  const varsBox = h("div", { class: "full task-vars" });
+  const renderVars = () => {
+    const names = placeholderNames(commands.value);
+    varsBox.replaceChildren(...(names.length ? [
+      h("div", { class: "hint" }, `Platzhalter – Werte für alle Geräte. Automatisch: ${BUILTIN.map((b) => `{{${b}}}`).join(" ")}`),
+      h("div", { class: "task-vars-grid" }, names.map((n) => {
+        const inp = h("input", { value: vars[n] ?? "", spellcheck: "false", placeholder: "Wert" });
+        inp.addEventListener("input", () => { vars[n] = inp.value; });
+        return h("label", { class: "field" }, h("span", {}, `{{${n}}}`), inp);
+      })),
+    ] : []));
+  };
+  let varsTimer = 0;
+  commands.addEventListener("input", () => { clearTimeout(varsTimer); varsTimer = setTimeout(renderVars, 300); });
+  renderVars();
+
+  const collect = () => {
+    const names = placeholderNames(commands.value);
+    return {
+      ...t, name: name.value, sessionIds: picker.value(), commands: commands.value, enabled: enabled.checked,
+      device: device.value, stopOnError: stop.checked, autoConfirm: confirm.checked, idleTimeout: +idle.value || 0,
+      vars: Object.fromEntries(names.map((n) => [n, (vars[n] || "").trim()])), saveConfig: saveCfg.checked,
+      schedule: { kind: kind.value, date: date.value, at: at.value, days: [...days].sort(), everyMin: +every.value || 0 },
+    };
+  };
   return modal((close) => {
     const save = async (run) => {
       try {
-        const saved = await api.SaveTask(collect());
+        const next = collect();
+        // A schedule runs later without asking: prod devices are asked about now.
+        const chosen = tree.sessions.filter((s) => next.sessionIds.includes(s.id));
+        if (!(await confirmProd({ sessions: chosen, text: next.commands, what: `Die Aufgabe „${next.name || "ohne Namen"}“` }))) return;
+        const saved = await api.SaveTask(next);
         t.id = saved.id; // a retry after a failed run updates instead of creating a copy
         if (run) await api.RunTaskNow(saved.id);
         close({ task: saved, run });
@@ -113,11 +145,12 @@ export async function editTask(initial = {}) {
       body: h("div", { class: "grid" },
         field("Name", name, "full"),
         field("Auf diesen Sessions (nacheinander)", picker.el, "full"),
-        field("Befehle – eine Zeile pro Befehl, so wie du sie tippen würdest", commands, "full"),
+        field("Befehle – eine Zeile pro Befehl, so wie du sie tippen würdest; {{name}} wird zum Platzhalter", commands, "full"),
+        varsBox,
         field("Wann", kindSeg, "full"), whenRow,
         enabledEl,
         field("Gerät", device), field("Max. Wartezeit ohne Ausgabe (s)", idle),
-        stopEl, confirmEl,
+        stopEl, confirmEl, saveCfgEl,
         h("p", { class: "full hint" }, "„Jetzt ausführen“ tippt die Befehle sichtbar in den Tab der Session (offener Tab oder neuer). Zeitpläne laufen im Hintergrund ohne Rückfragen: Benutzer und Passwort (oder Schlüssel) in der Session speichern, Hostkey einmal bestätigen. Mitschrift im Session-Log. Zeitpläne laufen, solange easyTTY offen ist – ein verpasster Termin wird nicht nachgeholt.")),
       foot: [
         h("button", { class: "btn", onclick: () => close(null) }, "Abbrechen"),
@@ -126,6 +159,19 @@ export async function editTask(initial = {}) {
       ],
     };
   });
+}
+
+/** "Config gesichert – 4 Zeilen geändert [Vergleichen]" for a task that keeps backups. */
+function backupLine(s) {
+  if (s.backupError) return h("div", { class: "task-backup err" }, `Config ${s.backupError}`);
+  if (!s.backup) return null;
+  const what = s.backupChanged < 0 ? "erste Sicherung dieses Geräts"
+    : s.backupChanged === 0 ? "unverändert seit der letzten Sicherung"
+      : `${s.backupChanged} Zeile${s.backupChanged === 1 ? "" : "n"} geändert seit der letzten Sicherung`;
+  return h("div", { class: "task-backup" + (s.backupChanged > 0 ? " changed" : "") },
+    h("span", {}, `Config gesichert – ${what}`),
+    s.backupChanged > 0 ? h("button", { class: "btn small", onclick: (e) => { e.preventDefault(); openConfigDiff(s.backup); } }, "Vergleichen") : null,
+    h("button", { class: "btn small", onclick: (e) => { e.preventDefault(); api.OpenConfigFile(s.backup).catch((err) => toast(errMsg(err), "err")); } }, "Öffnen"));
 }
 
 /** Shows one run with the output of every command. */
@@ -142,6 +188,7 @@ export async function showRun(id) {
         h("summary", {}, badge(s.result.error || (s.result.steps || []).some((x) => x.error) ? "fehler" : "ok"), h("b", {}, s.session), s.result.prompt ? h("code", {}, s.result.prompt) : null,
           s.logPath ? h("button", { class: "btn small", onclick: (e) => { e.preventDefault(); api.RevealLog(s.logPath).catch((err) => toast(errMsg(err), "err")); } }, "Log") : null),
         s.result.error ? h("div", { class: "err" }, s.result.error) : null,
+        backupLine(s),
         (s.result.steps || []).map((st) => h("div", { class: "task-step" + (st.error ? " bad" : "") },
           h("div", { class: "task-cmd" }, h("code", {}, st.command), h("span", { class: "muted" }, `${st.ms} ms`)),
           st.output ? h("pre", {}, st.output) : null,
@@ -186,7 +233,12 @@ export async function openTasks() {
         h("div", { class: "muted small" }, v.sessions.join(", "))),
       v.running
         ? h("button", { class: "btn", onclick: () => api.CancelTask(v.task.id).catch((e) => toast(errMsg(e), "err")) }, "Abbrechen")
-        : h("button", { class: "btn", title: "Jetzt ausführen", onclick: () => api.RunTaskNow(v.task.id).then(render).catch((e) => toast(errMsg(e), "err")) }, "▶"),
+        : h("button", { class: "btn", title: "Jetzt ausführen", onclick: async () => {
+          const tree = await api.GetTree().catch(() => ({ sessions: [] }));
+          const chosen = tree.sessions.filter((s) => v.task.sessionIds.includes(s.id));
+          if (!(await confirmProd({ sessions: chosen, text: v.task.commands, what: `Die Aufgabe „${v.task.name}“` }))) return;
+          api.RunTaskNow(v.task.id).then(render).catch((e) => toast(errMsg(e), "err"));
+        } }, "▶"),
       v.lastRun ? h("button", { class: "btn", title: "Letzten Lauf ansehen", onclick: () => showRun(v.lastRun.id) }, "Ergebnis") : h("span"),
       h("button", { class: "btn", title: "Verlauf", onclick: () => showHistory(v.task) }, "Verlauf"),
       h("button", { class: "btn", title: "Bearbeiten", onclick: async () => { if (await editTask(v.task)) render(); } }, "✎"),

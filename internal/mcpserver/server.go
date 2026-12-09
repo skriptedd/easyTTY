@@ -141,7 +141,9 @@ type saveTaskIn struct {
 	Enabled     *bool               `json:"enabled,omitempty" jsonschema:"schedule active (default true)"`
 	Device      string              `json:"device,omitempty" jsonschema:"auto, cisco or other"`
 	StopOnError *bool               `json:"stopOnError,omitempty"`
-	AutoConfirm *bool               `json:"autoConfirm,omitempty" jsonschema:"answer [confirm] questions with Enter (default true)"`
+	AutoConfirm *bool               `json:"autoConfirm,omitempty" jsonschema:"answer [confirm] questions (erase, reload …) with Enter when the task runs unattended (default false)"`
+	Vars        map[string]string   `json:"vars,omitempty" jsonschema:"values for {{placeholders}} in the commands; {{session}} {{host}} {{user}} {{date}} {{time}} are filled per device"`
+	SaveConfig  bool                `json:"saveConfig,omitempty" jsonschema:"keep each device's output as a config backup and compare it with the last one"`
 }
 type idIn struct {
 	ID string `json:"id"`
@@ -202,7 +204,10 @@ func NewServer(b Backend, version string) *mcp.Server {
 	mcp.AddTool(s, &mcp.Tool{Name: "save_task", Description: "Create or update a task, e.g. a nightly backup or a change in a maintenance window. The user must approve.", Annotations: changes},
 		func(ctx context.Context, req *mcp.CallToolRequest, in saveTaskIn) (*mcp.CallToolResult, automation.Task, error) {
 			t := automation.Task{ID: in.ID, Name: in.Name, SessionIDs: in.Sessions, Commands: in.Commands, Schedule: in.Schedule,
-				Enabled: orTrue(in.Enabled), Device: in.Device, StopOnError: orTrue(in.StopOnError), AutoConfirm: orTrue(in.AutoConfirm)}
+				// A saved task runs unattended on its schedule: it answers [confirm]
+				// (erase, reload) only when the client asked for it explicitly.
+				Enabled: orTrue(in.Enabled), Device: in.Device, StopOnError: orTrue(in.StopOnError), AutoConfirm: in.AutoConfirm != nil && *in.AutoConfirm,
+				Vars: in.Vars, SaveConfig: in.SaveConfig}
 			saved, err := b.SaveTask(ctx, clientName(req), t)
 			return nil, saved, err
 		})
@@ -294,8 +299,12 @@ func Bridge(ctx context.Context, url, token string, t mcp.Transport) error {
 	}
 	upstream := mcp.NewClient(&mcp.Implementation{Name: "easyTTY-bridge", Version: "1"}, nil)
 	cs, err := upstream.Connect(ctx, &mcp.StreamableClientTransport{
-		Endpoint:   url,
-		HTTPClient: &http.Client{Transport: bearer{token: token, base: http.DefaultTransport}},
+		Endpoint: url,
+		HTTPClient: &http.Client{
+			Transport: bearer{token: token, base: http.DefaultTransport},
+			// The token goes to easyTTY only: never follow a redirect elsewhere with it.
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
 	}, nil)
 	if err != nil {
 		return fmt.Errorf("easyTTY nicht erreichbar unter %s (läuft easyTTY und ist MCP eingeschaltet?): %w", url, err)

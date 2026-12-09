@@ -1,6 +1,7 @@
 // Firmware server: serves a local folder read-only via TFTP, HTTP and SCP/SFTP
 // so a switch can pull its image with "copy … flash:". Ready-made commands are
 // typed into the active terminal (without Enter – you check and confirm).
+import { attention } from "./attention.js";
 import { api, clipboard, errMsg, events } from "./api.js";
 import { fmtSize, h, icon, modal, store, toast } from "./ui.js";
 import { fwProgress } from "./fwprogress.js";
@@ -19,6 +20,7 @@ export function initFirmware(running, currentTab) {
   events.on("fw:event", (e) => {
     log = [...log.slice(-199), e];
     if (e.proto === "Server") onRunning(e.detail.startsWith("gestartet"));
+    else if (e.state === "fertig" || e.state === "fehler") attention();
     if (onEvent) onEvent(e);
     fwProgress(e, currentTab); // progress card, also while the dialog is closed
   });

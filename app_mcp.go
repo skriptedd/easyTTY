@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 
@@ -314,9 +315,9 @@ func (b mcpBackend) SaveTask(ctx context.Context, client string, t automation.Ta
 	} else {
 		t.CreatedBy = "MCP: " + client
 	}
-	detail := fmt.Sprintf("Name: %s\nWann: %s (Zeitplan aktiv: %s)\nGerät: %s · bei Fehler stoppen: %s · Rückfragen automatisch bestätigen: %s\n\n%s",
-		check.Name, check.Schedule.Describe(), yesNo(t.Enabled), check.Device, yesNo(t.StopOnError), yesNo(t.AutoConfirm),
-		strings.Join(automation.SplitCommands(t.Commands), "\n"))
+	detail := fmt.Sprintf("Name: %s\nWann: %s (Zeitplan aktiv: %s)\nGerät: %s · bei Fehler stoppen: %s · Rückfragen automatisch bestätigen: %s · Config sichern: %s%s\n\n%s",
+		check.Name, check.Schedule.Describe(), yesNo(t.Enabled), check.Device, yesNo(t.StopOnError), yesNo(t.AutoConfirm), yesNo(t.SaveConfig),
+		varsText(check.Vars), strings.Join(automation.SplitCommands(t.Commands), "\n"))
 	if err := b.a.gate.Approve(ctx, approval.Request{Client: client, Action: action, Target: strings.Join(labels, ", "), Detail: detail}); err != nil {
 		return t, err
 	}
@@ -478,4 +479,21 @@ func (a *App) stopMCP() {
 	if l != nil {
 		_ = l.Close()
 	}
+}
+
+// varsText lists the placeholder values of a task for the approval dialog.
+func varsText(vars map[string]string) string {
+	if len(vars) == 0 {
+		return ""
+	}
+	keys := make([]string, 0, len(vars))
+	for k := range vars {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	parts := make([]string, len(keys))
+	for i, k := range keys {
+		parts[i] = "{{" + k + "}} = " + vars[k]
+	}
+	return "\nPlatzhalter: " + strings.Join(parts, ", ")
 }

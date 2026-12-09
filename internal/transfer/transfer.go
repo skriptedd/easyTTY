@@ -259,6 +259,13 @@ func planUpload(roots, names []string, remoteDir string) ([]item, int, error) {
 	skipped := 0
 	for i, root := range roots {
 		top := path.Join(remoteDir, names[i])
+		// A chosen folder that is a link or junction: walk where it points
+		// (WalkDir would take the link itself for a file and skip it).
+		if fi, err := os.Lstat(root); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+			if real, err := filepath.EvalSymlinks(root); err == nil {
+				root = real
+			}
+		}
 		err := filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
 			if err != nil {
 				return err
