@@ -15,6 +15,7 @@ import (
 
 	"easytty/internal/approval"
 	"easytty/internal/automation"
+	"easytty/internal/capture"
 	"easytty/internal/conn"
 	"easytty/internal/fsutil"
 	"easytty/internal/fwserver"
@@ -55,6 +56,7 @@ type App struct {
 	fw           *fwserver.Server // firmware server, created on first use
 	fwEvents     []fwserver.Event
 	ping         *ping.Monitor                  // ping pool, created on first use
+	capture      *capture.Capture               // open capture file (packet analysis), nil when closed
 	auto         *automation.Engine             // scheduled tasks (nil if the store failed to load)
 	rdp          *rdpview.Host                  // RDP controls inside the window, started on first use
 	relaunch     []string                       // command to run after shutdown (set by an update)

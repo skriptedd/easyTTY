@@ -1,5 +1,25 @@
 # Änderungen
 
+## 0.3.20 (2026-12-09)
+
+### Neu
+
+- Mitschnitt auswerten (Knopf mit der Pulslinie): öffnet `.pcap`- und `.pcapng`-Dateien, nur
+  lesend und ohne Treiber, und zeigt als Port-Check, was am Port los ist: Nachbar-Switch per
+  LLDP/CDP (Name, Port, Mgmt-IP, Native- und Voice-VLAN, Plattform), DHCP-Server mit Gateway,
+  Maske, DNS und Lease, Spanning Tree (Root-Bridge, Kosten, Topologie-Änderungen),
+  HSRP/VRRP-Gateways und IPv6-Router, VLANs, Broadcast- und Multicast-Last, Protokolle und
+  wer die meisten Daten schickt. Warnt bei mehreren DHCP-Servern, doppelten IPs,
+  uneinigen Root-Bridges, DTP am Port und Broadcast-Spitzen.
+- Paketliste mit Filter: Protokolle (`dhcp`, `arp`, `stp` …), Adressen und Netze, MACs in jeder
+  Schreibweise, `port 22`, `vlan 10`, Verneinung mit `!` und freier Text. Ein Klick auf eine
+  Zeile im Port-Check zeigt die Pakete dazu, ein Klick auf ein Paket zerlegt es Schicht für
+  Schicht mit Hex-Ansicht.
+
+### Behoben
+
+- docs/API.md nannte noch `SubnetInfo`, das es seit 0.3.19 nicht mehr gibt.
+
 ## 0.3.19 (2026-12-09)
 
 ### Neu

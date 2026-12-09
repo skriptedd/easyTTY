@@ -7,6 +7,7 @@ import { editFolderDefaults } from "./folderDefaults.js";
 import { initFirmware, openFirmware } from "./firmware.js";
 import { initPing, openPing } from "./ping.js";
 import { openSubnet } from "./subnet.js";
+import { openCapture } from "./capture.js";
 import { fillForSession } from "./placeholders.js";
 import { confirmProd } from "./prodGuard.js";
 import { editTask, initTasks, openTasks } from "./tasks.js";
@@ -818,6 +819,8 @@ async function main() {
   initFirmware((on) => $("btn-firmware").classList.toggle("running", on), () => tabs.current());
   $("btn-subnet").append(icon("subnet"));
   $("btn-subnet").addEventListener("click", () => openSubnetCalc());
+  $("btn-capture").append(icon("capture"));
+  $("btn-capture").addEventListener("click", () => openCapture());
   $("btn-ping").append(icon("ping"));
   $("btn-ping").addEventListener("click", () => openPing());
   initPing((on) => $("btn-ping").classList.toggle("running", on), {

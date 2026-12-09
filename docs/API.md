@@ -163,7 +163,17 @@ MCP-Werkzeug hier steht.
 | `PingStart` | `cfg: ping.Config` | `ping.State, error` | `{spec, timeoutMs (200–5000, 0 = 1000), intervalSec (0 = eine Runde, sonst 2–3600), names, ports (TCP, höchstens 8)}`. `spec`: IPs, Bereiche (`10.0.0.1-50`, `10.0.0.1-10.0.1.20`), Netze (`10.0.0.0/24` ohne Netz- und Broadcast-Adresse, IPv6 höchstens /120), `10.0.0.*` und Namen, getrennt durch Leerzeichen, Komma, Semikolon oder Zeilen. Höchstens 4096 Adressen. Ersetzt einen laufenden Pool. 64 Pings gleichzeitig, unter Windows über `IcmpSendEcho` (keine Admin-Rechte nötig). Fortschritt per `ping:update` |
 | `PingStop` | – | – | Wartet höchstens eine Ping-Wartezeit |
 | `PingPreview` | `spec` | `int, error` | Wie viele Adressen `spec` ergibt, ohne zu pingen (Vorschau im Dialog), oder was daran falsch ist |
-| `SubnetInfo` | `input, split` | `ping.SubnetInfo, error` | Subnetz-Rechner: `input` wie `10.0.0.5/22`, `10.0.0.5 255.255.252.0`, Wildcard-Maske oder IPv6-Präfix. Liefert `{version, address, prefix, cidr, network, broadcast, netmask, wildcard, first, last, hosts, addresses, kind, split, subnets[], subnetsTotal}`; Zahlen als Text (IPv6). `split` > 0: die Teilnetze dieser Länge, höchstens 256 aufgelistet |
+
+### Mitschnitt (Paketanalyse)
+
+Liest pcap- und pcapng-Dateien (Ethernet, Raw-IP), nur lesend, ohne Treiber. Ein Mitschnitt ist gleichzeitig offen.
+
+| Methode | Argumente | Ergebnis | Hinweis |
+|---|---|---|---|
+| `CaptureOpen` | `path` | `capture.Report \| null, error` | `""` = Dateidialog, `null` = abgebrochen. Liest die ganze Datei und liefert den Port-Check: `{file, format, packets, bytes, listed, start, seconds, neighbors[] (LLDP/CDP: device, port, portDesc, platform, software, mgmtIp, nativeVlan, voiceVlan, caps, vtpDomain, duplex, mac, seen), dhcp[] (server, mac, offers, acks, naks, router, mask, dns, domain, tftp, leaseSec, clients), stp[] (vlan, version, root, rootPrio, bridge, bridgePrio, cost, seen), topologyChanges, gateways[] (HSRP/VRRP: proto, group, virtualIp, priority, state, source, seen), routers6[], conflicts[] (ip, macs[]), vlans[], protocols[], talkers[] ({name, packets, bytes}), broadcast, multicast ({packets, perSec, peak}), dtp, warnings[]}`. Höchstens 500.000 Pakete in der Liste (`listed`), gezählt werden alle. Pakete über 256 KB oder kaputte Blöcke beenden das Lesen mit einer Warnung |
+| `CaptureQuery` | `filter, offset, limit` | `capture.Page, error` | `{total, rows[{no, t, len, src, dst, proto, info, vlan}]}`, `limit` höchstens 1000. Filter: Wörter, die alle passen müssen. Protokolle (`arp dhcp dns lldp cdp stp hsrp vrrp tcp udp icmp igmp lacp dtp ip ipv4 ipv6 broadcast multicast`), Adressen (`10.0.0.5`, `10.0.0.0/24`, MAC in jeder Schreibweise), `host/src/dst/mac X`, `port N`, `vlan N` (0 = ohne Tag), Verneinung mit `not`, `!` oder `-`, alles andere ist Textsuche in Quelle, Ziel, Protokoll und Info. Fehler bei unbekanntem Wert |
+| `CapturePacket` | `no` | `capture.Detail, error` | Liest das Paket neu aus der Datei: `{packet, lines[], hex, cut}`. Fehler, wenn sich die Datei seit dem Öffnen geändert hat. Hex höchstens 16 KB |
+| `CaptureClose` | – | – | Gibt die Paketliste frei (beim Schließen des Dialogs) |
 
 
 | Methode | Argumente | Ergebnis | Hinweis |
