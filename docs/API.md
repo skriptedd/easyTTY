@@ -155,7 +155,7 @@ MCP-Werkzeug hier steht.
 | `OpenFirmwareDir` | `dir: string` | `error` | |
 | `FirewallStatus` | – | `FirewallInfo` | Liest nur, ändert keine Regeln |
 
-### Ping-Pool
+### Ping-Scan
 
 | Methode | Argumente | Ergebnis | Hinweis |
 |---|---|---|---|
@@ -166,14 +166,17 @@ MCP-Werkzeug hier steht.
 
 ### Mitschnitt (Paketanalyse)
 
-Liest pcap- und pcapng-Dateien (Ethernet, Raw-IP), nur lesend, ohne Treiber. Ein Mitschnitt ist gleichzeitig offen.
+Liest pcap-, pcapng- und snoop-Dateien (Ethernet, Raw-IP), auch gzip-gepackt, nur lesend, ohne Treiber. Ein Mitschnitt ist gleichzeitig offen; eine gepackte Datei wird in eine temporäre Datei entpackt, die `CaptureClose` wieder löscht.
 
 | Methode | Argumente | Ergebnis | Hinweis |
 |---|---|---|---|
-| `CaptureOpen` | `path` | `capture.Report \| null, error` | `""` = Dateidialog, `null` = abgebrochen. Liest die ganze Datei und liefert den Port-Check: `{file, format, packets, bytes, listed, start, seconds, neighbors[] (LLDP/CDP: device, port, portDesc, platform, software, mgmtIp, nativeVlan, voiceVlan, caps, vtpDomain, duplex, mac, seen), dhcp[] (server, mac, offers, acks, naks, router, mask, dns, domain, tftp, leaseSec, clients), stp[] (vlan, version, root, rootPrio, bridge, bridgePrio, cost, seen), topologyChanges, gateways[] (HSRP/VRRP: proto, group, virtualIp, priority, state, source, seen), routers6[], conflicts[] (ip, macs[]), vlans[], protocols[], talkers[] ({name, packets, bytes}), broadcast, multicast ({packets, perSec, peak}), dtp, warnings[]}`. Höchstens 500.000 Pakete in der Liste (`listed`), gezählt werden alle. Pakete über 256 KB oder kaputte Blöcke beenden das Lesen mit einer Warnung |
+| `CaptureOpen` | `path` | `capture.Report \| null, error` | `""` = Dateidialog, `null` = abgebrochen. Liest die ganze Datei und liefert den Port-Check: `{file, format, packets, bytes, listed, start, seconds, neighbors[] (LLDP/CDP: device, port, portDesc, platform, software, mgmtIp, nativeVlan, voiceVlan, caps, vtpDomain, duplex, mac, seen), dhcp[] (server, mac, offers, acks, naks, router, mask, dns, domain, tftp, leaseSec, clients), stp[] (vlan, version, root, rootPrio, bridge, bridgePrio, cost, seen), topologyChanges, gateways[] (HSRP/VRRP: proto, group, virtualIp, priority, state, source, seen), routers6[], conflicts[] (ip, macs[]), vlans[], protocols[], talkers[] ({name, packets, bytes}), broadcast, multicast ({packets, perSec, peak}), dtp, tls (TLSSummary, siehe `CaptureKeys`), warnings[] ({text, filter}: `filter` zeigt die Pakete dazu)}`. Warnungen: mehrere DHCP-Server, DHCP ohne Angebot oder mit NAK, doppelte IPs, ARP-Sturm, ARP-Scan oder unbeantwortete ARP, Gratuitous-ARP-Flut, Schleife (dasselbe Broadcast-Paket immer wieder), Broadcast-Sturm, uneinige Root-Bridges, Topologie-Änderungen, UplinkFast, LLDP-Abmeldung, Pause-Frames, zwei aktive HSRP-Router, mehrere IPv6-Router, Master-Browser-Wahlen, ICMP unerreichbar/TTL/Umleitung, DNS-Fehler, überlappende oder viele IP-Fragmente, Portscan, Netz-Scan, SYN ohne Antwort, TCP-Wiederholungen, volles Empfangsfenster, DTP. Höchstens 500.000 Pakete in der Liste (`listed`), gezählt werden alle. Pakete über 256 KB oder kaputte Blöcke beenden das Lesen mit einer Warnung |
 | `CaptureQuery` | `filter, offset, limit` | `capture.Page, error` | `{total, rows[{no, t, len, src, dst, proto, info, vlan}]}`, `limit` höchstens 1000. Filter: Wörter, die alle passen müssen. Protokolle (`arp dhcp dns lldp cdp stp hsrp vrrp tcp udp icmp igmp lacp dtp ip ipv4 ipv6 broadcast multicast`), Adressen (`10.0.0.5`, `10.0.0.0/24`, MAC in jeder Schreibweise), `host/src/dst/mac X`, `port N`, `vlan N` (0 = ohne Tag), Verneinung mit `not`, `!` oder `-`, alles andere ist Textsuche in Quelle, Ziel, Protokoll und Info. Fehler bei unbekanntem Wert |
 | `CapturePacket` | `no` | `capture.Detail, error` | Liest das Paket neu aus der Datei: `{packet, lines[], hex, cut}`. Fehler, wenn sich die Datei seit dem Öffnen geändert hat. Hex höchstens 16 KB |
-| `CaptureClose` | – | – | Gibt die Paketliste frei (beim Schließen des Dialogs) |
+| `CaptureKeys` | `path` | `capture.TLSSummary \| null, error` | `""` = Dateidialog, `null` = abgebrochen. Lädt eine Keylog-Datei (SSLKEYLOGFILE: `CLIENT_RANDOM`, `PMS_CLIENT_RANDOM`, `RSA`, TLS-1.3-Traffic-Secrets) oder private RSA-Schlüssel (PEM, PKCS#1/#8, ohne Passwort) und entschlüsselt alle TLS-Verbindungen neu. Schlüssel bleiben nur im Speicher, höchstens 32 MB. Schlüssel aus Kommentaren und Decryption-Secrets-Blöcken einer pcapng werden schon beim Öffnen genutzt. `{sessions, decrypted, keyLines, rsaKeys, embedded, dropped}` |
+| `CaptureTLS` | – | `capture.TLSSession[], error` | Alle TLS-Verbindungen (beginnend mit einem ClientHello, auch nach STARTTLS): `{id, t, client, server, sni, alpn, version, cipher, status, decrypted, bytes}`. SSL 3.0 bis TLS 1.3, AES-GCM/CBC, ChaCha20, 3DES, DES, RC4, Renegotiation, fortgesetzte Sitzungen. Höchstens 2000 Verbindungen, 8 MB je Richtung, 128 MB insgesamt |
+| `CaptureTLSMessages` | `id` | `capture.TLSMessage[], error` | Inhalt einer entschlüsselten Verbindung: `{c2s, t, title, headers[], body, bodyLen, note, hex, stream}`. HTTP/1.x (chunked, gzip/deflate) und HTTP/2 (HPACK) als Anfragen und Antworten, andere Protokolle als Text oder Hex. Text höchstens 64 KB, Hex 2 KB je Nachricht |
+| `CaptureClose` | – | – | Gibt die Paketliste frei und löscht eine entpackte Kopie (beim Schließen des Dialogs) |
 
 
 | Methode | Argumente | Ergebnis | Hinweis |

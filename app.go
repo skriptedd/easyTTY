@@ -55,7 +55,7 @@ type App struct {
 	lastDown     string
 	fw           *fwserver.Server // firmware server, created on first use
 	fwEvents     []fwserver.Event
-	ping         *ping.Monitor                  // ping pool, created on first use
+	ping         *ping.Monitor                  // ping scan, created on first use
 	capture      *capture.Capture               // open capture file (packet analysis), nil when closed
 	auto         *automation.Engine             // scheduled tasks (nil if the store failed to load)
 	rdp          *rdpview.Host                  // RDP controls inside the window, started on first use
@@ -209,6 +209,7 @@ func (a *App) shutdown(ctx context.Context) {
 	if pm != nil {
 		pm.Stop()
 	}
+	a.CaptureClose() // removes an unpacked capture copy
 	a.stopMCP()
 	if h := a.runningRDP(); h != nil {
 		h.Shutdown()

@@ -1,4 +1,4 @@
-// The ports field of the ping pool (no DOM, testable on its own).
+// The ports field of the ping scan (no DOM, testable on its own).
 
 export const MAX_PORTS = 8; // as in internal/ping
 // Names that may stand for a port.

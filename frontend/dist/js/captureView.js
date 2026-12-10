@@ -52,3 +52,15 @@ export function filterFor(kind, value) {
   }
   return "";
 }
+
+/** The server of a TLS session: its name (SNI) when the client sent one. */
+export const tlsServer = (s) => (s.sni ? `${s.sni} · ${s.server}` : s.server);
+
+/** One line about TLS in the capture and the keys given so far. */
+export function tlsSummary(sum) {
+  if (!sum || !sum.sessions) return "Keine TLS-Verbindungen im Mitschnitt.";
+  const parts = [`${nf(sum.sessions)} TLS-Verbindung${sum.sessions === 1 ? "" : "en"}`, `${nf(sum.decrypted)} entschlüsselt`];
+  if (sum.embedded) parts.push(`${nf(sum.embedded)} Schlüssel steckten in der Datei`);
+  if (sum.dropped) parts.push(`${nf(sum.dropped)} weitere nicht aufgenommen`);
+  return parts.join(" · ");
+}

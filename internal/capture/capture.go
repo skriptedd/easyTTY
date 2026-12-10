@@ -1,6 +1,7 @@
 package capture
 
 import (
+	"compress/gzip"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -16,6 +17,7 @@ const (
 	MaxRows     = 500_000 // packets kept for the list; the report counts all
 	MaxPageRows = 1000
 	maxHexBytes = 16 << 10
+	maxUnpacked = 4 << 30 // bytes a gzip-packed capture may unpack to
 )
 
 // Packet is one line of the packet list.
@@ -46,9 +48,11 @@ type row struct {
 // Capture is an opened capture file: its report and its packets.
 type Capture struct {
 	path    string
+	tmp     string // unpacked copy, removed by Close
 	size    int64
 	modTime time.Time
 	rows    []row
+	tls     *tlsState
 	Report  Report
 }
 
@@ -66,8 +70,81 @@ type Detail struct {
 	Cut    bool     `json:"cut"` // hex dump shortened
 }
 
-// Open reads and analyses a pcap or pcapng file.
+// Open reads and analyses a pcap, pcapng or snoop file, also gzip-packed.
+// Close it when done: a packed file is unpacked to a temporary file.
 func Open(path string) (*Capture, error) {
+	packed, err := isGzip(path)
+	if err != nil {
+		return nil, err
+	}
+	if !packed {
+		return openFile(path, path, "")
+	}
+	tmp, err := gunzip(path)
+	if err != nil {
+		return nil, err
+	}
+	c, err := openFile(tmp, path, tmp)
+	if err != nil {
+		os.Remove(tmp)
+		return nil, err
+	}
+	c.Report.Format += " (gzip)"
+	return c, nil
+}
+
+// Close removes what Open unpacked. The capture can't show packets after it.
+func (c *Capture) Close() {
+	if c.tmp != "" {
+		os.Remove(c.tmp)
+		c.tmp = ""
+	}
+}
+
+func isGzip(path string) (bool, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return false, fmt.Errorf("Datei öffnen: %w", err)
+	}
+	defer f.Close()
+	var magic [2]byte
+	_, err = io.ReadFull(f, magic[:])
+	return err == nil && magic == [2]byte{0x1f, 0x8b}, nil
+}
+
+// gunzip unpacks path into a temporary file, at most maxUnpacked bytes.
+func gunzip(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", fmt.Errorf("Datei öffnen: %w", err)
+	}
+	defer f.Close()
+	zr, err := gzip.NewReader(f)
+	if err != nil {
+		return "", fmt.Errorf("%w: gzip kaputt", errBad)
+	}
+	out, err := os.CreateTemp("", "easytty-capture-*.tmp")
+	if err != nil {
+		return "", err
+	}
+	n, err := io.Copy(out, io.LimitReader(zr, maxUnpacked+1))
+	if cerr := out.Close(); err == nil {
+		err = cerr
+	}
+	switch {
+	case err != nil:
+		err = fmt.Errorf("Entpacken: %w", err)
+	case n > maxUnpacked:
+		err = fmt.Errorf("entpackt größer als %d GB", maxUnpacked>>30)
+	}
+	if err != nil {
+		os.Remove(out.Name())
+		return "", err
+	}
+	return out.Name(), nil
+}
+
+func openFile(path, shown, tmp string) (*Capture, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, fmt.Errorf("Datei öffnen: %w", err)
@@ -84,35 +161,89 @@ func Open(path string) (*Capture, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := &Capture{path: path, size: st.Size(), modTime: st.ModTime()}
-	a := newAnalyzer()
+	c := &Capture{path: path, tmp: tmp, size: st.Size(), modTime: st.ModTime()}
+	a, col := newAnalyzer(), newCollector()
+	start, err := c.read(fr, a, col)
+	if err != nil {
+		return nil, err
+	}
+	var embedded []byte
+	if ng, ok := fr.(*pcapng); ok {
+		embedded = ng.secrets
+	}
+	c.tls = newTLSState(col, start, embedded)
+	c.Report = a.finish()
+	c.Report.File = filepath.Base(shown)
+	c.Report.Format = fr.format()
+	c.Report.Listed = len(c.rows)
+	c.Report.TLS = c.tls.summary()
+	return c, nil
+}
+
+// read goes through all frames once: analysis, packet list, TLS streams.
+func (c *Capture) read(fr frameReader, a *analyzer, col *collector) (time.Time, error) {
 	var start time.Time
 	for {
 		fm, err := fr.next()
 		if err == io.EOF {
-			break
+			return start, nil
 		}
 		if err != nil {
 			if a.r.Packets == 0 {
-				return nil, err
+				return start, err
 			}
-			a.r.Warnings = append(a.r.Warnings, fmt.Sprintf("Die Datei ist nach %d Paketen beschädigt oder abgeschnitten, der Rest fehlt.", a.r.Packets))
-			break
+			a.r.Warnings = append(a.r.Warnings, Warning{Text: fmt.Sprintf("Die Datei ist nach %d Paketen beschädigt oder abgeschnitten, der Rest fehlt.", a.r.Packets)})
+			return start, nil
 		}
 		if start.IsZero() {
 			start = fm.time
 		}
 		d := decode(fm.link, fm.data, false)
 		a.add(fm, d)
+		col.add(fm, d)
 		if len(c.rows) < MaxRows {
 			c.rows = append(c.rows, newRow(a.r.Packets, fm, d, start))
 		}
 	}
-	c.Report = a.finish()
-	c.Report.File = filepath.Base(path)
-	c.Report.Format = fr.format()
-	c.Report.Listed = len(c.rows)
-	return c, nil
+}
+
+// TLSSessions lists the TLS connections and how far decryption got.
+func (c *Capture) TLSSessions() []TLSSession {
+	c.tls.mu.Lock()
+	defer c.tls.mu.Unlock()
+	return c.tls.sessions()
+}
+
+// LoadKeys adds a key log (SSLKEYLOGFILE) or RSA private key (PEM) and
+// decrypts again. The keys stay in memory only.
+func (c *Capture) LoadKeys(data []byte) (TLSSummary, error) {
+	k, err := parseKeys(data)
+	if err != nil {
+		return TLSSummary{}, err
+	}
+	c.tls.mu.Lock()
+	defer c.tls.mu.Unlock()
+	c.tls.keys.merge(k)
+	c.tls.decryptAll()
+	c.Report.TLS = c.tls.summary()
+	return c.Report.TLS, nil
+}
+
+// TLSMessages shows what went through one decrypted connection.
+func (c *Capture) TLSMessages(id int) ([]TLSMessage, error) {
+	c.tls.mu.Lock()
+	defer c.tls.mu.Unlock()
+	if id < 1 || id > len(c.tls.conns) {
+		return nil, fmt.Errorf("TLS-Verbindung %d gibt es nicht", id)
+	}
+	tc := c.tls.conns[id-1]
+	if !tc.decrypted {
+		return nil, errors.New(tc.status)
+	}
+	if tc.msgs == nil {
+		tc.msgs = tc.messages(c.tls.start)
+	}
+	return tc.msgs, nil
 }
 
 func newRow(no int, f frame, d *dec, start time.Time) row {

@@ -913,7 +913,7 @@ kbd {
 .identity-main { flex: 1; min-width: 0; }
 .identity-name { font-weight: 600; }
 
-/* Ping pool */
+/* Ping scan */
 #btn-ping.running { color: var(--ok); }
 .ping-spec { font-family: var(--mono); font-size: 12.5px; min-height: 64px; }
 .ping-nets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
@@ -954,7 +954,7 @@ kbd {
 .bcc-out > .diff { background: color-mix(in srgb, var(--warn) 18%, transparent); }
 .bcc-out > .err { background: color-mix(in srgb, var(--err) 20%, transparent); color: var(--text); }
 
-/* Ping pool: TCP ports */
+/* Ping scan: TCP ports */
 .ping-left { gap: 10px; }
 .ping-ports { font-family: var(--mono); }
 .ping-row.with-ports { grid-template-columns: 12px minmax(110px, 1.1fr) minmax(80px, 1.2fr) minmax(130px, 1.2fr) 58px minmax(120px, 1.3fr) 86px 92px; }
@@ -998,7 +998,7 @@ kbd {
 .sn-split-box[hidden] { display: none; }
 .sn-out > div > .hint:last-child { margin-top: 8px; }
 
-/* Ping pool: preview of the address count */
+/* Ping scan: preview of the address count */
 .ping-preview { margin-top: 3px; min-height: 1em; }
 .ping-preview.bad { color: var(--err); }
 /* Tasks: placeholder values, config backups; production guard */
@@ -1031,6 +1031,7 @@ input.bad { border-color: var(--err) !important; }
 .cap-kv .v { user-select: text; word-break: break-word; }
 .cap-link { border: 0; background: none; padding: 0; color: var(--accent); cursor: pointer; font: inherit; text-align: left; }
 .cap-link:hover { text-decoration: underline; }
+.cap-warn .cap-link { color: inherit; }
 .cap-table { border: 1px solid var(--line); border-radius: 7px; background: var(--bg-2); font-size: 12.5px; }
 .cap-trow { display: grid; grid-template-columns: 56px 110px 1.4fr 64px 1.4fr; gap: 8px; padding: 3px 10px; }
 .cap-trow.head, .cap-row.head { color: var(--muted); font-size: 11.5px; border-bottom: 1px solid var(--line); }
@@ -1054,3 +1055,14 @@ input.bad { border-color: var(--err) !important; }
 .cap-detail { border: 1px solid var(--line); border-radius: 7px; background: var(--bg-2); padding: 8px 12px; max-height: 30vh; overflow: auto; }
 .cap-lines { margin: 0 0 8px; padding-left: 18px; font-size: 12.5px; user-select: text; }
 .cap-hex { margin: 0; font-family: var(--mono); font-size: 12px; color: var(--muted); user-select: text; white-space: pre; }
+.tls-row { grid-template-columns: 72px minmax(120px, 1fr) minmax(150px, 1.5fr) 120px minmax(150px, 1.6fr); }
+.tls-row .i.ok { color: var(--ok); }
+.cap-msgs { max-height: 38vh; display: flex; flex-direction: column; gap: 8px; }
+.cap-msg { border-top: 1px solid var(--line); padding-top: 6px; }
+.cap-msg-head { display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; }
+.cap-msg-head .dir { font-family: var(--mono); color: var(--accent); }
+.cap-msg-head .title { font-weight: 600; user-select: text; word-break: break-all; }
+.cap-msg details { margin: 4px 0 0 18px; font-size: 12px; }
+.cap-msg summary { cursor: pointer; color: var(--muted); }
+.cap-body { margin: 4px 0 0 18px; font-family: var(--mono); font-size: 12px; user-select: text; white-space: pre-wrap; word-break: break-word; max-height: 24vh; overflow: auto; }
+.cap-msg > .cap-hex { margin: 4px 0 0 18px; max-height: 24vh; overflow: auto; }

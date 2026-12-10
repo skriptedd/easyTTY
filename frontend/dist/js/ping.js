@@ -1,4 +1,4 @@
-// Ping pool: pings many addresses at once (ranges, networks, names), once or
+// Ping scan: pings many addresses at once (ranges, networks, names), once or
 // again and again, e.g. to watch switches come back after a reload. The run
 // lives in the backend, so the dialog can close while it keeps watching.
 import { api, clipboard, errMsg, events } from "./api.js";
@@ -47,13 +47,13 @@ function announce(changes, cameUp = 0, wentDown = 0) {
   if (cameUp + wentDown > MAX_TOASTS || changes.length > MAX_TOASTS) {
     const up = cameUp || changes.filter((c) => c.alive).length;
     const down = wentDown || changes.length - up;
-    toast(`Ping-Pool: ${up} wieder erreichbar, ${down} ohne Antwort.`, "info", 8000,
+    toast(`Ping-Scan: ${up} wieder erreichbar, ${down} ohne Antwort.`, "info", 8000,
       [{ label: "Anzeigen", close: true, action: () => openPing() }]);
     return;
   }
   for (const c of changes) {
     toast(c.alive ? `${hostLabel(c)} antwortet wieder.` : `${hostLabel(c)} antwortet nicht mehr.`, c.alive ? "ok" : "err", 8000,
-      [{ label: "Ping-Pool", close: true, action: () => openPing() }]);
+      [{ label: "Ping-Scan", close: true, action: () => openPing() }]);
   }
 }
 
@@ -106,7 +106,7 @@ export function copyTable(st, sessions) {
 }
 
 /**
- * Opens the ping pool. preset: {spec, title} from a folder; it starts right away.
+ * Opens the ping scan. preset: {spec, title} from a folder; it starts right away.
  */
 export async function openPing(preset = null) {
   let info;
@@ -332,7 +332,7 @@ export async function openPing(preset = null) {
   await modal((c) => {
     close = c;
     return {
-      head: preset?.title ? `Ping-Pool – ${preset.title}` : "Ping-Pool",
+      head: preset?.title ? `Ping-Scan – ${preset.title}` : "Ping-Scan",
       wide: true,
       onKey: (e) => { if (e.key === "Enter" && e.ctrlKey && !running()) { e.preventDefault(); toggle(); } },
       body: h("div", { class: "grid ping" },

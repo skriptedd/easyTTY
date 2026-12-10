@@ -3,7 +3,8 @@
 // then filter, search and take single packets apart.
 import { api, errMsg } from "./api.js";
 import { fmtDate, fmtSize, h, modal, toast } from "./ui.js";
-import { filterFor, fmtDuration, fmtLease, fmtRate, fmtTime } from "./captureView.js";
+import { filterFor, fmtDuration, fmtLease, fmtRate, fmtTime, tlsSummary } from "./captureView.js";
+import { tlsView } from "./captureTLS.js";
 
 const PAGE = 500;
 const FILTER_DELAY = 200;
@@ -29,19 +30,25 @@ export function openCapture() {
   const more = h("button", { class: "btn small", type: "button", hidden: true, onclick: () => load(true) }, "Weitere laden");
   const detail = h("div", { class: "cap-detail", hidden: true });
   const packetView = h("div", { class: "cap-packets", hidden: true }, filter, filterMsg, list, more, detail);
+  const tls = tlsView((sum) => {
+    report.tls = sum;
+    checkView.replaceChildren(...portCheck(report, show, () => tab("tls")));
+  });
   const empty = h("div", { class: "cap-empty" },
-    h("p", {}, "Öffnet einen Mitschnitt (.pcap oder .pcapng) und zeigt, was am Port los ist: Nachbar-Switch, VLANs, DHCP, Spanning Tree, Gateways, doppelte IPs und Broadcast-Last."),
+    h("p", {}, "Öffnet einen Mitschnitt (.pcap, .pcapng oder .snoop, auch gepackt als .gz) und zeigt, was am Port los ist: Nachbar-Switch, VLANs, DHCP, Spanning Tree, Gateways, doppelte IPs, Broadcast- und ARP-Stürme, Schleifen, Scans und TCP-Probleme."),
     h("p", { class: "hint" }, "Mitschneiden kann der Switch selbst, ein Mitschnitt-Programm am Laptop am Spiegel-Port oder tcpdump. Die Datei wird nur gelesen."));
-  const body = h("div", { class: "cap" }, h("div", { class: "cap-top" }, tabs, info, openBtn), empty, checkView, packetView);
+  const body = h("div", { class: "cap" }, h("div", { class: "cap-top" }, tabs, info, openBtn), empty, checkView, packetView, tls.el);
 
   const tab = (name) => {
     tabs.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.t === name));
     checkView.hidden = name !== "check";
     packetView.hidden = name !== "packets";
+    tls.el.hidden = name !== "tls";
     if (name === "packets") filter.focus();
   };
   const tabBtn = (t, label) => h("button", { type: "button", "data-t": t, onclick: () => tab(t) }, label);
-  tabs.append(tabBtn("check", "Port-Check"), tabBtn("packets", "Pakete"));
+  const tlsTab = tabBtn("tls", "TLS");
+  tabs.append(tabBtn("check", "Port-Check"), tabBtn("packets", "Pakete"), tlsTab);
 
   /** Shows the packets behind a report line. */
   const show = (text) => {
@@ -74,7 +81,9 @@ export function openCapture() {
     empty.hidden = true;
     tabs.hidden = false;
     info.textContent = `${r.file} · ${nf(r.packets)} Pakete · ${fmtSize(r.bytes)} · ${fmtDuration(r.seconds)}` + (r.start ? ` · ab ${fmtDate(r.start)}` : "");
-    checkView.replaceChildren(...portCheck(r, show));
+    checkView.replaceChildren(...portCheck(r, show, () => tab("tls")));
+    tlsTab.hidden = !r.tls.sessions;
+    tls.show(r.tls);
     filter.value = "";
     detail.hidden = true;
     query("");
@@ -159,9 +168,9 @@ const link = (text, filterText, show) => filterText
   ? h("button", { class: "cap-link", type: "button", title: `Pakete dazu anzeigen (${filterText})`, onclick: () => show(filterText) }, text)
   : h("span", {}, text);
 
-function portCheck(r, show) {
+function portCheck(r, show, showTLS) {
   const out = [];
-  if (r.warnings.length) out.push(h("div", { class: "cap-warn" }, r.warnings.map((w) => h("div", {}, w))));
+  if (r.warnings.length) out.push(h("div", { class: "cap-warn" }, r.warnings.map((w) => h("div", {}, link(w.text, w.filter, show)))));
   else if (r.packets) out.push(h("div", { class: "cap-ok" }, "Nichts Auffälliges gefunden."));
   out.push(section("Nachbar (LLDP/CDP)", ...(r.neighbors.length ? r.neighbors.map((n) => neighbor(n, show))
     : [none("Kein LLDP/CDP gesehen. Switche senden es meist alle 30–60 s: länger mitschneiden, oder es ist am Port abgeschaltet.")])));
@@ -170,6 +179,10 @@ function portCheck(r, show) {
   out.push(section("Spanning Tree", r.stp.length ? stpTable(r, show)
     : none("Keine BPDUs gesehen: kein Spanning Tree an diesem Port, oder ein BPDU-Filter ist an.")));
   if (r.gateways.length || r.routers6.length) out.push(section("Gateways", gatewayList(r, show)));
+  if (r.tls.sessions) {
+    out.push(section("TLS", h("div", {}, h("button", { class: "cap-link", type: "button", onclick: showTLS }, tlsSummary(r.tls)),
+      r.tls.decrypted < r.tls.sessions ? h("span", { class: "muted" }, " · mit Schlüssel entschlüsseln") : null)));
+  }
   out.push(h("div", { class: "cap-cols" },
     section("Last", kv([
       ["Broadcast", `${nf(r.broadcast.packets)} · Ø ${fmtRate(r.broadcast.perSec)} · Spitze ${nf(r.broadcast.peak)}/s`],

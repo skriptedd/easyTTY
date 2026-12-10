@@ -1,6 +1,6 @@
 // Subnet calculator (Alt+M): network, broadcast, host range, mask, wildcard,
 // binary view, ready Cisco lines and splitting into smaller networks. Every
-// value copies on click; a network can go straight into the ping pool.
+// value copies on click; a network can go straight into the ping scan.
 import { clipboard } from "./api.js";
 import { h, modal, store, toast } from "./ui.js";
 import { calc, parseInput, prefixInfo, split, toBin, toIp } from "./subnetCalc.js";
@@ -26,7 +26,7 @@ function binary(n, prefix) {
 }
 
 /**
- * Opens the calculator. hooks.ping(spec, title) opens the ping pool;
+ * Opens the calculator. hooks.ping(spec, title) opens the ping scan;
  * start: text to calculate first (else the last input).
  */
 export function openSubnet(hooks = {}, start = "") {
@@ -34,7 +34,7 @@ export function openSubnet(hooks = {}, start = "") {
     placeholder: "10.1.2.77/26 · 10.1.2.77 255.255.255.192 · 10.1.2.64 0.0.0.63",
     value: start || store.get(LAST_KEY, "") });
   const out = h("div", { class: "sn-out" });
-  const pingBtn = h("button", { class: "btn", type: "button", onclick: () => cur && ping(`${toIp(cur.network)}/${cur.prefix}`, `${toIp(cur.network)}/${cur.prefix}`) }, "Im Ping-Pool anpingen");
+  const pingBtn = h("button", { class: "btn", type: "button", onclick: () => cur && ping(`${toIp(cur.network)}/${cur.prefix}`, `${toIp(cur.network)}/${cur.prefix}`) }, "Im Ping-Scan anpingen");
   const splitSel = h("select", {});
   const splitOut = h("div", { class: "sn-split" });
   const splitBox = h("div", { class: "sn-split-box" },
@@ -56,7 +56,7 @@ export function openSubnet(hooks = {}, start = "") {
         val(`${toIp(s.network)}/${s.prefix}`),
         h("span", {}, `${toIp(s.first)} – ${toIp(s.last)}`),
         h("span", { class: "muted" }, `Broadcast ${toIp(s.broadcast)}`),
-        h("button", { class: "btn small", type: "button", title: "Dieses Netz im Ping-Pool anpingen", disabled: s.total > MAX_PING,
+        h("button", { class: "btn small", type: "button", title: "Dieses Netz im Ping-Scan anpingen", disabled: s.total > MAX_PING,
           onclick: () => ping(`${toIp(s.network)}/${s.prefix}`, `${toIp(s.network)}/${s.prefix}`) }, "Pingen")))));
   };
 
@@ -117,7 +117,7 @@ export function openSubnet(hooks = {}, start = "") {
     const c = calc(r.ip, r.prefix);
     cur = c;
     pingBtn.disabled = c.total > MAX_PING;
-    pingBtn.title = pingBtn.disabled ? `Der Ping-Pool nimmt höchstens ${fmt(MAX_PING)} Adressen, teil das Netz unten auf` : "Alle Adressen dieses Netzes im Ping-Pool anpingen";
+    pingBtn.title = pingBtn.disabled ? `Der Ping-Scan nimmt höchstens ${fmt(MAX_PING)} Adressen, teil das Netz unten auf` : "Alle Adressen dieses Netzes im Ping-Scan anpingen";
     const net = `${toIp(c.network)}/${c.prefix}`;
     const ciscoLines = [
       ["Interface", `ip address ${toIp(c.first)} ${toIp(c.mask)}`],

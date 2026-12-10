@@ -23,7 +23,7 @@ SFTP and RDP in one app. The user interface and the documentation are in German.
 | **Ordnen** | Sessions in Ordnern, Farbe nach Protokoll, Icon nach Gerätetyp, Notizen, Suche, „Zuletzt verwendet“ |
 | **Arbeiten** | Tabs, Fenster-Layouts als Blöcke in der Tableiste, sicheres Einfügen ganzer Configs |
 | **Dateien** | SFTP-Browser, Firmware-Server für Switche (HTTP, TFTP, SCP/SFTP) |
-| **Netz** | Ping-Pool (auch TCP-Ports), Subnetz-Rechner |
+| **Netz** | Ping-Scan (auch TCP-Ports), Subnetz-Rechner |
 | **Überblick** | Server-Status, Session-Logs mit Zeitstempel |
 | **Automatisieren** | Aufgaben mit Zeitplan, KI-Zugriff per MCP mit Freigabe |
 | **Mitnehmen** | Import aus PuTTY, SecureCRT und `~/.ssh/config`, Export ohne Zugangsdaten, portable Version |
@@ -97,9 +97,10 @@ Aus SecureCRT kommst du genauso, siehe Einstellungen → „Aus anderen Programm
 **Dateien und Geräte**
 
 - **SFTP-Browser** pro Tab: Server und PC nebeneinander, Ordner, Drag & Drop aus dem Explorer, Fortschritt mit Abbruch. Downloads überschreiben nie. Bei vorhandenen Namen fragt der Upload: überschreiben, umbenennen oder überspringen. Ersetzt wird erst nach vollständiger Übertragung.
-- **Ping-Pool** (Alt+O oder Ordner-Rechtsklick → „Ordner anpingen“): pingt einzelne IPs, Bereiche (`10.0.0.1-50`), Netze (`10.0.0.0/24`), `10.0.0.*` und Namen, bis 4096 Adressen, 64 gleichzeitig. Zeigt Antwortzeit, TTL und auf Wunsch den DNS-Namen, gespeicherte Sessions erkennt er am Namen. „Wiederholen“ pingt immer wieder und meldet, wenn ein Gerät weg ist oder zurückkommt, auch bei geschlossenem Fenster, praktisch nach einem `reload`. Optional prüft er TCP-Ports (z. B. 22, 23, 443, bis 8): offen, zu oder keine Antwort, Geräte, die Ping blocken, aber einen offenen Port haben, zählen als erreichbar. Doppelklick verbindet. „Kopieren ▾“ kopiert erreichbare, unerreichbare oder alle Adressen, auf Wunsch mit Namen oder als Tabelle für Excel. Braucht keine Admin-Rechte. Zeigt beim Tippen, wie viele Adressen die Eingabe ergibt.
-- **Subnetz-Rechner** (Alt+M): `10.1.2.77/26`, mit Maske oder Cisco-Wildcard, oder nur `/27` (dann Maske, Wildcard, Anzahl und Schrittweite). Leeres Feld: Tabelle /8 bis /32. Zeigt Netz, Broadcast, Host-Bereich, Anzahl, Maske, Wildcard, Adressart und die Bits binär, dazu fertige Cisco-Zeilen (Interface, Route, ACL, OSPF). Teilt Netze auf, jeder Wert kopiert sich per Klick, jedes Netz lässt sich direkt im Ping-Pool anpingen.
-- **Mitschnitt auswerten** (Knopf mit der Pulslinie): öffnet `.pcap`/`.pcapng` (vom Switch, von tcpdump oder einem Mitschnitt-Programm am Spiegel-Port) und macht daraus einen Port-Check: Nachbar per LLDP/CDP mit Port, Mgmt-IP, Native- und Voice-VLAN, DHCP-Server samt Gateway und DNS, Spanning-Tree-Root, HSRP/VRRP, VLANs, Broadcast-Last und Top-Sender, mit Warnungen bei fremdem DHCP-Server, doppelter IP, DTP oder Broadcast-Sturm. Paketliste mit Filter (`dhcp`, `10.0.0.0/24`, `port 22`, `vlan 10`, `!arp`, Text), Klick zerlegt ein Paket mit Hex-Ansicht. Nur lesend, ohne Treiber.
+- **Ping-Scan** (Alt+O oder Ordner-Rechtsklick → „Ordner anpingen“): pingt einzelne IPs, Bereiche (`10.0.0.1-50`), Netze (`10.0.0.0/24`), `10.0.0.*` und Namen, bis 4096 Adressen, 64 gleichzeitig. Zeigt Antwortzeit, TTL und auf Wunsch den DNS-Namen, gespeicherte Sessions erkennt er am Namen. „Wiederholen“ pingt immer wieder und meldet, wenn ein Gerät weg ist oder zurückkommt, auch bei geschlossenem Fenster, praktisch nach einem `reload`. Optional prüft er TCP-Ports (z. B. 22, 23, 443, bis 8): offen, zu oder keine Antwort, Geräte, die Ping blocken, aber einen offenen Port haben, zählen als erreichbar. Doppelklick verbindet. „Kopieren ▾“ kopiert erreichbare, unerreichbare oder alle Adressen, auf Wunsch mit Namen oder als Tabelle für Excel. Braucht keine Admin-Rechte. Zeigt beim Tippen, wie viele Adressen die Eingabe ergibt.
+- **Subnetz-Rechner** (Alt+M): `10.1.2.77/26`, mit Maske oder Cisco-Wildcard, oder nur `/27` (dann Maske, Wildcard, Anzahl und Schrittweite). Leeres Feld: Tabelle /8 bis /32. Zeigt Netz, Broadcast, Host-Bereich, Anzahl, Maske, Wildcard, Adressart und die Bits binär, dazu fertige Cisco-Zeilen (Interface, Route, ACL, OSPF). Teilt Netze auf, jeder Wert kopiert sich per Klick, jedes Netz lässt sich direkt im Ping-Scan anpingen.
+- **Mitschnitt auswerten** (Knopf mit der Pulslinie): öffnet `.pcap`/`.pcapng` (vom Switch, von tcpdump oder einem Mitschnitt-Programm am Spiegel-Port) und macht daraus einen Port-Check: Nachbar per LLDP/CDP mit Port, Mgmt-IP, Native- und Voice-VLAN, DHCP-Server samt Gateway und DNS, Spanning-Tree-Root, HSRP/VRRP, VLANs, Broadcast-Last und Top-Sender, mit Warnungen bei fremdem DHCP-Server, doppelter IP, ARP- oder Broadcast-Sturm, Schleife, Scans, DTP, TCP-Wiederholungen und mehr (ein Klick zeigt die Pakete dazu). Paketliste mit Filter (`dhcp`, `10.0.0.0/24`, `port 22`, `vlan 10`, `!arp`, Text), Klick zerlegt ein Paket mit Hex-Ansicht. Liest auch snoop und gzip-gepackte Mitschnitte. Nur lesend, ohne Treiber.
+- **TLS entschlüsseln** im Mitschnitt: mit Keylog-Datei (SSLKEYLOGFILE) oder dem RSA-Schlüssel des Servers. HTTP/1.x und HTTP/2 werden als Anfragen und Antworten lesbar, auch nach STARTTLS (Mail, Datenbank). Schlüssel bleiben nur im Speicher.
 - **Firmware-Server**: gibt einen Ordner nur lesend per TFTP, HTTP und SCP/SFTP frei und zeigt fertige Befehle wie `copy tftp://…`. Auf Wunsch nimmt er Running-Configs per TFTP an.
 - **Running-Config sichern**: Rechtsklick auf den Tab, auch über eine reine Konsole. Landet im wählbaren Config-Ordner.
 - **Befehl beobachten**: Rechtsklick auf den Tab führt einen Befehl alle paar Sekunden aus und markiert, was sich geändert hat, etwa beim Warten auf einen Link.
@@ -133,7 +134,7 @@ Alle Kürzel zeigt **Alt+K**. Die Alt-Kürzel lassen sich in den Einstellungen a
 | Alt+B | SFTP öffnen, hineinspringen, schließen |
 | Alt+0, Esc | Zurück ins Terminal |
 | Alt+I | Server-Status |
-| Alt+O | Ping-Pool |
+| Alt+O | Ping-Scan |
 | Alt+M | Subnetz-Rechner |
 | Alt+R, Strg+Pause | Break senden |
 | Alt+U | Firmware-Server |

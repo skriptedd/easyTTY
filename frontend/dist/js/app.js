@@ -166,7 +166,7 @@ function sessionsInFolder(folderId) {
   return treeData.sessions.filter((s) => ids.has(s.folderId));
 }
 
-/** Subnet calculator; a network from it opens in the ping pool. */
+/** Subnet calculator; a network from it opens in the ping scan. */
 function openSubnetCalc() {
   openSubnet({ ping: (spec, title) => openPing({ spec, title }) });
 }

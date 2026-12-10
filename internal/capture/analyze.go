@@ -12,10 +12,9 @@ import (
 
 // Thresholds for warnings and list sizes.
 const (
-	bcastStormPerSec = 500 // broadcasts in one second that look like a storm or loop
-	topTalkers       = 10
-	topProtocols     = 16
-	maxMACsPerIP     = 8
+	topTalkers   = 10
+	topProtocols = 16
+	maxMACsPerIP = 8
 )
 
 // Count is a name with packets (and bytes where it matters).
@@ -88,7 +87,8 @@ type Report struct {
 	Broadcast       Load         `json:"broadcast"`
 	Multicast       Load         `json:"multicast"`
 	DTP             int          `json:"dtp"`
-	Warnings        []string     `json:"warnings"`
+	TLS             TLSSummary   `json:"tls"`
+	Warnings        []Warning    `json:"warnings"`
 }
 
 type analyzer struct {
@@ -107,6 +107,7 @@ type analyzer struct {
 	bcastSec    map[int64]int
 	mcastSec    map[int64]int
 	unknownLink int
+	chk         *checker
 }
 
 func newAnalyzer() *analyzer {
@@ -114,7 +115,7 @@ func newAnalyzer() *analyzer {
 		neighbors: map[string]*Neighbor{}, dhcp: map[netip.Addr]*DHCPServer{}, dhcpClients: map[netip.Addr]map[[6]byte]bool{},
 		bridges: map[string]*Bridge{}, gateways: map[string]*Gateway{}, routers6: map[string]bool{},
 		arp: map[netip.Addr]map[[6]byte]bool{}, vlans: map[int]int{}, protos: map[string]int{},
-		talkers: map[string]*Count{}, bcastSec: map[int64]int{}, mcastSec: map[int64]int{},
+		talkers: map[string]*Count{}, bcastSec: map[int64]int{}, mcastSec: map[int64]int{}, chk: newChecker(),
 	}
 }
 
@@ -164,6 +165,7 @@ func (a *analyzer) add(f frame, d *dec) {
 	if d.ra {
 		a.routers6[d.srcIP.String()] = true
 	}
+	a.chk.add(f, d)
 }
 
 func talker(d *dec) string {
@@ -371,9 +373,9 @@ func (a *analyzer) finish() Report {
 	if len(r.Talkers) > topTalkers {
 		r.Talkers = r.Talkers[:topTalkers]
 	}
-	r.Warnings = append(slices.Clone(r.Warnings), a.warnings(&r)...)
+	r.Warnings = append(append(slices.Clone(r.Warnings), a.warnings(&r)...), a.chk.warnings(&r)...)
 	if r.Warnings == nil {
-		r.Warnings = []string{}
+		r.Warnings = []Warning{}
 	}
 	return r
 }
@@ -395,8 +397,8 @@ func (a *analyzer) conflicts() []Conflict {
 	return out
 }
 
-func (a *analyzer) warnings(r *Report) []string {
-	var w []string
+func (a *analyzer) warnings(r *Report) []Warning {
+	var w []Warning
 	var answering []string
 	for _, s := range r.DHCP {
 		if s.Offers+s.Acks > 0 {
@@ -404,10 +406,10 @@ func (a *analyzer) warnings(r *Report) []string {
 		}
 	}
 	if len(answering) > 1 {
-		w = append(w, fmt.Sprintf("%d DHCP-Server antworten (%s). Ist einer davon fremd?", len(answering), strings.Join(answering, ", ")))
+		w = append(w, Warning{fmt.Sprintf("%d DHCP-Server antworten (%s). Ist einer davon fremd?", len(answering), strings.Join(answering, ", ")), "dhcp"})
 	}
 	for _, c := range r.Conflicts {
-		w = append(w, fmt.Sprintf("%s wird von %d MAC-Adressen beansprucht (%s): doppelte IP?", c.IP, len(c.MACs), strings.Join(c.MACs, ", ")))
+		w = append(w, Warning{fmt.Sprintf("%s wird von %d MAC-Adressen beansprucht (%s): doppelte IP?", c.IP, len(c.MACs), strings.Join(c.MACs, ", ")), "arp " + c.IP})
 	}
 	roots := map[int]map[string]bool{}
 	for _, b := range r.STP {
@@ -418,20 +420,17 @@ func (a *analyzer) warnings(r *Report) []string {
 	}
 	for _, vlan := range slices.Sorted(maps.Keys(roots)) {
 		if len(roots[vlan]) > 1 {
-			w = append(w, fmt.Sprintf("Verschiedene Root-Bridges%s: der Spanning Tree ist sich nicht einig.", vlanSuffix(vlan)))
+			w = append(w, Warning{fmt.Sprintf("Verschiedene Root-Bridges%s: der Spanning Tree ist sich nicht einig.", vlanSuffix(vlan)), "stp"})
 		}
 	}
 	if r.TopologyChanges > 0 {
-		w = append(w, fmt.Sprintf("%d Topologie-Änderungen im Spanning Tree: flattert ein Port?", r.TopologyChanges))
+		w = append(w, Warning{fmt.Sprintf("%d Topologie-Änderungen im Spanning Tree: flattert ein Port?", r.TopologyChanges), "stp"})
 	}
 	if r.DTP > 0 {
-		w = append(w, "Der Port spricht DTP und kann sich selbst zum Trunk machen. An Endgeräte-Ports besser fest auf Access stellen.")
-	}
-	if r.Broadcast.Peak >= bcastStormPerSec {
-		w = append(w, fmt.Sprintf("Bis zu %d Broadcasts pro Sekunde: Broadcast-Sturm oder Schleife?", r.Broadcast.Peak))
+		w = append(w, Warning{"Der Port spricht DTP und kann sich selbst zum Trunk machen. An Endgeräte-Ports besser fest auf Access stellen.", "dtp"})
 	}
 	if a.unknownLink > 0 {
-		w = append(w, fmt.Sprintf("%d Pakete mit einem Linktyp, den easyTTY nicht entschlüsselt.", a.unknownLink))
+		w = append(w, Warning{Text: fmt.Sprintf("%d Pakete mit einem Linktyp, den easyTTY nicht entschlüsselt.", a.unknownLink)})
 	}
 	return w
 }

@@ -255,7 +255,7 @@ func TestPortCheckReport(t *testing.T) {
 	if !slices.ContainsFunc(r.VLANs, func(c Count) bool { return c.Name == "VLAN 20" && c.Packets == 1 }) {
 		t.Errorf("vlans = %+v", r.VLANs)
 	}
-	all := strings.Join(r.Warnings, "\n")
+	all := texts(r.Warnings)
 	for _, want := range []string{"2 DHCP-Server", "192.0.2.50 wird von 2 MAC", "1 Topologie-Änderungen", "DTP"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("warning %q missing in:\n%s", want, all)
@@ -365,7 +365,7 @@ func TestBrokenFiles(t *testing.T) {
 	if err != nil {
 		t.Fatalf("cut file: %v", err)
 	}
-	if c.Report.Packets != 10 || !strings.Contains(strings.Join(c.Report.Warnings, " "), "abgeschnitten") {
+	if c.Report.Packets != 10 || !strings.Contains(texts(c.Report.Warnings), "abgeschnitten") {
 		t.Errorf("cut file report: %d packets, %v", c.Report.Packets, c.Report.Warnings)
 	}
 	huge := append([]byte{}, full[:24]...)
@@ -473,7 +473,7 @@ func TestMoreProtocols(t *testing.T) {
 }
 
 func TestStormWarning(t *testing.T) {
-	frames := make([][]byte, bcastStormPerSec)
+	frames := make([][]byte, bcastStormPeak)
 	for i := range frames {
 		frames[i] = eth(bcast, macA, 0x0806, arp(1, macA, ipb(192, 0, 2, 50), make([]byte, 6), ipb(192, 0, 2, 1)))
 	}
@@ -491,7 +491,7 @@ func TestStormWarning(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := open(t, path).Report
-	if r.Broadcast.Peak != bcastStormPerSec || !strings.Contains(strings.Join(r.Warnings, " "), "Broadcast-Sturm") {
+	if r.Broadcast.Peak != bcastStormPeak || !strings.Contains(texts(r.Warnings), "Broadcast-Sturm") {
 		t.Errorf("broadcast %+v, warnings %v", r.Broadcast, r.Warnings)
 	}
 }

@@ -6,6 +6,7 @@ package capture
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -77,8 +78,56 @@ func newFrameReader(r io.Reader) (frameReader, error) {
 		return &pcapng{p: p}, nil
 	case isPcapMagic(magic):
 		return newPcap(p)
+	case string(magic) == "snoo":
+		return newSnoop(p)
 	}
 	return nil, errBad
+}
+
+// --- Solaris snoop (RFC 1761) ---
+
+type snoopFile struct {
+	p    *posReader
+	link uint16
+}
+
+func newSnoop(p *posReader) (*snoopFile, error) {
+	h, err := p.read(16)
+	if err != nil || string(h[:8]) != "snoop\x00\x00\x00" {
+		return nil, errBad
+	}
+	f := &snoopFile{p: p}
+	if binary.BigEndian.Uint32(h[12:]) == 4 { // DL_ETHER
+		f.link = linkEthernet
+	}
+	return f, nil
+}
+
+func (f *snoopFile) format() string { return "snoop" }
+
+func (f *snoopFile) next() (frame, error) {
+	h, err := f.p.read(24)
+	if err == io.EOF {
+		return frame{}, io.EOF
+	}
+	if err != nil {
+		return frame{}, fmt.Errorf("%w: Datei endet mitten in einem Paket", errBad)
+	}
+	be := binary.BigEndian
+	orig, incl, rec := be.Uint32(h), be.Uint32(h[4:]), be.Uint32(h[8:])
+	if incl > maxPacket || rec < 24+incl || rec > 24+incl+64 {
+		return frame{}, fmt.Errorf("%w: kaputter Eintrag", errBad)
+	}
+	off := f.p.pos
+	data, err := f.p.read(int(incl))
+	if err == nil {
+		err = f.p.skip(int(rec - 24 - incl))
+	}
+	if err != nil {
+		return frame{}, fmt.Errorf("%w: Datei endet mitten in einem Paket", errBad)
+	}
+	t := time.Unix(int64(be.Uint32(h[16:])), int64(be.Uint32(h[20:]))*1000)
+	return frame{time: t, link: f.link, data: data, origLen: int(orig), offset: off}, nil
 }
 
 func isPcapMagic(b []byte) bool {
@@ -145,9 +194,43 @@ type ngIface struct {
 }
 
 type pcapng struct {
-	p      *posReader
-	order  binary.ByteOrder
-	ifaces []ngIface
+	p       *posReader
+	order   binary.ByteOrder
+	ifaces  []ngIface
+	secrets []byte // TLS key log from comments and decryption secrets blocks
+}
+
+// maxSecrets caps the key material a capture file may carry.
+const maxSecrets = 4 << 20
+
+// keep stores comment or secrets text that may hold TLS key log lines.
+func (f *pcapng) keep(b []byte) {
+	if len(f.secrets)+len(b)+1 > maxSecrets || !mayHoldKeys(b) {
+		return
+	}
+	f.secrets = append(append(f.secrets, b...), '\n')
+}
+
+func mayHoldKeys(b []byte) bool {
+	return bytes.Contains(b, []byte("SECRET")) || bytes.Contains(b, []byte("RANDOM")) || bytes.Contains(b, []byte("RSA "))
+}
+
+// comments keeps the comment options (code 1) of a block.
+func (f *pcapng) comments(opts []byte) {
+	for len(opts) >= 4 {
+		code, n := f.order.Uint16(opts), int(f.order.Uint16(opts[2:]))
+		if code == 0 || 4+n > len(opts) {
+			return
+		}
+		if code == 1 {
+			f.keep(opts[4 : 4+n])
+		}
+		step := 4 + (n+3)&^3
+		if step > len(opts) {
+			return
+		}
+		opts = opts[step:]
+	}
 }
 
 func (f *pcapng) format() string { return "pcapng" }
@@ -192,6 +275,10 @@ func (f *pcapng) next() (frame, error) {
 			fr, ok = f.simple(body, off)
 		case 2: // obsolete packet block
 			fr, ok = f.obsolete(body, off)
+		case 10: // decryption secrets
+			if len(body) >= 8 && f.order.Uint32(body) == 0x544c534b { // TLS key log
+				f.keep(body[8:min(len(body), 8+int(f.order.Uint32(body[4:])))])
+			}
 		}
 		if ok {
 			return fr, nil
@@ -217,8 +304,12 @@ func (f *pcapng) section(h []byte) error {
 		return fmt.Errorf("%w: kaputter Abschnitt", errBad)
 	}
 	f.ifaces = nil
-	if err := f.p.skip(int(total) - 12); err != nil {
+	body, err := f.p.read(int(total) - 12)
+	if err != nil {
 		return fmt.Errorf("%w: Datei endet mitten in einem Block", errBad)
+	}
+	if len(body) > 16 {
+		f.comments(body[12 : len(body)-4]) // after version and section length
 	}
 	return nil
 }
@@ -278,6 +369,9 @@ func (f *pcapng) packetAt(id uint32, b []byte, off int64) (frame, bool) {
 func (f *pcapng) enhanced(b []byte, off int64) (frame, bool) {
 	if len(b) < 20 {
 		return frame{}, false
+	}
+	if opt := 20 + (int(f.order.Uint32(b[12:]))+3)&^3; opt > 20 && opt < len(b) {
+		f.comments(b[opt:])
 	}
 	return f.packetAt(f.order.Uint32(b), b, off)
 }

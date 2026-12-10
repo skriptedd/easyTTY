@@ -1,6 +1,7 @@
 package capture
 
 import (
+	"bytes"
 	"encoding/binary"
 	"fmt"
 	"net/netip"
@@ -62,6 +63,47 @@ type dec struct {
 	arp      *arpMsg
 	gateway  *Gateway
 	ra       bool // IPv6 router advertisement
+
+	// Raw signals for the checks (checks.go) and TLS (tls*.go).
+	tcpS     *tcpSeg
+	icmpM    *icmpMsg
+	dnsResp  bool
+	dnsRcode byte
+	frag     *ipFrag
+	pause    bool // Ethernet flow control
+	lldpBye  bool // LLDP with TTL 0: the neighbour signs off
+	election bool // Windows master browser election
+}
+
+// tcpSeg is what the checks and the stream reassembly need of a TCP segment.
+type tcpSeg struct {
+	flags   byte
+	seq     uint32
+	ack     uint32
+	win     uint16
+	payload []byte // aliases the frame data
+}
+
+// TCP flag bits.
+const (
+	tcpFIN = 1 << iota
+	tcpSYN
+	tcpRST
+	tcpPSH
+	tcpACK
+)
+
+type icmpMsg struct {
+	v6         bool
+	typ, code  byte
+	echoTarget bool // echo request
+}
+
+// ipFrag is one IPv4 fragment (or the first part of a fragmented packet).
+type ipFrag struct {
+	id       uint16
+	proto    byte
+	off, end int // byte range in the original payload
 }
 
 func (d *dec) add(format string, args ...any) {
@@ -153,6 +195,9 @@ func (d *dec) ethertype(et uint16, b []byte) {
 		d.lldp(b)
 	case 0x8809:
 		d.slow(b)
+	case 0x8808:
+		d.pause = len(b) >= 4 && be16(b) == 1
+		d.set("Flow Control", "Pause-Frame: Gegenstelle soll kurz nicht senden")
 	case 0x888e:
 		d.set("802.1X", "Anmeldung am Port (EAPOL)")
 	case 0x9000:
@@ -161,6 +206,14 @@ func (d *dec) ethertype(et uint16, b []byte) {
 		d.set("MPLS", "")
 	case 0x88f7:
 		d.set("PTP", "Zeitsynchronisation")
+	case 0x88e5:
+		d.set("MACsec", "verschlüsselt (802.1AE)")
+	case 0x8863, 0x8864:
+		d.set("PPPoE", "")
+	case 0x8137:
+		d.set("IPX", "")
+	case 0x809b, 0x80f3:
+		d.set("AppleTalk", "")
 	default:
 		d.set(fmt.Sprintf("0x%04x", et), "")
 	}
@@ -269,9 +322,14 @@ func (d *dec) ipv4(b []byte) {
 	d.srcIP, d.dstIP = ip4(b[12:]), ip4(b[16:])
 	d.markIPDest()
 	d.add("IPv4: %s → %s, TTL %d, Protokoll %d", d.srcIP, d.dstIP, b[8], b[9])
-	if be16(b[6:])&0x1fff != 0 {
-		d.info = "Fragment"
-		return
+	flags := be16(b[6:])
+	if off := int(flags&0x1fff) * 8; off != 0 || flags&0x2000 != 0 {
+		d.frag = &ipFrag{id: be16(b[4:]), proto: b[9], off: off, end: off + len(b) - ihl}
+		if off != 0 {
+			d.info = fmt.Sprintf("Fragment ab Byte %d", off)
+			d.add("IPv4-Fragment: ID %d, Bytes %d–%d", d.frag.id, off, d.frag.end)
+			return
+		}
 	}
 	d.transport(b[9], b[ihl:])
 }
@@ -364,6 +422,7 @@ func (d *dec) icmp(b []byte) {
 	if b[0] == 3 || b[0] == 11 || b[0] == 5 {
 		t += fmt.Sprintf(" (Code %d)", b[1])
 	}
+	d.icmpM = &icmpMsg{typ: b[0], code: b[1], echoTarget: b[0] == 8}
 	d.info = t
 	d.add("ICMP: %s", t)
 }
@@ -386,6 +445,7 @@ func (d *dec) icmp6(b []byte) {
 		t += " für " + netip.AddrFrom16([16]byte(b[8:24])).String()
 	}
 	d.ra = b[0] == 134
+	d.icmpM = &icmpMsg{v6: true, typ: b[0], code: b[1], echoTarget: b[0] == 128}
 	d.info = t
 	d.add("ICMPv6: %s", t)
 }
@@ -444,7 +504,15 @@ func (d *dec) tcp(b []byte) {
 	if s := service(d.sport, d.dport); s != "" {
 		d.name = s
 	}
+	seg := &tcpSeg{flags: b[13], seq: be32(b[4:]), ack: be32(b[8:]), win: be16(b[14:])}
+	if hl := int(b[12]>>4) * 4; hl >= 20 && hl <= len(b) {
+		seg.payload = b[hl:]
+	}
+	d.tcpS = seg
 	d.info = fmt.Sprintf("%d → %d [%s]", d.sport, d.dport, strings.Join(flags, ", "))
+	if n := len(seg.payload); n > 0 {
+		d.info += fmt.Sprintf(" %d Bytes", n)
+	}
 	d.add("TCP: Port %d → %d, Flags %s, Fenster %d", d.sport, d.dport, strings.Join(flags, " "), be16(b[14:]))
 }
 
@@ -472,6 +540,27 @@ func (d *dec) udp(b []byte) {
 		d.dns(p)
 	case has(1985) || has(2029):
 		d.hsrp(p)
+	case d.sport == 138 && d.dport == 138:
+		d.browser(p)
+	}
+}
+
+var browseSlot = []byte("\\MAILSLOT\\BROWSE\x00")
+
+var browserOps = map[byte]string{1: "Rechner meldet sich", 2: "Liste angefragt", 8: "Wahl zum Master-Browser",
+	9: "Liste angefragt", 11: "Master-Browser meldet sich", 12: "Domäne meldet sich", 15: "Master-Browser meldet sich"}
+
+// browser reads the Windows browser mailslot inside a NetBIOS datagram.
+func (d *dec) browser(b []byte) {
+	i := bytes.Index(b, browseSlot)
+	if i < 0 || i+len(browseSlot) >= len(b) {
+		return
+	}
+	op := b[i+len(browseSlot)]
+	d.election = op == 8
+	if t, ok := browserOps[op]; ok {
+		d.info = "Browser: " + t
+		d.add("NetBIOS-Browser: %s", t)
 	}
 }
 
@@ -485,6 +574,7 @@ func (d *dec) dns(b []byte) {
 	kind := "Anfrage"
 	if b[2]&0x80 != 0 {
 		kind = "Antwort"
+		d.dnsResp, d.dnsRcode = true, b[3]&0x0f
 		if rc := b[3] & 0x0f; rc == 3 {
 			kind = "Antwort: gibt es nicht"
 		} else if rc != 0 {

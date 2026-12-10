@@ -1,5 +1,33 @@
 # Änderungen
 
+## 0.3.21 (2026-12-10)
+
+### Neu
+
+- Mitschnitt: TLS entschlüsseln. Neuer Reiter „TLS“ listet alle TLS-Verbindungen (auch nach
+  STARTTLS) mit Servername, Version und Cipher. „Schlüssel laden…“ nimmt eine Keylog-Datei
+  (SSLKEYLOGFILE, für TLS 1.0 bis 1.3) oder den privaten RSA-Schlüssel des Servers (PEM, ohne
+  Forward Secrecy). Schlüssel, die schon in einer pcapng stecken, werden sofort genutzt. HTTP/1.x
+  und HTTP/2 erscheinen als Anfragen und Antworten (gzip entpackt), andere Protokolle als Text
+  oder Hex. Kann SSL 3.0 bis TLS 1.3, AES-GCM/CBC, ChaCha20, 3DES, DES, RC4, Renegotiation und
+  fortgesetzte Sitzungen. Die Schlüssel bleiben nur im Speicher.
+- Port-Check prüft viel mehr: ARP-Sturm, ARP-Scan und unbeantwortete ARP-Anfragen,
+  Gratuitous-ARP-Flut (Spoofing?), Schleifen (dasselbe Broadcast-Paket immer wieder), UplinkFast-
+  Umschaltung, LLDP-Abmeldung, Pause-Frames, zwei aktive HSRP-Router, mehrere IPv6-Router,
+  DHCP ohne Angebot und NAKs, Master-Browser-Wahlen, ICMP unerreichbar/TTL/Umleitung,
+  DNS-Fehler, überlappende IP-Fragmente (Teardrop), Portscan, Netz-Scan, SYN ohne Antwort,
+  TCP-Wiederholungen und volles Empfangsfenster. Ein Klick auf eine Warnung zeigt die Pakete dazu.
+- Mitschnitt öffnet auch snoop-Dateien und gzip-gepackte Mitschnitte (`.pcap.gz` …).
+
+### Geändert
+
+- „Ping-Pool“ heißt jetzt „Ping-Scan“.
+
+### Behoben
+
+- Ein ARP-Sturm von gut 20 Anfragen pro Sekunde blieb im Port-Check unerkannt (die Grenze lag
+  bei 500 Broadcasts pro Sekunde).
+
 ## 0.3.20 (2026-12-09)
 
 ### Neu

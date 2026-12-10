@@ -78,6 +78,8 @@ func (d *dec) lldp(b []byte) {
 		switch t {
 		case 1:
 			chassis = lldpID(v, 4)
+		case 3:
+			d.lldpBye = len(v) == 2 && be16(v) == 0
 		case 2:
 			n.Port = lldpID(v, 3)
 		case 4:
