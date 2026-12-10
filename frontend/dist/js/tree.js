@@ -9,7 +9,7 @@ export const DRAG_TYPE = "application/x-easytty";
 const EXPANDED_KEY = "easytty.expanded";
 const RECENT_COUNT = 5;
 
-const INDENT = 14; // px per level
+const INDENT = 16; // px per level
 const TWISTY_MID = 12; // centre of a level-0 twisty (padding 6 + half its 12 px)
 
 /** Padding plus one thin guide line per level, under each parent's twisty. */
@@ -30,8 +30,8 @@ const VIEW_KEY = "easytty.treeView"; // "folders" | "groups"
 const GROUP_PREFIX = "grp:"; // expanded-state key of a group node
 const TAGS_KEY = "easytty.treeTags";
 const FOCUS_KEY = "easytty.treeFocus"; // folder the tree is zoomed into ("" = all)
-const ROW = 26; // px, height of a node (sticky folder heads stack by it)
-const CRUMBS = 30; // px, height of the path bar while zoomed in
+const ROW = 27; // px, height of a node (sticky folder heads stack by it)
+const CRUMBS = 32; // px, height of the path bar while zoomed in
 
 export class SessionTree {
   /**
@@ -295,8 +295,19 @@ export class SessionTree {
     // the top while its sessions scroll by (one row lower per level).
     const top = focused ? CRUMBS : 0;
     const walk = (parent, depth, into) => {
-      for (const f of (kidsF.get(parent) || []).sort(byName)) {
-        if (this.filtering && !check(f.id)) continue;
+      const directSessions = (kidsS.get(parent) || []).sort(byName).filter((s) => this.matches(s));
+      const subFolders = (kidsF.get(parent) || []).sort(byName).filter((f) => !this.filtering || check(f.id));
+      // Direct sessions come first so they never visually sink below expanded subfolders.
+      for (const s of directSessions) {
+        const row = this.sessionNode(s, depth, false);
+        row.style.scrollMarginTop = top + (depth - 1) * ROW + "px";
+        into.append(row);
+      }
+      if (directSessions.length && subFolders.length) {
+        const sep = h("div", { class: "tree-subsep", style: indent(depth) }, h("span", {}));
+        into.append(sep);
+      }
+      for (const f of subFolders) {
         const open = this.filtering ? true : this.expanded.has(f.id);
         const head = this.folderNode(f, depth, open, count(f.id));
         head.style.scrollMarginTop = top + (depth - 1) * ROW + "px";
@@ -307,12 +318,6 @@ export class SessionTree {
         const box = h("div", { class: "fbox" }, head);
         walk(f.id, depth + 1, box);
         into.append(box);
-      }
-      for (const s of (kidsS.get(parent) || []).sort(byName)) {
-        if (!this.matches(s)) continue;
-        const row = this.sessionNode(s, depth, false);
-        row.style.scrollMarginTop = top + (depth - 1) * ROW + "px"; // stays below the stuck folder heads
-        into.append(row);
       }
     };
     if (rootOpen) walk(focused || "", 1, frag);
@@ -468,7 +473,7 @@ export class SessionTree {
       class: "play", title: "Fenster-Layout öffnen (alle Sessions in ihren Fenstern)",
       onclick: (e) => { e.stopPropagation(); this.handlers.openLayout(f); },
     }, "▶ ▦") : null,
-    !open && count ? h("span", { class: "count", title: `${count} Session${count === 1 ? "" : "s"} darin` }, String(count)) : null,
+    count ? h("span", { class: "count" + (open ? " open" : ""), title: `${count} Session${count === 1 ? "" : "s"} darin` }, String(count)) : null,
     this.view === "folders" ? h("button", {
       type: "button", class: "zoom", title: "Nur diesen Ordner zeigen (Enter, Doppelklick)",
       onclick: (e) => { e.stopPropagation(); this.setFocus(f.id); },
