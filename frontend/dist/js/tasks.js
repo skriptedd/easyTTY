@@ -247,7 +247,7 @@ export async function openTasks() {
         if (await confirmDialog({ title: "Aufgabe löschen?", message: `„${v.task.name}“ wird gelöscht. Der Verlauf bleibt.`, ok: "Löschen", danger: true })) {
           api.DeleteTask(v.task.id).then(render).catch((e) => toast(errMsg(e), "err"));
         }
-      } }, icon("trash"))));
+      } }, icon("trash")))));
   };
   onRun = () => render();
   render();

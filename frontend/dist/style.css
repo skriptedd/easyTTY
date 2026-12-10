@@ -317,17 +317,35 @@ kbd {
   display: flex;
   align-items: center;
   gap: 7px;
-  max-width: 220px;
+  min-width: 110px;
+  max-width: 260px;
   padding: 0 8px 0 10px;
   border-radius: 7px 7px 0 0;
   cursor: pointer;
   color: var(--muted);
   border: 1px solid transparent;
   border-bottom: 0;
+  box-shadow: inset 0 3px 0 var(--tab-accent, transparent);
   flex: none;
 }
 .tab:hover { background: var(--bg-3); color: var(--text); }
-.tab.active { background: var(--bg); color: var(--text); border-color: var(--line); }
+.tab.active {
+  background: color-mix(in srgb, var(--tab-accent, var(--accent)) 11%, var(--bg));
+  color: var(--text);
+  font-weight: 600;
+  border-color: var(--line);
+}
+.tab-num {
+  font: 600 10px/1 var(--mono);
+  color: var(--muted);
+  background: var(--bg-3);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 2px 4px;
+  flex: none;
+}
+.tab-num[hidden] { display: none; }
+.tab.active .tab-num { color: var(--text); border-color: color-mix(in srgb, var(--tab-accent, var(--accent)) 55%, var(--line)); }
 .tab .state, .pane-label .state { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
 .tab .state.connected, .pane-label .state.connected { background: var(--ok); }
 .tab .state.connecting, .pane-label .state.connecting { background: var(--warn); animation: pulse 1s infinite; }
@@ -635,17 +653,27 @@ kbd {
 
 /* ---------- window layouts (tiles) ---------- */
 .pane-label { display: none; }
-.tabviews.grid { display: grid; gap: 4px; padding: 4px; background: var(--bg-2); }
+.tabviews.grid { display: grid; gap: 6px; padding: 6px; background: var(--bg-2); }
 .tabviews.grid > .welcome { display: none; }
-.tabviews.grid .tabview { position: relative; inset: auto; min-width: 0; min-height: 0; padding-top: 24px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.tabviews.grid .tabview { position: relative; inset: auto; min-width: 0; min-height: 0; padding-top: 28px; border: 2px solid var(--line); border-radius: 7px; overflow: hidden; transition: border-color .12s; }
+.tabviews.grid .tabview:not(.focused) .term-wrap,
+.tabviews.grid .tabview:not(.focused) .rdp-host { opacity: .72; transition: opacity .12s; }
+.tabviews.grid .tabview:not(.focused) .pane-label { opacity: .82; }
 .tabviews.grid .pane-label {
   display: flex; align-items: center; gap: 7px;
-  position: absolute; top: 0; left: 0; right: 0; height: 24px; padding: 0 10px;
-  background: var(--bg-3); border-top: 2px solid transparent;
-  font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; cursor: grab;
+  position: absolute; top: 0; left: 0; right: 0; height: 28px; padding: 0 6px 0 10px;
+  background: var(--bg-3); border-top: 3px solid var(--tab-accent, transparent);
+  font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; cursor: grab;
 }
-.tabviews.grid .tabview.focused { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.tabviews.grid .tabview.focused .pane-label { color: var(--text); background: var(--sel); }
+.pane-name { overflow: hidden; text-overflow: ellipsis; }
+.pane-sub { color: var(--muted); font: 11px var(--mono); overflow: hidden; text-overflow: ellipsis; opacity: .8; }
+.pane-sub:empty { display: none; }
+.pane-prod { font: 700 10px/1 var(--ui); letter-spacing: .4px; padding: 2px 5px; border-radius: 4px; background: color-mix(in srgb, var(--err) 22%, transparent); color: var(--err); border: 1px solid color-mix(in srgb, var(--err) 50%, transparent); flex: none; }
+.pane-prod[hidden] { display: none; }
+.pane-close { margin-left: auto; border: 0; background: transparent; color: var(--muted); cursor: pointer; border-radius: 4px; width: 20px; height: 20px; line-height: 18px; padding: 0; flex: none; }
+.pane-close:hover { background: var(--bg-4); color: var(--text); }
+.tabviews.grid .tabview.focused { border-color: var(--tab-accent, var(--accent)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--tab-accent, var(--accent)) 60%, transparent); }
+.tabviews.grid .tabview.focused .pane-label { color: var(--text); font-weight: 600; background: color-mix(in srgb, var(--tab-accent, var(--accent)) 18%, var(--bg-3)); }
 .tabviews.grid.zoomed { display: block; padding: 0; }
 .tabviews.grid.zoomed .tabview { position: absolute; inset: 0; border: 0; border-radius: 0; }
 .slot-empty { display: grid; place-items: center; border: 1px dashed var(--line); border-radius: 6px; color: var(--muted); font-size: 12px; }
@@ -673,6 +701,7 @@ kbd {
 .slot-session:hover { border-color: var(--accent); }
 .slot-session.used { color: var(--muted); }
 .tabview.drop-tile { box-shadow: inset 0 0 0 2px var(--accent); }
+.tab.drop-split { background: var(--sel); box-shadow: inset 0 0 0 2px var(--accent); color: var(--text); }
 .node .play { margin-left: 4px; border: 0; background: transparent; color: var(--accent); cursor: pointer; border-radius: 4px; padding: 0 5px; font-size: 11px; opacity: .8; }
 .node .play:hover { background: var(--sel); opacity: 1; }
 .paste-dialog { display: flex; flex-direction: column; gap: 10px; }

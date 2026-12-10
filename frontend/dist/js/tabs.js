@@ -15,6 +15,9 @@ const GROW = { "1": "2v", "2v": "3m", "2h": "3m", "3m": "4", "4": "6" };
 
 const TAB_ROOMY = 170; // px per tab before folder names in the tabs give way
 
+// Distinct, calm accent colours for open tabs/windows (prod sessions always use red).
+const TAB_PALETTE = ["#5b8cff", "#2ec4b6", "#f59e0b", "#a78bfa", "#34d399", "#fb7185", "#38bdf8", "#f97316"];
+
 export class TabManager {
   constructor(tabbarEl, viewsEl, toolsEl, settings, onChange, onHelp, onSaveSession) {
     this.onSaveSession = onSaveSession;
@@ -26,6 +29,7 @@ export class TabManager {
     this.onChange = onChange;
     this.onHelp = onHelp;
     this.tabs = [];
+    this.colorSeq = 0;
     this.active = null;
     this.groups = new Map(); // open window layouts: id -> {name, template, slots[tabId], zoomed}
     this.bindTabbar();
@@ -69,6 +73,13 @@ export class TabManager {
   updateTabbar() {
     const bar = this.tabbarEl;
     const entries = syncBlocks(this);
+    entries.forEach((entry, i) => {
+      const el = entry.tab ? entry.tab.tabEl : entry.group.blockEl;
+      const num = el?.querySelector(".tab-num");
+      if (!num) return;
+      num.textContent = i < 9 ? String(i + 1) : "";
+      num.hidden = i >= 9;
+    });
     bar.classList.toggle("crowded", entries.length * TAB_ROOMY > bar.clientWidth);
     const overflow = bar.scrollWidth > bar.clientWidth + 1;
     this.listBtn.hidden = !overflow;
@@ -87,9 +98,16 @@ export class TabManager {
   byId(id) { return this.tabs.find((t) => t.id === id); }
   current() { return this.byId(this.active); }
 
+  pickAccent() {
+    const used = new Set(this.tabs.map((t) => t.accentColor).filter(Boolean));
+    for (const c of TAB_PALETTE) if (!used.has(c)) return c;
+    return TAB_PALETTE[this.colorSeq++ % TAB_PALETTE.length];
+  }
+
   open(opts, { activate = true, join = false } = {}) {
     const anchor = this.current();
-    const tab = opts.session?.protocol === "rdp" ? new RdpTab(this, opts) : new Tab(this, opts);
+    const withColor = { ...opts, accentColor: opts.accentColor || this.pickAccent() };
+    const tab = withColor.session?.protocol === "rdp" ? new RdpTab(this, withColor) : new Tab(this, withColor);
     tab.renderFolder();
     this.tabs.push(tab);
     this.tabbarEl.append(tab.tabEl);
@@ -604,12 +622,17 @@ export class TabManager {
 
   bindReorder() {
     let dragging = null;
+    let splitOver = null;
+    const clearSplit = () => {
+      splitOver?.classList.remove("drop-split");
+      splitOver = null;
+    };
     this.tabbarEl.addEventListener("dragstart", (e) => {
       dragging = e.target.closest(".tab");
       if (!dragging) return;
       this.reordering = true; // the bar must not be rebuilt under the drag
       const tab = this.tabs.find((t) => t.tabEl === dragging);
-      // A layout block only moves along the bar; a single tab can also go into a view.
+      // A layout block only moves along the bar; a single tab can also go into a view or split another tab.
       e.dataTransfer.setData(tab ? TAB_DRAG : "text/plain", tab ? tab.id : "");
       this.draggedTab = tab || null; // drag data cannot be read before the drop
       dragging.classList.add("dragging");
@@ -618,11 +641,45 @@ export class TabManager {
       if (!dragging) return;
       e.preventDefault();
       const over = e.target.closest(".tab");
-      if (!over || over === dragging) return;
+      if (!over || over === dragging) { clearSplit(); return; }
       const r = over.getBoundingClientRect();
-      over[e.clientX < r.left + r.width / 2 ? "before" : "after"](dragging);
+      const frac = r.width ? (e.clientX - r.left) / r.width : 0.5;
+      // Middle 50% of another tab or layout block splits/joins; outer 25% reorders the bar.
+      if (this.draggedTab && frac >= 0.25 && frac <= 0.75) {
+        if (splitOver !== over) { clearSplit(); splitOver = over; over.classList.add("drop-split"); }
+        return;
+      }
+      clearSplit();
+      over[frac < 0.5 ? "before" : "after"](dragging);
+    });
+    this.tabbarEl.addEventListener("dragleave", (e) => {
+      if (!this.tabbarEl.contains(e.relatedTarget)) clearSplit();
+    });
+    this.tabbarEl.addEventListener("drop", (e) => {
+      if (!splitOver || !this.draggedTab) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const targetEl = splitOver;
+      const dragged = this.draggedTab;
+      clearSplit();
+      dragging?.classList.remove("dragging");
+      this.reordering = false;
+      this.draggedTab = null;
+      dragging = null;
+      const gid = targetEl.dataset.group;
+      if (gid) {
+        const g = this.groups.get(gid);
+        const anchor = g && blockTab(this, g);
+        if (anchor && this.addToView(dragged, anchor)) this.activate(dragged.id);
+        return;
+      }
+      const targetTab = this.tabs.find((t) => t.tabEl === targetEl);
+      if (targetTab && targetTab !== dragged && this.splitWith(dragged, targetTab, "right")) {
+        this.activate(dragged.id);
+      }
     });
     this.tabbarEl.addEventListener("dragend", () => {
+      clearSplit();
       if (!dragging) return;
       dragging.classList.remove("dragging");
       this.reordering = false;

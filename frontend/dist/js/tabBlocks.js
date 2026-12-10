@@ -51,7 +51,8 @@ function makeBlock(mgr, g) {
   g.nameEl = h("span", { class: "title" });
   g.dotsEl = h("span", { class: "block-dots" });
   g.membersEl = h("span", { class: "block-members", hidden: true });
-  g.blockEl = h("div", { class: "tab tab-block", draggable: "true" },
+  g.blockEl = h("div", { class: "tab tab-block", draggable: "true", "data-group": g.id },
+    h("span", { class: "tab-num", hidden: true }),
     h("span", { class: "group-mark" }, "▦"), g.nameEl, g.dotsEl,
     h("button", { class: "close", title: "Layout schließen", onclick: (e) => { e.stopPropagation(); closeBlock(mgr, g); } }, "×"),
     g.membersEl);

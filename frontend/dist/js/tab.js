@@ -66,6 +66,7 @@ export class Tab {
     this.groupId = opts.group || null; // window layout this tab belongs to
     this.slot = opts.slot ?? 0;
     this.title = this.session ? this.session.name : this.local ? shellName(this.local) : this.target;
+    this.accentColor = opts.accentColor || "";
     this.state = "new";
     this.message = "";
     this.sftp = null;
@@ -192,25 +193,45 @@ export class Tab {
 
   /** The pane (label + content) shown in the workspace or a layout tile. */
   makeView(cls, ...content) {
+    this.paneProd = h("span", { class: "pane-prod", hidden: true }, "PROD");
+    this.paneSub = h("span", { class: "pane-sub" }, this.paneSubText());
     this.paneLabel = h("div", { class: "pane-label" },
-      h("span", { class: "state" }), h("span", { class: "pane-name" }, this.title));
+      h("span", { class: "state" }),
+      h("span", { class: "pane-name" }, this.title),
+      this.paneProd,
+      this.paneSub,
+      h("button", { class: "pane-close", title: "Schließen (Alt+W)", onclick: (e) => { e.stopPropagation(); this.mgr.close(this.id); } }, "×"));
     const view = h("div", { class: cls }, this.paneLabel, ...content);
     if (this.groupId) view.style.gridArea = "s" + this.slot;
-    this.paintColor();
     this.paneLabel.addEventListener("contextmenu", (e) => { e.preventDefault(); this.menu(e.clientX, e.clientY); });
     // The label is the handle to move a tile within its layout.
     this.paneLabel.draggable = true;
-    this.paneLabel.addEventListener("dragstart", (e) => e.dataTransfer.setData(TAB_DRAG, this.id));
+    this.paneLabel.addEventListener("dragstart", (e) => {
+      e.dataTransfer.setData(TAB_DRAG, this.id);
+      this.mgr.draggedTab = this;
+    });
+    this.paneLabel.addEventListener("dragend", () => {
+      if (this.mgr.draggedTab === this) this.mgr.draggedTab = null;
+    });
     // In a tile layout a click into a tile makes it the active one.
     view.addEventListener("mousedown", () => { if (this.mgr.active !== this.id) this.mgr.activate(this.id); }, true);
     return view;
   }
 
+  /** Short target shown quietly next to the title in split panes. */
+  paneSubText() {
+    const s = this.session;
+    if (!s) return this.target && this.target !== this.title ? this.target : "";
+    if (s.protocol === "serial") return s.serialPort || "";
+    if (s.protocol === "local") return "";
+    return s.host && s.host !== this.title ? s.host : "";
+  }
+
   /** The entry in the tab bar. */
   makeTabEl() {
     this.tabEl = h("div", { class: "tab", draggable: "true", title: this.subtitle() },
+      h("span", { class: "tab-num", hidden: true }),
       h("span", { class: "state" }),
-      this.folderEl = h("span", { class: "tab-folder" }),
       h("span", { class: "title" }, this.title),
       h("button", { class: "close", title: "Schließen (Alt+W)", onclick: (e) => { e.stopPropagation(); this.mgr.close(this.id); } }, "×"));
     this.paintColor();
@@ -442,11 +463,20 @@ export class Tab {
     this.mgr.changed();
   }
 
-  /** The colour of the session's device group on the tab and the pane label. */
+  /** Distinct accent per open tab/window; #prod sessions always use red. */
   paintColor() {
-    const c = this.session ? sessionColor(this.session) : "";
-    if (this.tabEl) this.tabEl.style.boxShadow = c ? `inset 0 2px 0 ${c}` : "";
-    if (this.paneLabel) this.paneLabel.style.borderTopColor = c;
+    const prod = isProd(this.session);
+    const c = prod ? "var(--err)" : (this.accentColor || (this.session ? sessionColor(this.session) : ""));
+    if (this.tabEl) {
+      this.tabEl.style.setProperty("--tab-accent", c || "transparent");
+      this.tabEl.classList.toggle("is-prod", prod);
+    }
+    if (this.view) {
+      this.view.style.setProperty("--tab-accent", c || "transparent");
+      this.view.classList.toggle("is-prod", prod);
+    }
+    if (this.paneProd) this.paneProd.hidden = !prod;
+    if (this.paneSub) this.paneSub.textContent = this.paneSubText();
   }
 
   /** Banner while an AI client types into this tab (null = gone). */
@@ -463,11 +493,9 @@ export class Tab {
     this.termWrap.prepend(this.aiBar);
   }
 
-  /** Quietly names the session folder in front of the tab title (full path in the tooltip). */
+  /** Keeps the full session folder path in the tab tooltip so the title has full width. */
   renderFolder() {
     const path = this.session ? this.mgr.folderPath(this.session.folderId) : [];
-    this.folderEl.textContent = path.length ? path.at(-1) + " ›" : "";
-    this.folderEl.hidden = !path.length;
     const full = this.session ? (path.length ? path.join(" / ") : "oberste Ebene") : this.local ? "Lokal (nicht gespeichert)" : "Quick Connect (nicht gespeichert)";
     this.tabEl.title = `${full} › ${this.title}\n${this.subtitle()}`;
   }
