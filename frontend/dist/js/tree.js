@@ -475,13 +475,10 @@ export class SessionTree {
     }, "▶ ▦") : null,
     count ? h("span", { class: "count" + (open ? " open" : ""), title: `${count} Session${count === 1 ? "" : "s"} darin` }, String(count)) : null,
     this.view === "folders" ? h("button", {
-      type: "button", class: "zoom", title: "Nur diesen Ordner zeigen (Enter, Doppelklick)",
+      type: "button", class: "zoom", title: "Nur diesen Ordner zeigen (Enter)",
       onclick: (e) => { e.stopPropagation(); this.setFocus(f.id); },
-      ondblclick: (e) => e.stopPropagation(),
     }, icon("zoom-in")) : null);
-    // The second click of a double click must not fold it back before zooming in.
-    n.addEventListener("click", (e) => { this.select("folder", f.id); if (e.detail < 2) this.toggle(f.id); });
-    n.addEventListener("dblclick", () => this.setFocus(f.id));
+    n.addEventListener("click", () => { this.select("folder", f.id); this.toggle(f.id); });
     n.addEventListener("contextmenu", (e) => { e.preventDefault(); this.select("folder", f.id); this.handlers.menuFolder(f, e.clientX, e.clientY); });
     this.bindDrag(n, "folder", f.id);
     this.bindDrop(n, f.id);

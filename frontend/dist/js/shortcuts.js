@@ -50,7 +50,7 @@ export const SHORTCUTS = [
     [["Enter"], "Session verbinden, im getrennten Tab: neu verbinden"],
     [["Shift", "Enter"], "Session ins offene Layout, der Fokus bleibt im Baum"],
     [["Strg", "Enter"], "Als neuen Block starten, markierte zusammen"],
-    [["Enter"], "Auf einem Ordner: hineinzoomen, nur noch sein Inhalt (auch Doppelklick oder › rechts am Ordner)"],
+    [["Enter"], "Auf einem Ordner: hineinzoomen, nur noch sein Inhalt (auch › rechts am Ordner)"],
     [["Rücktaste"], "Eine Ordner-Ebene zurück (auch Maus-Zurück, ‹ oder ein Teil des Pfads oben)"],
     [["→"], "Ordner aufklappen (← zuklappen)"],
     [["Leertaste"], "Session markieren"],
