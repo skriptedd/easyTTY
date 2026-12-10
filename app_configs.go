@@ -30,12 +30,7 @@ const (
 const showRunning = "show running-config"
 
 // defaultConfigDir is <Dokumente>\easyTTY\Configs (portable: next to the data).
-func (a *App) defaultConfigDir() string {
-	if a.portable {
-		return filepath.Join(a.dir, "Configs")
-	}
-	return filepath.Join(filepath.Dir(defaultLogDir(a.home)), "Configs")
-}
+func (a *App) defaultConfigDir() string { return a.defaultUserDir("Configs") }
 
 // ConfigDir returns the folder for running-config backups and creates it.
 func (a *App) ConfigDir() (string, error) {

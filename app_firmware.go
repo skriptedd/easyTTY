@@ -3,7 +3,6 @@ package main
 import (
 	"os"
 	"os/exec"
-	"path/filepath"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
@@ -41,12 +40,7 @@ func (a *App) fwEvent(e fwserver.Event) {
 
 // defaultFirmwareDir sits beside the log folder (Documents\easyTTY\Firmware,
 // or next to the exe in portable mode).
-func (a *App) defaultFirmwareDir() string {
-	if a.portable {
-		return filepath.Join(a.dir, "Firmware")
-	}
-	return filepath.Join(filepath.Dir(defaultLogDir(a.home)), "Firmware")
-}
+func (a *App) defaultFirmwareDir() string { return a.defaultUserDir("Firmware") }
 
 // FirmwareState returns server state, local addresses and recent events.
 func (a *App) FirmwareState() FirmwareState {

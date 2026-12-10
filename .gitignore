@@ -1,6 +1,8 @@
 # Build output
 build/bin/
+build/demo/
 *.exe
+*.exe~
 *.part
 
 # Editor / OS

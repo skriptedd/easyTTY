@@ -271,14 +271,17 @@ func (a *App) PickLogFile() (string, error) {
 	})
 }
 
+// defaultUserDir returns <Dokumente>\easyTTY\<sub>, or <portable>\<sub> in portable mode.
+func (a *App) defaultUserDir(sub string) string {
+	if a.portable {
+		return filepath.Join(a.dir, sub)
+	}
+	return filepath.Join(filepath.Dir(defaultLogDir(a.home)), sub)
+}
+
 // defaultLogDir is the log folder used when the settings name none:
 // next to the exe in portable mode, otherwise in the user's Documents.
-func (a *App) defaultLogDir() string {
-	if a.portable {
-		return filepath.Join(a.dir, "Logs")
-	}
-	return defaultLogDir(a.home)
-}
+func (a *App) defaultLogDir() string { return a.defaultUserDir("Logs") }
 
 // PatchSessions changes the given fields for all sessions of a folder ("" =
 // top level; recursive includes subfolders, "" + recursive = every session).
