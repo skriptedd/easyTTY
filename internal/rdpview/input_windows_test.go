@@ -54,8 +54,8 @@ func TestInterceptKeepsAppShortcutsFromRemote(t *testing.T) {
 			t.Errorf("%s must go through", name)
 		}
 	}
-	if !h.interceptKey(makeMsg(inner, wmSysKeyDown, 'F', altDown)) || events[len(events)-1] != (Event{ID: "tab1", State: "key", Message: "f"}) {
-		t.Errorf("Alt+F must stay in easyTTY: %+v", events)
+	if !h.interceptKey(makeMsg(inner, wmSysKeyDown, 'G', altDown)) || events[len(events)-1] != (Event{ID: "tab1", State: "key", Message: "g"}) {
+		t.Errorf("Alt+G must stay in easyTTY: %+v", events)
 	}
 	if !h.interceptKey(makeMsg(inner, wmSysKeyDown, 0x27, altDown)) || events[len(events)-1].Message != "ArrowRight" {
 		t.Errorf("Alt+Right must switch the tile: %+v", events)

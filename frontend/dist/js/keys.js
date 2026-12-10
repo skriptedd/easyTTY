@@ -5,32 +5,39 @@
 const ARROWS = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
 
 // Alt + key (no Ctrl, so AltGr characters like @ { [ still type normally).
+// Optimised for German QWERTZ: frequent actions sit in the left-hand zone,
+// secondary tools use Alt+Shift + mnemonic letter.
 const ALT = {
   enter: "quick", t: "quick",
   w: "close",
-  f: "zoom",
-  d: "duplicate",
-  b: "sftp",
-  g: "search",
+  e: "tree",
+  r: "break", // R wie ROMMON: dafür braucht man Break meistens
+  pause: "break",
+  a: "tasks",
   s: "sidebar",
-  k: "help",
+  d: "duplicate",
+  f: "search", // Finden
+  g: "zoom", // Groß (Layout-Fenster maximieren)
+  x: "broadcast",
   c: "copy",
   v: "paste",
-  l: "log",
+  b: "sftp",
+  n: "newsession",
+  p: "ping",
   i: "status",
-  e: "tree",
+  l: "log",
+  k: "help",
   0: "terminal",
-  u: "firmware",
-  a: "tasks",
-  j: "snippets",
+};
+
+// Alt + Shift + key: secondary actions & network tools.
+const ALT_SHIFT = {
   n: "newfolder",
-  h: "newsession",
-  p: "powershell",
-  x: "broadcast",
-  o: "ping",
+  t: "powershell",
+  s: "snippets",
   m: "subnet",
-  r: "break", // R wie ROMMON: dafür braucht man Break meistens
-  pause: "break", // Alt+Pause, wo die Tastatur eine hat
+  f: "firmware",
+  c: "capture",
 };
 
 // Font size: Alt+Plus / Alt+Minus, Alt+= (Shift+0 on German keyboards) resets.
@@ -50,6 +57,7 @@ export function keyAction(e, { altKeys = true } = {}) {
     if (FONT[e.key]) return FONT[e.key];
     if (ARROWS[e.key] && !e.shiftKey) return "dir:" + ARROWS[e.key];
     if (/^[1-9]$/.test(e.key) && !e.shiftKey) return "tab:" + e.key;
+    if (e.shiftKey && ALT_SHIFT[k]) return ALT_SHIFT[k];
     if (!e.shiftKey && ALT[k]) return ALT[k];
   }
   if (e.ctrlKey && !e.altKey && k === "tab") return e.shiftKey ? "prev" : "next";
@@ -60,4 +68,4 @@ export function keyAction(e, { altKeys = true } = {}) {
 }
 
 /** Actions that also work while typing in a form field (quick connect etc.). */
-export const GLOBAL_IN_FIELDS = new Set(["quick", "sidebar", "help", "status", "firmware", "ping", "subnet", "tasks", "tree", "newsession", "powershell", "terminal", "close", "zoom", "next", "prev"]);
+export const GLOBAL_IN_FIELDS = new Set(["quick", "sidebar", "help", "status", "firmware", "ping", "subnet", "capture", "tasks", "tree", "newsession", "powershell", "terminal", "close", "zoom", "next", "prev"]);

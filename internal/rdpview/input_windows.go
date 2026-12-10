@@ -38,7 +38,7 @@ const (
 // appKeys: Alt+key combos (virtual-key codes) easyTTY keeps for itself.
 // Others – Alt+X for a remote menu, Alt+F4 … – stay with the remote PC.
 var appKeys = func() map[uintptr]string {
-	m := map[uintptr]string{'W': "w", 'E': "e", 'F': "f", 'S': "s", 'K': "k", 'T': "t",
+	m := map[uintptr]string{'W': "w", 'E': "e", 'G': "g", 'S': "s", 'K': "k", 'T': "t",
 		0x25: "ArrowLeft", 0x26: "ArrowUp", 0x27: "ArrowRight", 0x28: "ArrowDown"}
 	for c := '0'; c <= '9'; c++ {
 		m[uintptr(c)] = string(c)

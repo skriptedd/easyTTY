@@ -686,6 +686,7 @@ function runAction(action) {
     case "firmware": openFirmware(tabs); return true;
     case "ping": openPing(); return true;
     case "subnet": openSubnetCalc(); return true;
+    case "capture": openCapture(); return true;
     case "tasks": openTasks(); return true;
     case "log": showFiles({ select: tab?.logPath || "" }); return true;
     case "newfolder": newFolderHere(); return true;

@@ -123,9 +123,9 @@ Alle Kürzel zeigt **Alt+K**. Die Alt-Kürzel lassen sich in den Einstellungen a
 
 | Kürzel | Aktion |
 |---|---|
-| Alt+Enter, Alt+T | Quick Connect (`user@host:port`) |
+| Alt+T, Alt+Enter | Quick Connect (`user@host:port`) |
 | Alt+W | Tab oder Fenster schließen |
-| Alt+F | Fenster im Layout groß, wieder Raster |
+| Alt+G | Fenster im Layout groß, wieder Raster |
 | Alt+Pfeile | Nachbarfenster im Layout, sonst voriger/nächster Tab |
 | Alt+1 … 9 | Eintrag 1 bis 9 der Tableiste |
 | Strg+Tab, Strg+Shift+Tab | Nächster, voriger Eintrag der Tableiste (die einzige Strg-Taste, Alt+Tab gehört Windows) |
@@ -134,19 +134,21 @@ Alle Kürzel zeigt **Alt+K**. Die Alt-Kürzel lassen sich in den Einstellungen a
 | Alt+B | SFTP öffnen, hineinspringen, schließen |
 | Alt+0, Esc | Zurück ins Terminal |
 | Alt+I | Server-Status |
-| Alt+O | Ping-Scan |
-| Alt+M | Subnetz-Rechner |
+| Alt+P | Ping-Scan |
+| Alt+Shift+M | Subnetz-Rechner |
 | Alt+R, Strg+Pause | Break senden |
-| Alt+U | Firmware-Server |
+| Alt+Shift+F | Firmware-Server |
+| Alt+Shift+C | Mitschnitt auswerten |
 | Alt+A | Aufgaben |
-| Alt+G | Im Terminal suchen |
-| Alt+C, Alt+V | Kopieren, einfügen (auch Rechtsklick). Strg+C und Strg+V gehen wie in PuTTY ans Gerät |
-| Alt+J | Befehls-Schnipsel |
+| Alt+F | Im Terminal suchen |
+| Strg+C / Alt+C | Kopieren bei markiertem Text, sonst Befehl abbrechen (`^C`) |
+| Strg+V / Alt+V | Einfügen (sicheres Einfügen + Prod-Schutz, auch Rechtsklick) |
+| Alt+Shift+S | Befehls-Schnipsel |
 | Alt+D | Tab duplizieren |
 | Alt+L | Logs & Dateien (Logs, Configs, Schnipsel-Ausgaben suchen und öffnen) |
-| Alt+H | Neue Session anlegen (im markierten Ordner) |
-| Alt+P | PowerShell auf diesem PC |
-| Alt+N, F7 | Neuer Ordner (im SFTP dort, sonst im Session-Baum) |
+| Alt+N | Neue Session anlegen (im markierten Ordner) |
+| Alt+Shift+N, F7 | Neuer Ordner (im SFTP dort, sonst im Session-Baum) |
+| Alt+Shift+T | PowerShell auf diesem PC |
 | Alt + / −, Alt+=, Strg+Mausrad | Schriftgröße größer, kleiner, normal |
 | Baum: Enter, F2, Entf | Verbinden, bearbeiten, löschen |
 | Baum: Strg+Klick, Shift+Klick, Leertaste | Mehrere markieren |
@@ -155,7 +157,7 @@ Alle Kürzel zeigt **Alt+K**. Die Alt-Kürzel lassen sich in den Einstellungen a
 | SFTP: Enter, Backspace, F2, Entf, F5, F7, Strg+A, Strg+F | Öffnen, hoch, umbenennen, löschen, aktualisieren, neuer Ordner, alles markieren, filtern |
 | Einfügen-Fenster: Enter, Alt+Enter | Senden, neue Zeile |
 
-In RDP-Tabs bleiben Alt+W, E, F, S, K, T, die Ziffern und die Pfeile bei easyTTY, alle anderen Tasten gehen an den Remote-PC.
+In RDP-Tabs bleiben Alt+W, E, G, S, K, T, die Ziffern und die Pfeile bei easyTTY, alle anderen Tasten gehen an den Remote-PC.
 
 ## Dokumentation
 

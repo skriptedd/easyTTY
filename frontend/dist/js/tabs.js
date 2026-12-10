@@ -598,8 +598,8 @@ export class TabManager {
       t.protocol === "serial" || t.protocol === "telnet"
         ? btn(icon("break"), "Break", "Break senden, z. B. für ROMMON (Alt+R)", () => t.sendBreak(), { disabled: t.state !== "connected" })
         : "",
-      btn(icon("snippets"), "Schnipsel", "Befehls-Schnipsel in diesen Tab tippen (Alt+J)", (e) => this.onSnippets?.(e.currentTarget)),
-      btn(icon("search"), "Suchen", "Im Terminal suchen (Alt+G)", () => t.openSearch()),
+      btn(icon("snippets"), "Schnipsel", "Befehls-Schnipsel in diesen Tab tippen (Alt+Shift+S)", (e) => this.onSnippets?.(e.currentTarget)),
+      btn(icon("search"), "Suchen", "Im Terminal suchen (Alt+F)", () => t.openSearch()),
       btn(icon("log"), "Log", t.logPath ? `Logs & Dateien (Alt+L), dieses Log ist markiert\n${t.logPath}` : "Logs & Dateien (Alt+L)\nDiese Sitzung wird nicht protokolliert",
         () => t.revealLog()),
     );

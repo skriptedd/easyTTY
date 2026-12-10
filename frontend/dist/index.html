@@ -18,14 +18,14 @@
         <input id="quick-input" placeholder="Quick Connect: user@host:port oder Anmeldedaten@host   (Alt+T)" spellcheck="false">
       </form>
       <div class="top-actions">
-        <button class="btn ghost" id="btn-local" title="PowerShell auf diesem PC (Alt+P), Rechtsklick: andere Shell"></button>
+        <button class="btn ghost" id="btn-local" title="PowerShell auf diesem PC (Alt+Shift+T), Rechtsklick: andere Shell"></button>
         <span class="top-sep" aria-hidden="true"></span>
         <div class="top-tools" role="group" aria-label="Werkzeuge">
           <button class="btn icon" id="btn-tasks" title="Aufgaben &amp; Zeitpläne: Befehle auf Geräten ausführen (Alt+A)"></button>
-          <button class="btn icon" id="btn-subnet" title="Subnetz-Rechner: Netz, Broadcast, Hosts, Maske, Wildcard, Aufteilen (Alt+M)"></button>
-          <button class="btn icon" id="btn-ping" title="Ping-Scan: viele Adressen auf einmal anpingen (Alt+O)"></button>
-          <button class="btn icon" id="btn-capture" title="Mitschnitt auswerten: pcap öffnen, Port-Check, Pakete filtern"></button>
-          <button class="btn icon" id="btn-firmware" title="Firmware-Server: Images per TFTP/HTTP/SCP an Switche geben (Alt+U)"></button>
+          <button class="btn icon" id="btn-subnet" title="Subnetz-Rechner: Netz, Broadcast, Hosts, Maske, Wildcard, Aufteilen (Alt+Shift+M)"></button>
+          <button class="btn icon" id="btn-ping" title="Ping-Scan: viele Adressen auf einmal anpingen (Alt+P)"></button>
+          <button class="btn icon" id="btn-capture" title="Mitschnitt auswerten: pcap öffnen, Port-Check, Pakete filtern (Alt+Shift+C)"></button>
+          <button class="btn icon" id="btn-firmware" title="Firmware-Server: Images per TFTP/HTTP/SCP an Switche geben (Alt+Shift+F)"></button>
         </div>
         <span class="top-sep" aria-hidden="true"></span>
         <button class="btn icon" id="btn-settings" title="Einstellungen"></button>
@@ -35,8 +35,8 @@
     <div class="main">
       <aside class="sidebar" id="sidebar">
         <div class="sidebar-head">
-          <button class="btn ghost" id="btn-new-session" title="Neue Session (Alt+H)">+ Session</button>
-          <button class="btn ghost" id="btn-new-folder" title="Neuer Ordner (Alt+N)">+ Ordner</button>
+          <button class="btn ghost" id="btn-new-session" title="Neue Session (Alt+N)">+ Session</button>
+          <button class="btn ghost" id="btn-new-folder" title="Neuer Ordner (Alt+Shift+N)">+ Ordner</button>
         </div>
         <div class="sidebar-search">
           <input id="tree-filter" placeholder="Sessions filtern…" spellcheck="false">
@@ -65,14 +65,14 @@
                 <div><kbd>Alt</kbd>+<kbd>Enter</kbd> Neue Verbindung</div>
                 <div><kbd>Alt</kbd>+<kbd>W</kbd> Tab schließen</div>
                 <div><kbd>Alt</kbd>+<kbd>B</kbd> SFTP-Browser</div>
-                <div><kbd>Alt</kbd>+<kbd>G</kbd> Im Terminal suchen</div>
+                <div><kbd>Alt</kbd>+<kbd>F</kbd> Im Terminal suchen</div>
                 <div><kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> Tab / Fenster wechseln</div>
                 <div><kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>9</kbd> Tab direkt</div>
-                <div><kbd>Alt</kbd>+<kbd>F</kbd> Fenster groß (Layout)</div>
+                <div><kbd>Alt</kbd>+<kbd>G</kbd> Fenster groß (Layout)</div>
                 <div><kbd>Alt</kbd>+<kbd>S</kbd> Seitenleiste</div>
                 <div><kbd>Alt</kbd>+<kbd>E</kbd> In den Session-Baum (Esc zurück)</div>
-                <div><kbd>Alt</kbd>+<kbd>J</kbd> Befehls-Schnipsel</div>
-                <div><kbd>Alt</kbd>+<kbd>P</kbd> PowerShell auf diesem PC</div>
+                <div><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> Befehls-Schnipsel</div>
+                <div><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd> PowerShell auf diesem PC</div>
               </div>
               <p class="muted welcome-hint">Alle Kürzel jederzeit: <kbd>Alt</kbd>+<kbd>K</kbd> oder ⌨ unten rechts · SFTP: Rechtsklick auf eine Session · Sessions in den Arbeitsbereich ziehen öffnet sie</p>
             </div>

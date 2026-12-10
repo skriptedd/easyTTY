@@ -265,10 +265,17 @@ export class Tab {
       }
       // App shortcuts are handled by the document listener; the terminal must not get them.
       if (keyAction(e, { altKeys: this.mgr.settings.altShortcuts !== false })) return false;
-      // Strg+V is a key for the device, as in PuTTY; pasting is Alt+V or a right click.
+      // Smart Strg+C: copies when text is selected, otherwise sends SIGINT (^C) to the device.
+      if (e.type === "keydown" && e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "c" && t.hasSelection()) {
+        e.preventDefault();
+        this.copy();
+        t.clearSelection();
+        return false;
+      }
+      // Strg+V: pastes via easyTTY's safe paced paste (preventDefault avoids double paste).
       if (e.type === "keydown" && e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "v") {
-        e.preventDefault(); // no browser paste event
-        this.send("\x16");
+        e.preventDefault();
+        this.paste();
         return false;
       }
       if (e.type === "keydown" && e.key === "Enter" && !e.ctrlKey && !e.altKey && this.state !== "connected" && this.state !== "connecting") {

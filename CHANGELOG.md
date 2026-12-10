@@ -1,5 +1,55 @@
 # Änderungen
 
+## 0.3.24 (2026-12-10)
+
+### Neu & Oberfläche
+
+- **Klarere Tabs & Split-Fenster:** Jeder offene Tab und jedes Split-Fenster bekommt automatisch
+  eine eigene ruhige Akzentfarbe aus einer 8-Farben-Palette; Sessions mit `#prod` sind immer
+  Rot inkl. `PROD`-Badge. Inaktive Split-Fenster werden leicht abgedunkelt, das aktive Fenster
+  sticht mit farbigem Rahmen und 28-px-Kopfzeile (fetter Name, dezenter Host, `×`-Knopf)
+  sofort hervor. Tabs sind breiter (bis 260 px), tragen Nummern `1`–`9` (`Alt+1…9`) und zeigen
+  den Ordnerpfad im Tooltip.
+- **Tab-Split per Drag & Drop:** Einen Tab auf die Mitte eines anderen Tabs (oder Layout-Blocks)
+  in der Tableiste ziehen splittet beide direkt nebeneinander bzw. fügt den Tab ins Layout ein;
+  die Ränder sortieren weiter um.
+- **Neue Geräte-Icons & ruhiger Session-Baum:** Alle 9 Geräte-Icons sowie Ordner-, Ebenen- und
+  Serial-Icons wurden als abgerundete `1.75px`-Vektor-SVGs neu gezeichnet. Icons im Baum sind
+  neutral statt einheitlich blau; Protokoll-Badges (`COM`, `TEL`, `RDP`, `PS`) erscheinen nur
+  bei Nicht-SSH. Offene Sessions zeigen im Baum links die Farbe ihres offenen Tabs. Direkte
+  Sessions eines Ordners stehen vor seinen Unterordnern (mit Trennlinie), Doppelklick-Zoom auf
+  Ordnern ist entfernt (Zoom über `›` oder `Enter`).
+- **Aufgeräumte Topbar & Einstellungen:** `+ Session` / `+ Ordner` sitzen jetzt im Kopf der
+  Seitenleiste, die 5 Netzwerk-Tools sind in der Topbar gruppiert, alle Toolbar-/Tab-/Aufgaben-
+  Icons nutzen einheitliche SVGs, die Firmware-Fortschrittskarte überlappt keine Toasts mehr,
+  und die Einstellungen sind in 6 Kategorien mit Seiten-Navigation gegliedert.
+- **QWERTZ-Tastenkürzel & smartes `Strg+C` / `Strg+V`:** `Strg+C` kopiert bei markiertem Text
+  und sendet sonst wie gewohnt `^C`; `Strg+V` fügt über das sichere Einfügen ein. Die
+  `Alt`-Kürzel wurden nach deutscher QWERTZ-Ergonomie sortiert (`Alt+F` Suchen, `Alt+G` Fenster
+  groß, `Alt+N` Neue Session, `Alt+P` Ping-Scan; sekundäre Tools auf `Alt+Shift`, u. a.
+  `Alt+Shift+C` Mitschnitt, `Alt+Shift+F` Firmware, `Alt+Shift+M` Subnetz, `Alt+Shift+S`
+  Schnipsel, `Alt+Shift+T` PowerShell, `Alt+Shift+N` Neuer Ordner).
+
+### Behoben & Sicherheit
+
+- **Frontend:** SFTP-Home-Knopf (`⌂`) auf Server-Seite stürzte ab; Fehler-Toasts in Mitschnitt/TLS
+  nutzten `"error"` statt `"err"`; Hover-Drehung auf `.ico-svg` gilt nur noch für Refresh-Icons;
+  sauberes Cleanup in `Tab.dispose()`; Singleton-Guards gegen doppelte Ping-/Firmware-/Aufgaben-
+  Dialoge; Ping-Netz-Chip aktualisiert die Adress-Vorschau; Kachel-Drag per Titelzeile setzt
+  `draggedTab`.
+- **Backend & Netzwerk-Tools:** TLS-1.3-Entschlüsselung ohne Handshake-Secrets bricht nicht mehr
+  durch hochgezählte Sequenznummern ab; `OpenConfigFile` prüft wie `OpenFile` Dateiendungen und
+  löst Symlinks/Junctions in `insideDir` auf; Cisco IOS-XE-RAM-Ausgaben (`…K total`) werden
+  korrekt geparst; `AutoConfirm` beantwortet `[yes/no]:` mit `yes` und arbeitet case-insensitive;
+  `Task.Validate()` akzeptiert Platzhalter-Variablen case-insensitive; `terminal.Manager` wartet
+  beim Trennen/Beenden sauber auf `pump()`; `rdpview.Host.Shutdown` beendet den STA-Thread
+  sauber mit Timeout; Concurrency-/Lifecycle-Fixes in `applyMCP`, `startDial`, `SSHConn`,
+  `ping.Monitor`, `store.CopySessions` (behält Enable-Passwort), `fwserver`, `mcpserver.Bridge`
+  und `approval.Gate`.
+- **Wartung & Doku:** `dialSSH`, `defaultUserDir` und Store-Verschlüsselung dedupliziert,
+  `dialogs.js` in `prompts.js` und `settingsDialog.js` aufgeteilt, `ARCHITECTURE.md`, `API.md`,
+  `README.md` und `SECURITY.md` aktualisiert.
+
 ## 0.3.23 (2026-12-10)
 
 ### Behoben
