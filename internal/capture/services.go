@@ -54,6 +54,9 @@ func (d *dec) dhcpPacket(b []byte) {
 		m.option(code, v)
 	}
 	d.dhcp = m
+	if m.typ == 6 {
+		d.protos |= pNAK
+	}
 	t := dhcpTypes[m.typ]
 	if t == "" {
 		t = fmt.Sprintf("Typ %d", m.typ)

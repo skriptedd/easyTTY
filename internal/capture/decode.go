@@ -30,14 +30,53 @@ const (
 	pDTP
 	pLACP
 	pIGMP
+	// marks for troubleshooting, set while reading
+	pSYN     // connection attempt (SYN without ACK)
+	pRST     // TCP reset
+	pRetrans // TCP data sent again
+	pZeroWin // receive window full
+	pICMPErr // unreachable, TTL exceeded, redirect
+	pDNSErr  // DNS answer with an error
+	pNAK     // DHCP refused
+	pFrag    // IP fragment
+	pNoise   // chatter that rarely matters (mDNS, SSDP, LLMNR, NetBIOS name/datagram)
+	pClear   // protocols that send logins in clear text
+	pL2Ctl   // other switch control (VTP, UDLD, loopback keepalive)
 )
 
-// protoWords are the protocol words the filter understands.
+// Groups behind the troubleshooting words.
+const (
+	pProblem = pRST | pRetrans | pZeroWin | pICMPErr | pDNSErr | pNAK
+	pL2      = pSTP | pLLDP | pCDP | pDTP | pLACP | pL2Ctl
+)
+
+// protoWords are the protocol and troubleshooting words the filter understands.
 var protoWords = map[string]proto{
 	"arp": pARP, "ip": pIPv4 | pIPv6, "ipv4": pIPv4, "ipv6": pIPv6, "tcp": pTCP, "udp": pUDP,
 	"icmp": pICMP, "dhcp": pDHCP, "dns": pDNS, "lldp": pLLDP, "cdp": pCDP, "stp": pSTP,
 	"hsrp": pHSRP, "vrrp": pVRRP, "broadcast": pBcast, "bcast": pBcast, "multicast": pMcast,
 	"mcast": pMcast, "dtp": pDTP, "lacp": pLACP, "igmp": pIGMP,
+	"problem": pProblem, "probleme": pProblem, "syn": pSYN, "reset": pRST, "rst": pRST,
+	"wiederholung": pRetrans, "retrans": pRetrans, "fenster": pZeroWin, "zerowindow": pZeroWin,
+	"icmpfehler": pICMPErr, "dnsfehler": pDNSErr, "nak": pNAK, "fragment": pFrag,
+	"rauschen": pNoise | pL2, "l2": pL2, "nachbar": pLLDP | pCDP, "gateway": pHSRP | pVRRP,
+	"klartext": pClear,
+}
+
+// Ports of the noise and clear-text groups.
+var (
+	noisePorts = map[uint16]bool{137: true, 138: true, 1900: true, 5353: true, 5355: true}
+	clearPorts = map[uint16]bool{20: true, 21: true, 23: true, 69: true, 80: true, 110: true, 143: true, 161: true, 162: true, 389: true, 513: true}
+)
+
+// markPorts sets the port based groups of a TCP or UDP packet.
+func (d *dec) markPorts() {
+	if noisePorts[d.sport] || noisePorts[d.dport] {
+		d.protos |= pNoise
+	}
+	if clearPorts[d.sport] || clearPorts[d.dport] {
+		d.protos |= pClear
+	}
 }
 
 var bcastMAC = [6]byte{0xff, 0xff, 0xff, 0xff, 0xff, 0xff}
@@ -201,6 +240,7 @@ func (d *dec) ethertype(et uint16, b []byte) {
 	case 0x888e:
 		d.set("802.1X", "Anmeldung am Port (EAPOL)")
 	case 0x9000:
+		d.protos |= pL2Ctl
 		d.set("Loopback", "Keepalive (Schleifen-Erkennung)")
 	case 0x8847, 0x8848:
 		d.set("MPLS", "")
@@ -257,9 +297,11 @@ func (d *dec) llc(b []byte) {
 				d.set("DTP", "Trunk-Aushandlung: dieser Port kann zum Trunk werden")
 				return
 			case 0x2003:
+				d.protos |= pL2Ctl
 				d.set("VTP", "VLAN-Verteilung")
 				return
 			case 0x0111:
+				d.protos |= pL2Ctl
 				d.set("UDLD", "Einweg-Link-Erkennung")
 				return
 			}
@@ -325,6 +367,7 @@ func (d *dec) ipv4(b []byte) {
 	flags := be16(b[6:])
 	if off := int(flags&0x1fff) * 8; off != 0 || flags&0x2000 != 0 {
 		d.frag = &ipFrag{id: be16(b[4:]), proto: b[9], off: off, end: off + len(b) - ihl}
+		d.protos |= pFrag
 		if off != 0 {
 			d.info = fmt.Sprintf("Fragment ab Byte %d", off)
 			d.add("IPv4-Fragment: ID %d, Bytes %d–%d", d.frag.id, off, d.frag.end)
@@ -370,6 +413,7 @@ ext:
 			if len(b) < 8 {
 				return
 			}
+			d.protos |= pFrag
 			if be16(b[2:])&0xfff8 != 0 {
 				d.info = "Fragment"
 				return
@@ -423,6 +467,9 @@ func (d *dec) icmp(b []byte) {
 		t += fmt.Sprintf(" (Code %d)", b[1])
 	}
 	d.icmpM = &icmpMsg{typ: b[0], code: b[1], echoTarget: b[0] == 8}
+	if b[0] == 3 || b[0] == 5 || b[0] == 11 {
+		d.protos |= pICMPErr
+	}
 	d.info = t
 	d.add("ICMP: %s", t)
 }
@@ -446,6 +493,9 @@ func (d *dec) icmp6(b []byte) {
 	}
 	d.ra = b[0] == 134
 	d.icmpM = &icmpMsg{v6: true, typ: b[0], code: b[1], echoTarget: b[0] == 128}
+	if b[0] == 1 || b[0] == 3 || b[0] == 137 {
+		d.protos |= pICMPErr
+	}
 	d.info = t
 	d.add("ICMPv6: %s", t)
 }
@@ -505,6 +555,15 @@ func (d *dec) tcp(b []byte) {
 		d.name = s
 	}
 	seg := &tcpSeg{flags: b[13], seq: be32(b[4:]), ack: be32(b[8:]), win: be16(b[14:])}
+	switch {
+	case seg.flags&tcpRST != 0:
+		d.protos |= pRST
+	case seg.flags&(tcpSYN|tcpACK) == tcpSYN:
+		d.protos |= pSYN
+	case seg.win == 0 && seg.flags&(tcpSYN|tcpFIN) == 0 && seg.flags&tcpACK != 0:
+		d.protos |= pZeroWin
+	}
+	d.markPorts()
 	if hl := int(b[12]>>4) * 4; hl >= 20 && hl <= len(b) {
 		seg.payload = b[hl:]
 	}
@@ -527,6 +586,7 @@ func (d *dec) udp(b []byte) {
 	if n := int(be16(b[4:])); n >= 8 && n-8 < len(p) {
 		p = p[:n-8]
 	}
+	d.markPorts()
 	d.add("UDP: Port %d → %d", d.sport, d.dport)
 	d.info = fmt.Sprintf("%d → %d", d.sport, d.dport)
 	if s := service(d.sport, d.dport); s != "" {
@@ -575,6 +635,9 @@ func (d *dec) dns(b []byte) {
 	if b[2]&0x80 != 0 {
 		kind = "Antwort"
 		d.dnsResp, d.dnsRcode = true, b[3]&0x0f
+		if d.dnsRcode != 0 {
+			d.protos |= pDNSErr
+		}
 		if rc := b[3] & 0x0f; rc == 3 {
 			kind = "Antwort: gibt es nicht"
 		} else if rc != 0 {

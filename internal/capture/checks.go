@@ -349,19 +349,19 @@ func (c *checker) tcpSeg(d *dec) {
 	if t.win == 0 && t.flags&(tcpRST|tcpSYN|tcpFIN) == 0 && t.flags&tcpACK != 0 {
 		incAddr(c.zeroWin, d.srcIP)
 	}
-	if n := len(t.payload); n > 0 && t.flags&(tcpSYN|tcpRST) == 0 {
-		c.data(k, t.seq, n)
+	if n := len(t.payload); n > 0 && t.flags&(tcpSYN|tcpRST) == 0 && c.data(k, t.seq, n) {
+		d.protos |= pRetrans
 	}
 }
 
 // data spots retransmissions: a data segment that ends at or before what the
 // flow already sent is sent again. One-byte segments are keep-alives.
-func (c *checker) data(k flowKey, seq uint32, n int) {
+func (c *checker) data(k flowKey, seq uint32, n int) (retrans bool) {
 	c.dataSegs++
 	fs := c.flows[k]
 	if fs == nil {
 		if len(c.flows) >= maxTracked {
-			return
+			return false
 		}
 		fs = &flowState{}
 		c.flows[k] = fs
@@ -371,9 +371,10 @@ func (c *checker) data(k flowKey, seq uint32, n int) {
 		if n > 1 {
 			c.retrans++
 		}
-		return
+		return n > 1
 	}
 	fs.next, fs.started = end, true
+	return false
 }
 
 // --- findings ---

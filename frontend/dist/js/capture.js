@@ -3,7 +3,7 @@
 // then filter, search and take single packets apart.
 import { api, errMsg } from "./api.js";
 import { fmtDate, fmtSize, h, modal, toast } from "./ui.js";
-import { filterFor, fmtDuration, fmtLease, fmtRate, fmtTime, tlsSummary } from "./captureView.js";
+import { FILTER_PRESETS, filterFor, fmtDuration, fmtLease, fmtRate, fmtTime, tlsSummary } from "./captureView.js";
 import { tlsView } from "./captureTLS.js";
 
 const PAGE = 500;
@@ -23,13 +23,33 @@ export function openCapture() {
   const tabs = h("div", { class: "seg cap-tabs", hidden: true });
   const checkView = h("div", { class: "cap-check", hidden: true });
   const filter = h("input", { type: "search", class: "cap-filter", spellcheck: false,
-    placeholder: "Filter: dhcp · arp · 10.0.0.5 · 10.0.0.0/24 · port 22 · vlan 10 · !stp · Text",
-    oninput: () => { clearTimeout(timer); timer = setTimeout(() => query(filter.value), FILTER_DELAY); } });
+    placeholder: "Filter: problem · dhcp · 10.0.0.5 · 10.0.0.0/24 · port 22 · vlan 10 · !rauschen · Text",
+    oninput: () => {
+      syncPreset();
+      clearTimeout(timer);
+      timer = setTimeout(() => query(filter.value), FILTER_DELAY);
+    } });
+  const preset = h("select", { class: "cap-preset", title: "Fertige Filter für die Fehlersuche",
+    onchange: () => {
+      if (!preset.value) return;
+      filter.value = preset.value;
+      query(filter.value);
+      filter.focus();
+    } },
+  h("option", { value: "" }, "Vorlage…"),
+  ...FILTER_PRESETS.map((g) => h("optgroup", { label: g.group },
+    g.items.map((p) => h("option", { value: p.filter, title: p.title || "" }, p.label)))));
+  /** Shows the preset the filter text is, or the placeholder once edited. */
+  const syncPreset = () => {
+    const v = filter.value.trim();
+    preset.value = [...preset.options].some((o) => o.value === v) ? v : "";
+  };
   const filterMsg = h("div", { class: "hint" });
   const list = h("div", { class: "cap-list" });
   const more = h("button", { class: "btn small", type: "button", hidden: true, onclick: () => load(true) }, "Weitere laden");
   const detail = h("div", { class: "cap-detail", hidden: true });
-  const packetView = h("div", { class: "cap-packets", hidden: true }, filter, filterMsg, list, more, detail);
+  const packetView = h("div", { class: "cap-packets", hidden: true },
+    h("div", { class: "cap-filter-row" }, preset, filter), filterMsg, list, more, detail);
   const tls = tlsView((sum) => {
     report.tls = sum;
     checkView.replaceChildren(...portCheck(report, show, () => tab("tls")));
@@ -54,6 +74,7 @@ export function openCapture() {
   const show = (text) => {
     if (!text) return;
     filter.value = text;
+    syncPreset();
     tab("packets");
     query(text);
   };
@@ -86,6 +107,7 @@ export function openCapture() {
     tls.show(r.tls);
     filter.value = "";
     detail.hidden = true;
+    syncPreset();
     query("");
     tab("check");
   }

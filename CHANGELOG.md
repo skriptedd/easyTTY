@@ -1,5 +1,17 @@
 # Änderungen
 
+## 0.3.22 (2026-12-10)
+
+### Neu
+
+- Paketliste: Auswahl „Vorlage…“ neben dem Filter mit fertigen Filtern für die Fehlersuche (alle
+  Probleme, ohne Grundrauschen, SYN, Resets, Wiederholungen, volles Empfangsfenster, ICMP- und
+  DNS-Fehler, DHCP-NAK, Fragmente, Klartext-Protokolle) und für Netz und Switch (DHCP, ARP, DNS,
+  Broadcast, Switch-Protokolle, Nachbarn, Gateways …).
+- Neue Filterwörter dafür: `problem`, `syn`, `reset`, `wiederholung`, `fenster`, `icmpfehler`,
+  `dnsfehler`, `nak`, `fragment`, `klartext`, `l2`, `nachbar`, `gateway`, `rauschen`. Sie lassen
+  sich kombinieren, z. B. `problem 10.0.0.5` oder `!rauschen vlan 20`.
+
 ## 0.3.21 (2026-12-10)
 
 ### Neu

@@ -1066,3 +1066,8 @@ input.bad { border-color: var(--err) !important; }
 .cap-msg summary { cursor: pointer; color: var(--muted); }
 .cap-body { margin: 4px 0 0 18px; font-family: var(--mono); font-size: 12px; user-select: text; white-space: pre-wrap; word-break: break-word; max-height: 24vh; overflow: auto; }
 .cap-msg > .cap-hex { margin: 4px 0 0 18px; max-height: 24vh; overflow: auto; }
+.cap-filter-row { display: flex; gap: 8px; }
+.cap-filter-row .cap-filter { flex: 1; min-width: 0; }
+.cap-preset { flex: 0 0 auto; max-width: 220px; font-size: 12.5px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg-3); color: var(--text); outline: none; }
+.cap-preset:focus { border-color: var(--accent); }
+.cap-preset option, .cap-preset optgroup { background: var(--bg-2); color: var(--text); }

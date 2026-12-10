@@ -64,3 +64,35 @@ export function tlsSummary(sum) {
   if (sum.dropped) parts.push(`${nf(sum.dropped)} weitere nicht aufgenommen`);
   return parts.join(" · ");
 }
+
+/**
+ * Ready-made filters for troubleshooting. A Go test parses every filter
+ * here, so a typo fails the build instead of the user.
+ */
+export const FILTER_PRESETS = [
+  { group: "Fehlersuche", items: [
+    { label: "Alle Probleme", filter: "problem", title: "TCP-Resets und -Wiederholungen, volles Empfangsfenster, ICMP- und DNS-Fehler, DHCP-Ablehnungen" },
+    { label: "Ohne Grundrauschen", filter: "!rauschen", title: "Blendet STP, LLDP, CDP, DTP, LACP, mDNS, SSDP, LLMNR und NetBIOS aus" },
+    { label: "Verbindungsversuche (SYN)", filter: "syn", title: "TCP-Verbindungsaufbau" },
+    { label: "TCP-Resets", filter: "reset", title: "Abgelehnte oder abgebrochene Verbindungen" },
+    { label: "TCP-Wiederholungen", filter: "wiederholung", title: "Daten, die noch einmal gesendet wurden: Paketverlust" },
+    { label: "Volles Empfangsfenster", filter: "fenster", title: "Empfänger kommt nicht hinterher (Zero Window)" },
+    { label: "ICMP-Fehler", filter: "icmpfehler", title: "Ziel unerreichbar, TTL abgelaufen, Umleitung" },
+    { label: "DNS-Fehler", filter: "dnsfehler", title: "Antworten mit Fehler, auch „gibt es nicht“" },
+    { label: "DHCP abgelehnt (NAK)", filter: "nak", title: "Der DHCP-Server lehnt ab" },
+    { label: "IP-Fragmente", filter: "fragment", title: "Zerteilte Pakete: MTU zu klein?" },
+    { label: "Klartext-Protokolle", filter: "klartext", title: "Telnet, FTP, TFTP, HTTP, POP3, IMAP, SNMP, LDAP: Logins lesbar" },
+  ] },
+  { group: "Netz und Switch", items: [
+    { label: "DHCP", filter: "dhcp" },
+    { label: "ARP", filter: "arp" },
+    { label: "DNS", filter: "dns" },
+    { label: "Broadcast", filter: "broadcast" },
+    { label: "Multicast", filter: "multicast" },
+    { label: "Switch-Protokolle", filter: "l2", title: "STP, LLDP, CDP, DTP, LACP, VTP, UDLD" },
+    { label: "Spanning Tree", filter: "stp" },
+    { label: "Nachbarn (LLDP/CDP)", filter: "nachbar" },
+    { label: "Gateways (HSRP/VRRP)", filter: "gateway" },
+    { label: "ICMP", filter: "icmp" },
+  ] },
+];
