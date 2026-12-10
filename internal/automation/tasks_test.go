@@ -409,3 +409,19 @@ func TestCapOutputKeepsTheEnd(t *testing.T) {
 		t.Fatal("small output must stay")
 	}
 }
+
+func TestTaskValidateCaseInsensitiveVars(t *testing.T) {
+	task := Task{
+		Name:       "vlan",
+		SessionIDs: []string{"s"},
+		Commands:   "vlan {{VLAN}}",
+		Vars:       map[string]string{"vlan": "20"},
+		Schedule:   Schedule{Kind: ScheduleManual},
+	}
+	if err := task.Validate(); err != nil {
+		t.Fatalf("case-insensitive var should validate: %v", err)
+	}
+	if got := task.Vars["VLAN"]; got != "20" {
+		t.Fatalf("want var value 20, got %q", got)
+	}
+}

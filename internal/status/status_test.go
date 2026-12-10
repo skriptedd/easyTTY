@@ -131,6 +131,17 @@ func TestParseCisco(t *testing.T) {
 	}
 }
 
+func TestParseCiscoIOSXE(t *testing.T) {
+	xeMem := "System memory  : 3868536K total, 1234567K used, 2633969K free, 210480K kernel reserved\n"
+	s, ok := ParseCisco(ciscoCPU, xeMem, ciscoUp)
+	if !ok {
+		t.Fatal("IOS-XE not recognised")
+	}
+	if s.MemTotal != 3868536*1024 || s.MemUsed != 1234567*1024 {
+		t.Fatalf("IOS-XE mem: got total=%d used=%d", s.MemTotal, s.MemUsed)
+	}
+}
+
 func fakeRun(outputs map[string]string, fail map[string]bool) Execer {
 	return func(_ context.Context, cmd string) (string, error) {
 		if fail[cmd] {

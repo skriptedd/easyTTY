@@ -84,6 +84,16 @@ mit Hashes oder SNMP-Strings. Eingaben ohne Echo wie Passwörter landen nicht im
 Ist dein Dokumente-Ordner mit OneDrive verbunden, wandern die Logs in die Cloud.
 Der Ordner lässt sich in den Einstellungen ändern.
 
+### Mitschnitt & TLS-Entschlüsselung
+
+- Liest nur lokal gespeicherte `.pcap`/`.pcapng`/`.snoop`/`.gz`-Dateien ohne eigenen
+  Netzwerktreiber (kein Npcap, keine Adminrechte).
+- Eingebaute Größen- und Stream-Grenzen (max. 500.000 Pakete in der Liste, 2.000
+  TLS-Sitzungen, 128 MB Gesamt-Reassembly) und Fuzzer-Tests schützen gegen manipulierte
+  Dateien.
+- Geladene Keylog- oder RSA-Schlüssel bleiben nur im Arbeitsspeicher und werden nicht
+  gespeichert oder exportiert.
+
 ### Release
 
 - Die Exe hat keine Windows-Signatur (Code-Signing), darum warnt SmartScreen. Prüfe

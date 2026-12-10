@@ -42,9 +42,13 @@ Die Regeln:
 | Automatisierung | `internal/automation` | Aufgaben, Zeitplan, Befehlsausführung | `tasks.json`, `runs/` |
 | Freigabe | `internal/approval` | Entscheidet, was eine KI darf: Rückfragen, 15-Minuten-Freigaben, Lese-Regeln | Offene Fragen, Freigaben |
 | KI-Endpunkt | `internal/mcpserver` | MCP über HTTP und stdio-Brücke, Token-Prüfung | Listener |
-| Firmware | `internal/fwserver` | Nur-Lese-Server per TFTP, HTTP, SCP/SFTP | Laufender Server |
-| Status | `internal/status` | Liest Last, RAM, Platten und Prozesse, Parser für Linux und Cisco | Keiner |
-| Importe | `internal/putty`, `internal/securecrt` | Fremde Formate lesen | Keiner |
+| Firmware | `internal/fwserver` | Firmware-Server (TFTP, HTTP, SCP/SFTP) inkl. optionalem TFTP-Config-Upload | Laufender Server |
+| Status | `internal/status` | Liest Last, RAM, Platten und Prozesse, Parser für Linux und Cisco IOS/IOS-XE | Keiner |
+| Mitschnitt | `internal/capture` | Liest pcap/pcapng/snoop/gzip, Port-Check, Paketfilter, TLS-Entschlüsselung | Geladener Mitschnitt |
+| Ping-Scan | `internal/ping` | Paralleles ICMP-Ping + TCP-Portprüfung mit Verlauf & Überwachung | Laufender Scan |
+| Updates | `internal/update` | Prüft GitHub-Releases, SHA-256 & Ed25519-Signatur, sicherer Exe-Tausch | Keiner |
+| Config-Diff | `internal/textdiff` | Zeilenvergleich für gesicherte Konfigurationen | Keiner |
+| Importe | `internal/putty`, `internal/securecrt`, `internal/sshconfig` | Fremde Formate lesen | Keiner |
 | Hilfen | `internal/fsutil` | Atomares Schreiben, IDs | Keiner |
 
 `internal/sshtest` ist ein SSH-Testserver für die Tests, `internal/apicontract`
@@ -77,7 +81,8 @@ Reines JavaScript ohne Build-Schritt. `frontend/dist` ist Quellcode, trotz des N
 | `js/tabs.js` | `TabManager`: Tabs öffnen, anordnen, wechseln |
 | `js/tabBlocks.js` | Layout-Blöcke in der Tableiste |
 | `js/tree.js` | Session-Baum |
-| `js/dialogs.js`, `js/bulkEdit.js`, `js/tasks.js`, `js/firmware.js`, `js/mcp.js` | Dialoge |
+| `js/dialogs.js`, `js/settingsDialog.js`, `js/prompts.js`, `js/bulkEdit.js`, `js/tasks.js`, `js/firmware.js`, `js/mcp.js` | Dialoge & Einstellungen |
+| `js/capture.js`, `js/captureView.js`, `js/captureTLS.js`, `js/ping.js`, `js/subnet.js`, `js/configDiff.js` | Netzwerk- & Diagnose-Werkzeuge |
 | `js/keys.js`, `js/shortcuts.js` | Tastenbelegung und Hilfe |
 | `js/api.js`, `js/ui.js` | Zugriff aufs Backend, UI-Bausteine |
 

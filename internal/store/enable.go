@@ -1,11 +1,5 @@
 package store
 
-import (
-	"encoding/base64"
-	"errors"
-	"fmt"
-)
-
 // The enable password of a session (privileged mode on network devices),
 // stored encrypted next to its login password.
 
@@ -13,16 +7,9 @@ func enableSecret(id string) string { return "enable:" + id }
 
 // SetEnablePassword stores (or with "" removes) a session's enable password.
 func (s *Store) SetEnablePassword(id, password string) error {
-	var enc string
-	if password != "" {
-		if s.protector == nil {
-			return errors.New("keine Verschlüsselung verfügbar")
-		}
-		c, err := s.protector.Protect([]byte(password))
-		if err != nil {
-			return fmt.Errorf("Enable-Passwort verschlüsseln: %w", err)
-		}
-		enc = base64.StdEncoding.EncodeToString(c)
+	enc, err := s.encryptSecret(password, "Enable-Passwort")
+	if err != nil {
+		return err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -49,19 +36,5 @@ func (s *Store) EnablePassword(id string) (string, error) {
 		enc = s.data.Secrets[enableSecret(id)]
 	}
 	s.mu.Unlock()
-	if enc == "" {
-		return "", nil
-	}
-	if s.protector == nil {
-		return "", errors.New("keine Verschlüsselung verfügbar")
-	}
-	c, err := base64.StdEncoding.DecodeString(enc)
-	if err != nil {
-		return "", fmt.Errorf("Enable-Passwort beschädigt: %w", err)
-	}
-	p, err := s.protector.Unprotect(c)
-	if err != nil {
-		return "", fmt.Errorf("Enable-Passwort entschlüsseln: %w", err)
-	}
-	return string(p), nil
+	return s.decryptSecret(enc, "Enable-Passwort")
 }

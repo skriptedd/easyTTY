@@ -90,7 +90,7 @@ export function openCapture() {
         render();
       }
     } catch (e) {
-      toast("Mitschnitt: " + errMsg(e), "error");
+      toast("Mitschnitt: " + errMsg(e), "err");
     } finally {
       openBtn.disabled = false;
       openBtn.textContent = report ? "Andere Datei…" : before;
@@ -163,7 +163,7 @@ export function openCapture() {
       detail.hidden = false;
       detail.scrollIntoView({ block: "nearest" });
     } catch (e) {
-      toast("Paket: " + errMsg(e), "error");
+      toast("Paket: " + errMsg(e), "err");
     }
   }
 

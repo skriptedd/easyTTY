@@ -134,10 +134,10 @@ func (b *limitedBuffer) Len() int {
 // Collect reads a snapshot. kind "" auto-detects (Linux first, then Cisco)
 // and returns the detected kind so callers can cache it.
 func Collect(ctx context.Context, run Execer, kind string) (Snapshot, error) {
-	ctx, cancel := context.WithTimeout(ctx, execTimeout)
-	defer cancel()
 	if kind == "" || kind == KindLinux {
-		out, err := run(ctx, LinuxScript)
+		lctx, cancel := context.WithTimeout(ctx, execTimeout)
+		out, err := run(lctx, LinuxScript)
+		cancel()
 		if s, ok := ParseLinux(out); ok {
 			return stamp(s), nil
 		}
@@ -148,12 +148,14 @@ func Collect(ctx context.Context, run Execer, kind string) (Snapshot, error) {
 			return Snapshot{}, err
 		}
 	}
-	cpu, err := run(ctx, CiscoCPU)
+	cctx, cancel := context.WithTimeout(ctx, execTimeout)
+	defer cancel()
+	cpu, err := run(cctx, CiscoCPU)
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("Status nicht lesbar (weder Linux noch Cisco IOS): %w", err)
 	}
-	mem, _ := run(ctx, CiscoMemory)
-	up, _ := run(ctx, CiscoUptime)
+	mem, _ := run(cctx, CiscoMemory)
+	up, _ := run(cctx, CiscoUptime)
 	s, ok := ParseCisco(cpu, mem, up)
 	if !ok {
 		return Snapshot{}, errors.New("Status nicht lesbar: Gerätetyp nicht erkannt (unterstützt: Linux, Cisco IOS/IOS-XE)")
@@ -219,22 +221,39 @@ func ParseCisco(cpuOut, memOut, upOut string) (Snapshot, bool) {
 	}
 	for _, raw := range strings.Split(strings.ReplaceAll(memOut, "\r", ""), "\n") {
 		line := strings.TrimSpace(raw)
-		// "Processor Pool Total:  329154620 Used:  156403952 Free:  172750668"
+		// Classic IOS: "Processor Pool Total:  329154620 Used:  156403952 Free:  172750668"
+		// IOS-XE:      "System memory  : 3868536K total, 1234567K used, 2633969K free, ..."
 		if strings.HasPrefix(line, "Processor Pool Total:") || strings.HasPrefix(line, "System memory") {
-			ff := strings.Fields(strings.NewReplacer(":", " ").Replace(line))
-			for i := 0; i+1 < len(ff); i++ {
-				v, err := strconv.ParseInt(ff[i+1], 10, 64)
-				if err != nil {
+			ff := strings.Fields(strings.NewReplacer(":", " ", ",", " ").Replace(line))
+			for i := 0; i < len(ff); i++ {
+				key := strings.ToLower(ff[i])
+				if key != "total" && key != "used" {
 					continue
 				}
-				switch ff[i] {
-				case "Total":
+				var v int64
+				var ok bool
+				if strings.HasPrefix(line, "System memory") {
+					if i > 0 {
+						v, ok = parseCiscoBytes(ff[i-1])
+					}
+					if !ok && i+1 < len(ff) {
+						v, ok = parseCiscoBytes(ff[i+1])
+					}
+				} else if i+1 < len(ff) {
+					v, ok = parseCiscoBytes(ff[i+1])
+				}
+				if !ok {
+					continue
+				}
+				if key == "total" {
 					s.MemTotal = v
-				case "Used":
+				} else {
 					s.MemUsed = v
 				}
 			}
-			break
+			if s.MemTotal > 0 || s.MemUsed > 0 {
+				break
+			}
 		}
 	}
 	for _, raw := range strings.Split(strings.ReplaceAll(upOut, "\r", ""), "\n") {
@@ -267,4 +286,26 @@ func parseCiscoCPU(line string) []float64 {
 		out = append(out, x)
 	}
 	return out
+}
+
+// parseCiscoBytes parses a raw byte count ("329154620") or an IOS-XE unit
+// value ("3868536K", "512M", "4G").
+func parseCiscoBytes(tok string) (int64, bool) {
+	if tok == "" {
+		return 0, false
+	}
+	mult := int64(1)
+	switch tok[len(tok)-1] {
+	case 'K', 'k':
+		mult, tok = 1024, tok[:len(tok)-1]
+	case 'M', 'm':
+		mult, tok = 1024*1024, tok[:len(tok)-1]
+	case 'G', 'g':
+		mult, tok = 1024*1024*1024, tok[:len(tok)-1]
+	}
+	v, err := strconv.ParseInt(tok, 10, 64)
+	if err != nil || v < 0 {
+		return 0, false
+	}
+	return v * mult, true
 }

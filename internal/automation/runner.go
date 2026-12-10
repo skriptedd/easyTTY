@@ -34,7 +34,9 @@ var (
 	// pagerLine matches "--More--", " -- More -- ", "---(more)---", "---- More ----".
 	pagerLine = regexp.MustCompile(`(?i)^\s*-+\s*\(?\s*more\b[^\n]{0,40}$`)
 	// confirmLine matches yes/Enter questions like "[confirm]" or "Destination filename [startup-config]?".
-	confirmLine = regexp.MustCompile(`(\[confirm\]|\]\?|\[yes/no\]:?|\[y/n\]:?)\s*$`)
+	confirmLine = regexp.MustCompile(`(?i)(\[confirm\]|\]\?|\[yes/no\]:?|\[y/n\]:?)\s*$`)
+	// yesNoLine matches prompts that reject bare Enter and require "yes".
+	yesNoLine = regexp.MustCompile(`(?i)(\[yes/no\]:?|\[y/n\]:?)\s*$`)
 	// errorLine marks a failed command (Cisco IOS/NX-OS style, shells).
 	errorLine = regexp.MustCompile(`(?i)^\s*(% ?(invalid|incomplete|ambiguous|unknown|unrecognized|bad)\b|.*: command not found$|error: )`)
 )
@@ -230,7 +232,11 @@ func (r *runner) wait(ctx context.Context, idleLimit time.Duration) (string, err
 			return text, nil
 		case r.opts.AutoConfirm && idle >= settleTime/2 && confirmLine.MatchString(ll) && answeredAt != n:
 			answeredAt = n
-			if _, err := io.WriteString(r.w, "\r"); err != nil {
+			reply := "\r"
+			if yesNoLine.MatchString(ll) {
+				reply = "yes\r"
+			}
+			if _, err := io.WriteString(r.w, reply); err != nil {
 				return text, err
 			}
 		}

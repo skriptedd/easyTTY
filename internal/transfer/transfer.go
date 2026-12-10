@@ -411,12 +411,17 @@ func uniqueLocal(p string, reserved map[string]bool) string {
 		ext = ""
 	}
 	stem := strings.TrimSuffix(p, ext)
-	for i := 1; ; i++ {
+	for i := 1; i < 10000; i++ {
 		cand := fmt.Sprintf("%s (%d)%s", stem, i, ext)
-		if free(cand) {
+		_, err := os.Lstat(cand)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return cand
+		}
+		if errors.Is(err, os.ErrNotExist) && !reserved[strings.ToLower(cand)] {
 			return cand
 		}
 	}
+	return p
 }
 
 // winReserved are device names Windows will not use as file names.

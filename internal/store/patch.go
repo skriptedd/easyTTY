@@ -1,7 +1,6 @@
 package store
 
 import (
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"strings"
@@ -87,14 +86,10 @@ func (s *Store) PatchSessions(folderID string, recursive bool, p SessionPatch) (
 	}
 	var enc string
 	if p.Password != nil && *p.Password != "" {
-		if s.protector == nil {
-			return 0, errors.New("keine Verschlüsselung verfügbar")
+		var err error
+		if enc, err = s.encryptSecret(*p.Password, "Passwort"); err != nil {
+			return 0, err
 		}
-		c, err := s.protector.Protect([]byte(*p.Password))
-		if err != nil {
-			return 0, fmt.Errorf("Passwort verschlüsseln: %w", err)
-		}
-		enc = base64.StdEncoding.EncodeToString(c)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

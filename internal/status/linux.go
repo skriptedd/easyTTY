@@ -147,7 +147,11 @@ func topProcs(p1, p2 []string, total float64, page, memTotal int64) []Proc {
 		if !ok || total <= 0 {
 			continue // started during the measurement (our own sed/cat/sleep)
 		}
-		p := Proc{PID: pid, Name: a.name, CPU: round1(float64(a.ticks-b.ticks) / total * 100)}
+		delta := a.ticks - b.ticks
+		if delta < 0 {
+			delta = 0
+		}
+		p := Proc{PID: pid, Name: a.name, CPU: round1(float64(delta) / total * 100)}
 		if memTotal > 0 {
 			p.Mem = round1(float64(a.rss*page) / float64(memTotal) * 100)
 		}

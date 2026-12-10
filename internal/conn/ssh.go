@@ -178,11 +178,17 @@ func (d Dialer) dial(ctx context.Context, cfg SSHConfig) (_ *ssh.Client, info SS
 	}
 	// A timer on top of the deadline: the channel through a jump host has no
 	// deadlines, there only closing it ends a handshake that hangs.
+	var hsMu sync.Mutex
 	var timedOut atomic.Bool
 	// x/crypto/ssh calls the host key callback on every key exchange, also on
 	// rekeys long after the login. Only the login handshake has a deadline.
 	var loggedIn atomic.Bool
 	watch := time.AfterFunc(timeout, func() {
+		hsMu.Lock()
+		defer hsMu.Unlock()
+		if loggedIn.Load() {
+			return
+		}
 		timedOut.Store(true)
 		raw.Close()
 	})
@@ -208,11 +214,14 @@ func (d Dialer) dial(ctx context.Context, cfg SSHConfig) (_ *ssh.Client, info SS
 		defer arm()
 		return d.ask(r)
 	}
-	var hostKey ssh.PublicKey
+	var hostKey atomic.Pointer[ssh.PublicKey]
 	hostKeys := func(host string, remote net.Addr, key ssh.PublicKey) error {
 		pause()
 		defer arm()
-		hostKey = key
+		if !loggedIn.Load() {
+			k := key
+			hostKey.Store(&k)
+		}
 		return d.HostKeys(host, remote, key)
 	}
 	trace := &authTrace{}
@@ -240,8 +249,10 @@ func (d Dialer) dial(ctx context.Context, cfg SSHConfig) (_ *ssh.Client, info SS
 
 	arm()
 	sc, chans, reqs, hsErr := ssh.NewClientConn(raw, addr, config)
+	hsMu.Lock()
 	loggedIn.Store(true)
 	watch.Stop()
+	hsMu.Unlock()
 	if hsErr == nil && timedOut.Load() { // the timer closed the connection just as the handshake ended
 		hsErr = errors.New("Zeitüberschreitung")
 	}
@@ -275,7 +286,9 @@ func (d Dialer) dial(ctx context.Context, cfg SSHConfig) (_ *ssh.Client, info SS
 		}()
 	}
 	fillAlgorithms(&info, sc)
-	info.HostKey = keyInfo(hostKey)
+	if pk := hostKey.Load(); pk != nil {
+		info.HostKey = keyInfo(*pk)
+	}
 	trace.fill(&info)
 	return client, info, nil
 }

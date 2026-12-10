@@ -554,30 +554,25 @@ export class TabManager {
   /** Visible buttons for the active tab; the tooltips name the shortcuts. */
   renderTools() {
     const t = this.current();
-    if (!t) { this.toolsEl.replaceChildren(); return; }
+    if (!t || t.protocol === "rdp") { this.toolsEl.replaceChildren(); return; }
     const ssh = t.protocol === "ssh";
-    if (t.protocol === "rdp") { // a remote desktop has no terminal tools
-      this.toolsEl.replaceChildren(h("button", { class: "btn ghost", title: "Alle Tastenkürzel (Alt+K)", onclick: () => this.onHelp?.() }, h("span", {}, "⌨"), "Kürzel"));
-      return;
-    }
-    const btn = (icon, label, title, onclick, opts = {}) => h("button", {
+    const btn = (ico, label, title, onclick, opts = {}) => h("button", {
       class: "btn ghost" + (opts.on ? " on" : ""), title, onclick, disabled: opts.disabled,
-    }, h("span", {}, icon), label);
+    }, ico, label);
     const local = t.protocol === "local"; // a shell on this PC: no remote side
     this.toolsEl.replaceChildren(
-      t.session || local ? "" : btn("💾", "Speichern", "Diese Quick-Connect-Verbindung als Session speichern", () => this.onSaveSession?.(t)),
-      local ? "" : btn("📁", "SFTP", ssh ? "SFTP-Browser ein/aus (Alt+B)" : "SFTP gibt es nur bei SSH-Verbindungen",
+      t.session || local ? "" : btn(icon("save"), "Speichern", "Diese Quick-Connect-Verbindung als Session speichern", () => this.onSaveSession?.(t)),
+      local ? "" : btn(icon("folder"), "SFTP", ssh ? "SFTP-Browser ein/aus (Alt+B)" : "SFTP gibt es nur bei SSH-Verbindungen",
         () => t.toggleSftp(), { on: t.sftpOpen, disabled: !ssh }),
-      local ? "" : btn("📊", "Status", "Server-Status der Gegenstelle: Last, RAM, Platte, Prozesse (Alt+I)", () => this.statusPanel?.toggle(), { on: !!this.statusPanel?.open }),
+      local ? "" : btn(icon("status"), "Status", "Server-Status der Gegenstelle: Last, RAM, Platte, Prozesse (Alt+I)", () => this.statusPanel?.toggle(), { on: !!this.statusPanel?.open }),
       // Consoles need it often (ROMMON); over SSH only console servers take it: menu and Alt+R.
       t.protocol === "serial" || t.protocol === "telnet"
         ? btn(icon("break"), "Break", "Break senden, z. B. für ROMMON (Alt+R)", () => t.sendBreak(), { disabled: t.state !== "connected" })
         : "",
-      btn("⚡", "Schnipsel", "Befehls-Schnipsel in diesen Tab tippen (Alt+J)", (e) => this.onSnippets?.(e.currentTarget)),
-      btn("🔍", "Suchen", "Im Terminal suchen (Alt+G)", () => t.openSearch()),
-      btn("📄", "Log", t.logPath ? `Logs & Dateien (Alt+L), dieses Log ist markiert\n${t.logPath}` : "Logs & Dateien (Alt+L)\nDiese Sitzung wird nicht protokolliert",
+      btn(icon("snippets"), "Schnipsel", "Befehls-Schnipsel in diesen Tab tippen (Alt+J)", (e) => this.onSnippets?.(e.currentTarget)),
+      btn(icon("search"), "Suchen", "Im Terminal suchen (Alt+G)", () => t.openSearch()),
+      btn(icon("log"), "Log", t.logPath ? `Logs & Dateien (Alt+L), dieses Log ist markiert\n${t.logPath}` : "Logs & Dateien (Alt+L)\nDiese Sitzung wird nicht protokolliert",
         () => t.revealLog()),
-      btn("⌨", "Kürzel", "Alle Tastenkürzel (Alt+K)", () => this.onHelp?.()),
     );
   }
 

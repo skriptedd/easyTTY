@@ -23,8 +23,8 @@ SFTP and RDP in one app. The user interface and the documentation are in German.
 | **Ordnen** | Sessions in Ordnern, Farbe nach Protokoll, Icon nach Gerätetyp, Notizen, Suche, „Zuletzt verwendet“ |
 | **Arbeiten** | Tabs, Fenster-Layouts als Blöcke in der Tableiste, sicheres Einfügen ganzer Configs |
 | **Dateien** | SFTP-Browser, Firmware-Server für Switche (HTTP, TFTP, SCP/SFTP) |
-| **Netz** | Ping-Scan (auch TCP-Ports), Subnetz-Rechner |
-| **Überblick** | Server-Status, Session-Logs mit Zeitstempel |
+| **Netz** | Ping-Scan (auch TCP-Ports), Subnetz-Rechner, Mitschnitt auswerten (pcap/pcapng + TLS) |
+| **Überblick** | Server-Status, Config-Diff, Session-Logs mit Zeitstempel |
 | **Automatisieren** | Aufgaben mit Zeitplan, KI-Zugriff per MCP mit Freigabe |
 | **Mitnehmen** | Import aus PuTTY, SecureCRT und `~/.ssh/config`, Export ohne Zugangsdaten, portable Version |
 

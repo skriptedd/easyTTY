@@ -179,6 +179,7 @@ func (s *Store) Session(id string) (Session, error) {
 func (s *Store) SaveSession(in Session) (Session, error) {
 	sess := in.Normalize()
 	sess.HasPassword = false
+	sess.HasEnable = false
 	if err := sess.Validate(); err != nil {
 		return Session{}, err
 	}
@@ -198,7 +199,8 @@ func (s *Store) SaveSession(in Session) (Session, error) {
 		}
 		sess.LastUsed = next.Sessions[i].LastUsed
 		if sess.Protocol == ProtocolLocal && next.Sessions[i].Protocol != ProtocolLocal {
-			delete(next.Secrets, sess.ID) // a shell on this PC has no login; drop the old one
+			delete(next.Secrets, sess.ID)               // a shell on this PC has no login; drop the old one
+			delete(next.Secrets, enableSecret(sess.ID)) // nor an enable password
 		}
 		next.Sessions[i] = sess
 	}
@@ -218,6 +220,7 @@ func (s *Store) SaveSession(in Session) (Session, error) {
 		return Session{}, err
 	}
 	sess.HasPassword = next.Secrets[sess.ID] != ""
+	sess.HasEnable = next.Secrets[enableSecret(sess.ID)] != ""
 	return sess, nil
 }
 
@@ -339,14 +342,21 @@ func (s *Store) CopySessions(ids []string, folderID string) ([]Session, error) {
 		if cp.FolderID == folderID {
 			cp.Name += " (Kopie)"
 		}
+		origID := next.Sessions[i].ID
 		cp.ID = fsutil.NewID()
 		cp.FolderID = folderID
 		cp.LastUsed = 0
-		if enc := next.Secrets[next.Sessions[i].ID]; enc != "" {
+		cp.HasPassword = false
+		cp.HasEnable = false
+		if enc := next.Secrets[origID]; enc != "" {
 			next.Secrets[cp.ID] = enc
-			cp.HasPassword = true
+		}
+		if enc := next.Secrets[enableSecret(origID)]; enc != "" {
+			next.Secrets[enableSecret(cp.ID)] = enc
 		}
 		next.Sessions = append(next.Sessions, cp)
+		cp.HasPassword = next.Secrets[cp.ID] != ""
+		cp.HasEnable = next.Secrets[enableSecret(cp.ID)] != ""
 		out = append(out, cp)
 	}
 	if err := s.commit(next); err != nil {
@@ -544,18 +554,43 @@ func (s *Store) DeleteFolder(id string) error {
 	return s.commit(next)
 }
 
+func (s *Store) encryptSecret(plain, label string) (string, error) {
+	if plain == "" {
+		return "", nil
+	}
+	if s.protector == nil {
+		return "", errors.New("keine Verschlüsselung verfügbar")
+	}
+	c, err := s.protector.Protect([]byte(plain))
+	if err != nil {
+		return "", fmt.Errorf("%s verschlüsseln: %w", label, err)
+	}
+	return base64.StdEncoding.EncodeToString(c), nil
+}
+
+func (s *Store) decryptSecret(enc, label string) (string, error) {
+	if enc == "" {
+		return "", nil
+	}
+	if s.protector == nil {
+		return "", errors.New("keine Verschlüsselung verfügbar")
+	}
+	c, err := base64.StdEncoding.DecodeString(enc)
+	if err != nil {
+		return "", fmt.Errorf("%s beschädigt: %w", label, err)
+	}
+	p, err := s.protector.Unprotect(c)
+	if err != nil {
+		return "", fmt.Errorf("%s entschlüsseln: %w", label, err)
+	}
+	return string(p), nil
+}
+
 // SetPassword stores an encrypted password for a session; "" removes it.
 func (s *Store) SetPassword(id, password string) error {
-	var enc string
-	if password != "" {
-		if s.protector == nil {
-			return errors.New("keine Verschlüsselung verfügbar")
-		}
-		c, err := s.protector.Protect([]byte(password))
-		if err != nil {
-			return fmt.Errorf("Passwort verschlüsseln: %w", err)
-		}
-		enc = base64.StdEncoding.EncodeToString(c)
+	enc, err := s.encryptSecret(password, "Passwort")
+	if err != nil {
+		return err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -577,21 +612,7 @@ func (s *Store) Password(id string) (string, error) {
 	s.mu.Lock()
 	enc := s.data.passwordSecret(id)
 	s.mu.Unlock()
-	if enc == "" {
-		return "", nil
-	}
-	if s.protector == nil {
-		return "", errors.New("keine Verschlüsselung verfügbar")
-	}
-	c, err := base64.StdEncoding.DecodeString(enc)
-	if err != nil {
-		return "", fmt.Errorf("Passwort beschädigt: %w", err)
-	}
-	p, err := s.protector.Unprotect(c)
-	if err != nil {
-		return "", fmt.Errorf("Passwort entschlüsseln: %w", err)
-	}
-	return string(p), nil
+	return s.decryptSecret(enc, "Passwort")
 }
 
 // Import adds sessions into a (new or existing) root folder with the given name.

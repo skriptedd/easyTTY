@@ -63,6 +63,7 @@ type tab struct {
 	closers []io.Closer
 	closed  bool
 	once    sync.Once
+	closing chan struct{}
 	done    chan struct{}
 	unacked atomic.Int64              // bytes sent to the UI but not yet rendered
 	ackSig  chan struct{}             // signalled on Ack
@@ -114,7 +115,7 @@ func (t *tab) shutdown() {
 			c.Close()
 		}
 		t.endTap() // unblocks a pump writing to a reader that stopped reading
-		close(t.done)
+		close(t.closing)
 	})
 }
 
@@ -140,7 +141,7 @@ func NewManager(emit Emitter) *Manager {
 // Attach registers c under id and starts streaming its output.
 // log (optional) receives a raw copy of the output and is closed with the tab.
 func (m *Manager) Attach(id string, c Conn, log io.WriteCloser) {
-	t := &tab{id: id, conn: c, log: log, done: make(chan struct{}), ackSig: make(chan struct{}, 1)}
+	t := &tab{id: id, conn: c, log: log, closing: make(chan struct{}), done: make(chan struct{}), ackSig: make(chan struct{}, 1)}
 	if n, ok := log.(Noter); ok {
 		t.notes = n
 	}
@@ -157,6 +158,7 @@ func (m *Manager) Attach(id string, c Conn, log io.WriteCloser) {
 }
 
 func (m *Manager) pump(t *tab) {
+	defer close(t.done)
 	event := EventDataPrefix + t.id
 	b := newBatcher(batchDelay, batchMaxBytes, func(p []byte) {
 		t.unacked.Add(int64(len(p)))
@@ -218,7 +220,7 @@ func (m *Manager) waitForUI(t *tab) {
 	for t.unacked.Load() > m.HighWater {
 		select {
 		case <-t.ackSig:
-		case <-t.done:
+		case <-t.closing:
 			return
 		case <-time.After(m.AckTimeout):
 			t.unacked.Store(0)

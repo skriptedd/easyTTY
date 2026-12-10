@@ -396,6 +396,11 @@ func randomToken() string {
 
 // applyMCP starts, restarts or stops the MCP endpoint to match the settings.
 func (a *App) applyMCP() {
+	a.mcpMu.Lock()
+	defer a.mcpMu.Unlock()
+	if a.mcpStopped {
+		return
+	}
 	s, err := a.settingsForUpdate()
 	if err != nil {
 		a.emit(terminal.EventNotify, terminal.Notice{Kind: "err", Message: "MCP: " + err.Error()})
@@ -472,6 +477,9 @@ func (a *App) NewMcpToken() (McpInfo, error) {
 
 // stopMCP closes the endpoint (shutdown).
 func (a *App) stopMCP() {
+	a.mcpMu.Lock()
+	defer a.mcpMu.Unlock()
+	a.mcpStopped = true
 	a.mu.Lock()
 	l := a.mcp
 	a.mcp = nil

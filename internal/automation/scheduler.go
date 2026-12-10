@@ -287,7 +287,7 @@ func (e *Engine) Tick(ctx context.Context) {
 		}
 		e.mu.Unlock()
 		if now.Sub(at) > missedGrace {
-			r := Run{ID: NewRunID(now), TaskID: t.ID, TaskName: t.Name, Trigger: "Zeitplan", State: RunMissed, Sessions: []SessionRun{},
+			r := Run{ID: NewRunID(now) + "-" + t.ID, TaskID: t.ID, TaskName: t.Name, Trigger: "Zeitplan", State: RunMissed, Sessions: []SessionRun{},
 				Start: at.UnixMilli(), End: at.UnixMilli(), Error: "PC oder easyTTY war zur geplanten Zeit aus – nicht nachgeholt"}
 			_ = e.Store.SaveRun(r)
 			e.update(r)
@@ -295,7 +295,7 @@ func (e *Engine) Tick(ctx context.Context) {
 		}
 		go func() {
 			if _, err := e.RunTask(ctx, t.ID, "Zeitplan"); errors.Is(err, ErrBusy) {
-				r := Run{ID: NewRunID(now), TaskID: t.ID, TaskName: t.Name, Trigger: "Zeitplan", State: RunMissed, Sessions: []SessionRun{},
+				r := Run{ID: NewRunID(now) + "-" + t.ID, TaskID: t.ID, TaskName: t.Name, Trigger: "Zeitplan", State: RunMissed, Sessions: []SessionRun{},
 					Start: now.UnixMilli(), End: now.UnixMilli(), Error: "übersprungen – der vorige Lauf lief noch"}
 				_ = e.Store.SaveRun(r)
 				e.update(r)
@@ -315,7 +315,7 @@ func (e *Engine) recordMissedOnce(now time.Time) {
 		if future || at.IsZero() || len(e.Store.Runs(t.ID, 1)) > 0 {
 			continue
 		}
-		_ = e.Store.SaveRun(Run{ID: NewRunID(now), TaskID: t.ID, TaskName: t.Name, Trigger: "Zeitplan", State: RunMissed,
+		_ = e.Store.SaveRun(Run{ID: NewRunID(now) + "-" + t.ID, TaskID: t.ID, TaskName: t.Name, Trigger: "Zeitplan", State: RunMissed,
 			Sessions: []SessionRun{}, Start: at.UnixMilli(), End: at.UnixMilli(), Error: "easyTTY war zur geplanten Zeit geschlossen – nicht nachgeholt"})
 	}
 }

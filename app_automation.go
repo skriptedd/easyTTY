@@ -57,6 +57,7 @@ func (a *App) openHeadless(ctx context.Context, sessionID string) (automation.Ta
 	if err != nil {
 		return automation.Target{}, err
 	}
+	pw, _ := a.store.Password(s.ID)
 	var c terminal.Conn
 	switch s.Protocol {
 	case store.ProtocolSerial:
@@ -74,23 +75,12 @@ func (a *App) openHeadless(ctx context.Context, sessionID string) (automation.Ta
 		}
 		c = tc
 	case store.ProtocolSSH:
-		pw, _ := a.store.Password(s.ID)
-		d := conn.Dialer{
-			HostKeys:          a.knownHosts.CallbackWith(func(conn.HostKeyPrompt) bool { return false }),
-			HostKeyAlgorithms: a.knownHosts.HostKeyAlgorithms,
-			AgentDial:         conn.DialAgent,
-			HomeDir:           a.home,
-			Ask:               func(conn.PromptRequest) ([]string, bool) { return nil, false },
-			HandshakeTimeout:  headlessTimeout,
-		}
-		ctx, cancel := context.WithTimeout(ctx, 2*headlessTimeout)
+		dctx, cancel := context.WithTimeout(ctx, 2*headlessTimeout)
 		defer cancel()
-		cfg, err := withJumps(conn.SSHConfig{Host: s.Host, Port: s.Port, User: s.User, Auth: s.Auth, KeyPath: s.KeyPath,
-			Password: pw, KeepAlive: 30 * time.Second, Cols: headlessCols, Rows: headlessRows}, s, a.lookupSession)
-		if err != nil {
-			return automation.Target{}, err
-		}
-		sc, err := d.Dial(ctx, cfg)
+		sc, err := a.dialSSH(dctx, s, pw, headlessCols, headlessRows,
+			func(conn.HostKeyPrompt) bool { return false },
+			func(conn.PromptRequest) ([]string, bool) { return nil, false },
+			headlessTimeout)
 		if err != nil {
 			return automation.Target{}, explainHeadless(s, err)
 		}
@@ -102,7 +92,6 @@ func (a *App) openHeadless(ctx context.Context, sessionID string) (automation.Ta
 	default:
 		return automation.Target{}, errors.New("unbekanntes Protokoll")
 	}
-	pw, _ := a.store.Password(s.ID)
 	conn, err := loginIfNeeded(ctx, c, s, pw)
 	if err != nil {
 		conn.Close()
@@ -111,6 +100,7 @@ func (a *App) openHeadless(ctx context.Context, sessionID string) (automation.Ta
 	enable, _ := a.store.EnablePassword(s.ID)
 	t := automation.Target{Conn: conn, Name: s.Name, Host: s.Host, User: s.User, Enable: enable}
 	if l, path := a.openLog(s); l != nil {
+		a.rememberLog(path)
 		t.Transcript, t.LogPath = l, path
 	}
 	return t, nil

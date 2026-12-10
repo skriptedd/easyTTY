@@ -54,6 +54,7 @@ function eventLine(e) {
 
 /** Opens the firmware server dialog. tabs: TabManager (for "insert into terminal"). */
 export async function openFirmware(tabs) {
+  if (onEvent) return;
   let state;
   try { state = await api.FirmwareState(); } catch (e) { toast(errMsg(e), "err"); return; }
   log = state.events || log;

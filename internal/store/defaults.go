@@ -1,7 +1,6 @@
 package store
 
 import (
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"strings"
@@ -229,14 +228,10 @@ func (s *Store) SaveFolderDefaults(id string, d FolderDefaults, password *string
 	}
 	var enc string
 	if password != nil && *password != "" {
-		if s.protector == nil {
-			return Folder{}, errors.New("keine Verschlüsselung verfügbar")
+		var err error
+		if enc, err = s.encryptSecret(*password, "Passwort"); err != nil {
+			return Folder{}, err
 		}
-		c, err := s.protector.Protect([]byte(*password))
-		if err != nil {
-			return Folder{}, fmt.Errorf("Passwort verschlüsseln: %w", err)
-		}
-		enc = base64.StdEncoding.EncodeToString(c)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

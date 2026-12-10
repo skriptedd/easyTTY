@@ -318,7 +318,7 @@ func (m *Monitor) pingOne(ctx context.Context, p Pinger, run, i int, t Target, t
 			known := m.state.Hosts[i].IP
 			m.mu.Unlock()
 			if a, err = netip.ParseAddr(known); err != nil { // DNS hiccup: the last address still counts
-				m.record(i, netip.Addr{}, Reply{Status: "Name unbekannt"}, nil)
+				m.record(i, netip.Addr{}, Reply{Status: "Name unbekannt"}, nil, false)
 				return
 			}
 		}
@@ -333,12 +333,7 @@ func (m *Monitor) pingOne(ctx context.Context, p Pinger, run, i int, t Target, t
 	if noPing { // no ping, but a port answered: the host is there
 		r = Reply{OK: true, RTT: connect}
 	}
-	m.record(i, addr, r, states)
-	if noPing {
-		m.mu.Lock()
-		m.state.Hosts[i].NoPing = true
-		m.mu.Unlock()
-	}
+	m.record(i, addr, r, states, noPing)
 	if names && r.OK {
 		m.lookupName(ctx, run, i, addr)
 	}
@@ -427,7 +422,7 @@ func (m *Monitor) probePorts(ctx context.Context, addr netip.Addr, ports []int, 
 	return states, connect
 }
 
-func (m *Monitor) record(i int, addr netip.Addr, r Reply, ports []PortState) {
+func (m *Monitor) record(i int, addr netip.Addr, r Reply, ports []PortState, noPing bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	h := &m.state.Hosts[i]
@@ -439,7 +434,7 @@ func (m *Monitor) record(i int, addr netip.Addr, r Reply, ports []PortState) {
 		h.Received++
 	}
 	m.setAlive(h, r.OK)
-	h.TTL, h.Status, h.Ports, h.NoPing = r.TTL, r.Status, ports, false
+	h.TTL, h.Status, h.Ports, h.NoPing = r.TTL, r.Status, ports, noPing
 	h.RTTms = 0
 	if r.OK {
 		h.RTTms = float64(r.RTT.Microseconds()) / 1000

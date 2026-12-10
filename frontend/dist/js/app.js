@@ -253,14 +253,14 @@ function sessionMenu(s, x, y) {
     { label: "Verbinden", hint: "Enter", action: () => connect(s) },
     s.protocol === "rdp"
       ? { label: "In eigenem Remotedesktop-Fenster öffnen", action: () => connectRDP(s) }
-      : { label: "📁 Verbinden mit SFTP-Browser", disabled: s.protocol !== "ssh", action: () => connect(s, true) },
-    { label: "⚙ Befehle ausführen / planen…", disabled: s.protocol === "rdp" || s.protocol === "local", action: () => editTask({ name: `Befehle auf ${s.name}`, sessionIds: [s.id] }) },
+      : { label: "Mit SFTP-Browser verbinden", disabled: s.protocol !== "ssh", action: () => connect(s, true) },
+    { label: "Befehle ausführen / planen…", disabled: s.protocol === "rdp" || s.protocol === "local", action: () => editTask({ name: `Befehle auf ${s.name}`, sessionIds: [s.id] }) },
     "-",
     { label: "Bearbeiten…", hint: "F2", action: () => editExisting(s) },
     { label: "Duplizieren", action: () => act(api.DuplicateSession, s.id) },
     { label: "In Ordner kopieren / verschieben…", action: () => sessionsToFolder([s]) },
     { label: "In Oberste Ebene verschieben", disabled: !s.folderId, action: () => act(api.MoveSession, s.id, "") },
-    { label: "📤 Exportieren zum Teilen…", action: () => exportShare({ sessionIds: [s.id], label: `Session „${s.name}“` }) },
+    { label: "Exportieren zum Teilen…", action: () => exportShare({ sessionIds: [s.id], label: `Session „${s.name}“` }) },
     "-",
     { label: "Löschen", hint: "Entf", danger: true, action: () => removeItem("session", s) },
   ]);
@@ -296,20 +296,20 @@ async function setupLayout(folder) {
 
 function folderMenu(f, x, y) {
   contextMenu(x, y, [
-    { label: "Hineinzoomen (nur dieser Ordner)", hint: "Enter", action: () => tree.setFocus(f.id) },
-    { label: "▶ Fenster-Layout öffnen", disabled: !f.layout, action: () => openLayout(f) },
-    { label: f.layout ? "▦ Fenster-Layout bearbeiten…" : "▦ Fenster-Layout einrichten…", action: () => setupLayout(f) },
+    { label: "Hineinzoomen", hint: "Enter", action: () => tree.setFocus(f.id) },
+    { label: "Fenster-Layout öffnen", disabled: !f.layout, action: () => openLayout(f) },
+    { label: f.layout ? "Fenster-Layout bearbeiten…" : "Fenster-Layout einrichten…", action: () => setupLayout(f) },
     "-",
     { label: "Neue Session hier…", action: () => newSession(f.id) },
     { label: "Sessions hinzufügen…", action: () => addSessionsTo(f) },
     { label: "Neuer Unterordner…", action: () => newFolder(f.id) },
     { label: "Alle verbinden", action: () => treeData.sessions.filter((s) => s.folderId === f.id).forEach((s) => connect(s)) },
     { label: "Ordner anpingen", action: () => pingFolder(f) },
-    { label: f.defaults || f.hasPassword ? "Ordner-Vorgaben… ✓" : "Ordner-Vorgaben… (Login, Sprung-Host)", action: () => folderDefaults(f) },
-    { label: "Für alle Sessions ändern… (Benutzer, Passwort …)", action: () => bulkEdit(f) },
+    { label: f.defaults || f.hasPassword ? "Ordner-Vorgaben… ✓" : "Ordner-Vorgaben…", action: () => folderDefaults(f) },
+    { label: "Für alle Sessions ändern…", action: () => bulkEdit(f) },
     { label: "Umbenennen…", hint: "F2", action: () => renameFolder(f) },
     { label: "In Oberste Ebene verschieben", disabled: !f.parentId, action: () => act(api.MoveFolder, f.id, "") },
-    { label: "📤 Ordner exportieren zum Teilen…", action: () => exportShare({ folderIds: [f.id], label: `Ordner „${f.name}“ mit Unterordnern und Layout` }) },
+    { label: "Ordner exportieren zum Teilen…", action: () => exportShare({ folderIds: [f.id], label: `Ordner „${f.name}“ mit Unterordnern und Layout` }) },
     "-",
     { label: "Ordner löschen", hint: "Entf", danger: true, action: () => removeItem("folder", f) },
   ]);
@@ -329,10 +329,10 @@ function rootMenu(x, y) {
   contextMenu(x, y, [
     { label: "Neue Session…", action: () => newSession(tree.here()) },
     { label: "Neuer Ordner…", action: () => newFolder(tree.here()) },
-    { label: "Für alle Sessions ändern… (Benutzer, Passwort …)", action: () => bulkEdit(null) },
+    { label: "Für alle Sessions ändern…", action: () => bulkEdit(null) },
     "-",
-    { label: "📤 Alles exportieren zum Teilen…", action: () => exportShare({ all: true, label: "alle Sessions und Ordner" }) },
-    { label: "📥 easyTTY-Export importieren…", action: runImport },
+    { label: "Alles exportieren zum Teilen…", action: () => exportShare({ all: true, label: "alle Sessions und Ordner" }) },
+    { label: "easyTTY-Export importieren…", action: runImport },
     { label: "PuTTY-Sessions importieren", action: importPutty },
     { label: "SecureCRT-Sessions importieren", action: () => importSecureCRT() },
     { label: "SSH-Config importieren (~/.ssh/config)", action: importSSHConfig },
@@ -794,6 +794,7 @@ async function main() {
       newSession("", m ? { host: m[2], user: m[1] || "", port: m[3] ? +m[3] : 22, name: m[2] } : {});
     }
   });
+  $("btn-local").append(icon("terminal"), " PowerShell");
   $("btn-local").addEventListener("click", () => openLocal("powershell"));
   $("btn-local").addEventListener("contextmenu", (e) => {
     e.preventDefault();
@@ -801,6 +802,7 @@ async function main() {
   });
   $("btn-new-session").addEventListener("click", () => newSession(tree.folderForNew()));
   $("btn-new-folder").addEventListener("click", () => newFolder(tree.here()));
+  $("btn-settings").append(icon("settings"));
   $("btn-settings").addEventListener("click", openSettings);
   $("btn-tasks").append(icon("tasks"));
   $("btn-tasks").addEventListener("click", openTasks);

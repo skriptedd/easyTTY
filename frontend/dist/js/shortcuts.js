@@ -38,7 +38,6 @@ export const SHORTCUTS = [
     [["Alt", "R"], "Break senden (Serial, Telnet, SSH zu Konsolenservern), z. B. für ROMMON; auch Strg+Pause (Taste „Break“) oder Alt+Pause"],
     [["Alt", "I"], "Server-Status (Last, RAM, Prozesse) ein/aus"],
     [["Alt", "+"], "Schrift größer (Alt+− kleiner, Alt+= normal, auch Strg+Mausrad)"],
-    [["Esc"], "Laufendes Einfügen abbrechen"],
   ]],
   ["Fenster-Layout", [
     [["Alt", "F"], "Fenster im Layout groß, nochmal: wieder Raster"],

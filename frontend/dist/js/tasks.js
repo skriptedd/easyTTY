@@ -1,7 +1,7 @@
 // Tasks: saved command lists for one or more sessions, run by hand or on a
 // schedule (once, daily, weekly, interval). Every run keeps its output.
 import { api, clipboard, errMsg, events } from "./api.js";
-import { confirmDialog, fmtDate, h, modal, toast } from "./ui.js";
+import { confirmDialog, fmtDate, h, icon, modal, toast } from "./ui.js";
 import { sessionPicker } from "./sessionPicker.js";
 import { BUILTIN, placeholderNames } from "./placeholders.js";
 import { openConfigDiff } from "./configDiff.js";
@@ -215,6 +215,7 @@ async function showHistory(task) {
 
 /** Opens the task list. */
 export async function openTasks() {
+  if (onRun) return;
   const list = h("div", { class: "task-list" });
   const render = async () => {
     let rows;
@@ -238,15 +239,15 @@ export async function openTasks() {
           const chosen = tree.sessions.filter((s) => v.task.sessionIds.includes(s.id));
           if (!(await confirmProd({ sessions: chosen, text: v.task.commands, what: `Die Aufgabe „${v.task.name}“` }))) return;
           api.RunTaskNow(v.task.id).then(render).catch((e) => toast(errMsg(e), "err"));
-        } }, "▶"),
+        } }, icon("play")),
       v.lastRun ? h("button", { class: "btn", title: "Letzten Lauf ansehen", onclick: () => showRun(v.lastRun.id) }, "Ergebnis") : h("span"),
       h("button", { class: "btn", title: "Verlauf", onclick: () => showHistory(v.task) }, "Verlauf"),
-      h("button", { class: "btn", title: "Bearbeiten", onclick: async () => { if (await editTask(v.task)) render(); } }, "✎"),
+      h("button", { class: "btn", title: "Bearbeiten", onclick: async () => { if (await editTask(v.task)) render(); } }, icon("edit")),
       h("button", { class: "btn", title: "Löschen", onclick: async () => {
         if (await confirmDialog({ title: "Aufgabe löschen?", message: `„${v.task.name}“ wird gelöscht. Der Verlauf bleibt.`, ok: "Löschen", danger: true })) {
           api.DeleteTask(v.task.id).then(render).catch((e) => toast(errMsg(e), "err"));
         }
-      } }, "🗑"))));
+      } }, icon("trash"))));
   };
   onRun = () => render();
   render();

@@ -91,10 +91,12 @@ func (g *Gate) Approve(ctx context.Context, r Request) error {
 	g.n.Ask(Event{ID: id, Client: r.Client, Action: r.Action, Target: r.Target, Detail: r.Detail,
 		Grantable: key != "", Timeout: int(g.timeout.Seconds())})
 	var answer string
+	timer := time.NewTimer(g.timeout)
+	defer timer.Stop()
 	select {
 	case answer = <-ch:
 		g.n.Done(id)
-	case <-time.After(g.timeout):
+	case <-timer.C:
 		g.n.Cancelled(id)
 		return fmt.Errorf("%w (keine Antwort innerhalb von %d Minuten)", ErrDenied, int(g.timeout.Minutes()))
 	case <-ctx.Done():

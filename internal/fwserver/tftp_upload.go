@@ -148,7 +148,7 @@ func (s *tftpServer) receive(name, mode string, opts map[string]string, peer *ne
 		err = convertNetascii(tmp.Name())
 	}
 	if err != nil {
-		ev.State, ev.Done, ev.Detail = "fehler", got, reason(err)
+		ev.State, ev.Done, ev.Detail = "fehler", got, uploadReason(err)
 		s.log(ev)
 		return
 	}
@@ -214,7 +214,9 @@ func (s *tftpServer) receiveData(c *net.UDPConn, w *os.File, opts map[string]str
 		}
 	}
 	if v, ok := opts["tsize"]; ok {
-		oack = append(oack, "tsize", v)
+		if n, err := strconv.ParseInt(v, 10, 64); err == nil && n >= 0 {
+			oack = append(oack, "tsize", strconv.FormatInt(n, 10))
+		}
 	}
 	reply := ackPacket(0)
 	if len(oack) > 0 {

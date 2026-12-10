@@ -19,22 +19,24 @@ import (
 )
 
 var (
-	user32             = windows.NewLazySystemDLL("user32.dll")
-	procCreateWindowEx = user32.NewProc("CreateWindowExW")
-	procDestroyWindow  = user32.NewProc("DestroyWindow")
-	procSetWindowPos   = user32.NewProc("SetWindowPos")
-	procSetFocus       = user32.NewProc("SetFocus")
-	procPeekMessage    = user32.NewProc("PeekMessageW")
-	procTranslateMsg   = user32.NewProc("TranslateMessage")
-	procDispatchMsg    = user32.NewProc("DispatchMessageW")
-	procMsgWait        = user32.NewProc("MsgWaitForMultipleObjectsEx")
-	procGetClassName   = user32.NewProc("GetClassNameW")
-	procIsWindowVis    = user32.NewProc("IsWindowVisible")
+	user32              = windows.NewLazySystemDLL("user32.dll")
+	procCreateWindowEx  = user32.NewProc("CreateWindowExW")
+	procDestroyWindow   = user32.NewProc("DestroyWindow")
+	procSetWindowPos    = user32.NewProc("SetWindowPos")
+	procSetFocus        = user32.NewProc("SetFocus")
+	procPeekMessage     = user32.NewProc("PeekMessageW")
+	procTranslateMsg    = user32.NewProc("TranslateMessage")
+	procDispatchMsg     = user32.NewProc("DispatchMessageW")
+	procMsgWait         = user32.NewProc("MsgWaitForMultipleObjectsEx")
+	procGetClassName    = user32.NewProc("GetClassNameW")
+	procIsWindowVis     = user32.NewProc("IsWindowVisible")
+	procPostQuitMessage = user32.NewProc("PostQuitMessage")
 
 	atl                 = windows.NewLazySystemDLL("atl.dll")
 	procAtlAxWinInit    = atl.NewProc("AtlAxWinInit")
 	ole32               = windows.NewLazySystemDLL("ole32.dll")
 	procOleInitialize   = ole32.NewProc("OleInitialize")
+	procOleUninitialize = ole32.NewProc("OleUninitialize")
 	procAtlAxGetControl = atl.NewProc("AtlAxGetControl")
 )
 
@@ -113,6 +115,7 @@ func Start(parent uintptr, emit func(Event)) (*Host, error) {
 	ready := make(chan error, 1)
 	go h.thread(ready)
 	if err := <-ready; err != nil {
+		_ = windows.CloseHandle(wake)
 		return nil, err
 	}
 	return h, nil
@@ -121,12 +124,14 @@ func Start(parent uintptr, emit func(Event)) (*Host, error) {
 func (h *Host) thread(ready chan<- error) {
 	runtime.LockOSThread()
 	defer close(h.gone)
+	defer func() { _ = windows.CloseHandle(h.wake) }()
 	// OleInitialize, not just CoInitializeEx: the control uses the OLE clipboard
 	// and drag & drop, which need it on this thread. S_FALSE = already done.
 	if hr, _, _ := procOleInitialize.Call(0); int32(hr) < 0 {
 		ready <- fmt.Errorf("OLE lässt sich nicht starten (0x%08x)", uint32(hr))
 		return
 	}
+	defer procOleUninitialize.Call()
 	if r, _, _ := procAtlAxWinInit.Call(); r == 0 {
 		ready <- errors.New("ActiveX-Container (atl.dll) nicht verfügbar")
 		return
@@ -369,15 +374,31 @@ func (h *Host) Close(id string) error {
 func (h *Host) Count() int { return int(h.count.Load()) }
 
 func (h *Host) Shutdown() {
-	_ = h.do(func() error {
+	h.mu.Lock()
+	if h.closed {
+		h.mu.Unlock()
+		return
+	}
+	h.closed = true
+	h.mu.Unlock()
+
+	timer := time.NewTimer(2 * time.Second)
+	defer timer.Stop()
+	select {
+	case h.cmds <- func() {
 		for id := range h.views {
 			h.destroy(id)
 		}
-		return nil
-	})
-	h.mu.Lock()
-	h.closed = true
-	h.mu.Unlock()
+		procPostQuitMessage.Call(0)
+	}:
+		_ = windows.SetEvent(h.wake)
+		select {
+		case <-h.gone:
+		case <-timer.C:
+		}
+	case <-h.gone:
+	case <-timer.C:
+	}
 }
 
 func (h *Host) destroy(id string) {

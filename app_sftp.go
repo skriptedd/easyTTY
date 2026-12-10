@@ -131,6 +131,10 @@ func findJobPrefix(tabID string) string { return "find:" + tabID + ":" }
 
 // SftpMkdir creates a directory inside dir.
 func (a *App) SftpMkdir(tabID, dir, name string) error {
+	name = strings.TrimSpace(name)
+	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, `/\`) {
+		return errors.New("ungültiger Ordnername")
+	}
 	c, err := a.sftpFor(tabID)
 	if err != nil {
 		return err

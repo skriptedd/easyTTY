@@ -223,6 +223,8 @@ func (a *App) SaveSettings(s store.Settings) (store.Settings, error) {
 		return a.storableDirs(s), nil
 	})
 	if err == nil {
+		keep := saved
+		a.lastSettings.Store(&keep)
 		saved = a.withDirs(saved)
 		a.applyMCP()
 		if h := a.runningRDP(); h != nil {

@@ -136,13 +136,24 @@ func (a *App) startDial(tabID string, s store.Session, cols, rows int) {
 		if logPath != "" {
 			a.emit("term:log", map[string]string{"id": tabID, "path": logPath})
 		}
-		if ctx.Err() != nil { // CloseTab raced with Attach
-			_ = a.terms.Close(tabID)
+		if ctx.Err() != nil { // CloseTab or reconnect raced with Attach
+			if a.stillOn(tabID, c) {
+				_ = a.terms.Close(tabID)
+			} else {
+				_ = c.Close()
+			}
 			return
 		}
 		switch s.Protocol {
 		case store.ProtocolSerial, store.ProtocolTelnet:
-			time.Sleep(serialWakeDelay)
+			select {
+			case <-time.After(serialWakeDelay):
+			case <-ctx.Done():
+				return
+			}
+			if !a.stillOn(tabID, c) {
+				return
+			}
 			// A console only prints its prompt after a keystroke; telnet servers greet by themselves.
 			wake := s.Protocol == store.ProtocolSerial && a.GetSettings().SerialWake
 			if pw, _ := a.store.Password(s.ID); s.User != "" || pw != "" {
@@ -155,7 +166,7 @@ func (a *App) startDial(tabID string, s store.Session, cols, rows int) {
 					}
 				}()
 			} else {
-				if wake {
+				if wake && a.stillOn(tabID, c) {
 					_ = a.terms.Write(tabID, []byte("\r"))
 				}
 				go a.runStartCommand(tabID, s, true, c)
@@ -164,8 +175,14 @@ func (a *App) startDial(tabID string, s store.Session, cols, rows int) {
 			if a.GetSettings().SSHWake {
 				// Some devices (consoles behind a terminal server, "Press RETURN")
 				// stay silent after the login until a key comes.
-				time.Sleep(serialWakeDelay)
-				_ = a.terms.Write(tabID, []byte("\r"))
+				select {
+				case <-time.After(serialWakeDelay):
+				case <-ctx.Done():
+					return
+				}
+				if a.stillOn(tabID, c) {
+					_ = a.terms.Write(tabID, []byte("\r"))
+				}
 			}
 			go a.runStartCommand(tabID, s, false, c)
 		}
@@ -201,9 +218,8 @@ func (a *App) open(ctx context.Context, tabID string, s store.Session, cols, row
 	case store.ProtocolSSH:
 		pw := ""
 		if s.ID != "" {
-			var err error
-			if pw, err = a.store.Password(s.ID); err != nil {
-				pw = "" // fall back to prompting
+			if p, err := a.store.Password(s.ID); err == nil {
+				pw = p
 			}
 		} else {
 			a.mu.Lock()
@@ -211,28 +227,14 @@ func (a *App) open(ctx context.Context, tabID string, s store.Session, cols, row
 			a.mu.Unlock()
 		}
 		typed := "" // password typed at the prompt; saved once the login worked
-		d := conn.Dialer{
-			HostKeys:          a.knownHosts.CallbackWith(a.hostKeyConfirm(ctx, tabID, s.Host)),
-			HostKeyAlgorithms: a.knownHosts.HostKeyAlgorithms,
-			AgentDial:         conn.DialAgent,
-			HomeDir:           a.home,
-			Ask: func(r conn.PromptRequest) ([]string, bool) {
-				ans := a.ask(ctx, PromptEvent{TabID: tabID, Kind: r.Kind, Title: r.Title, Message: r.Message, Fields: r.Fields})
-				// Only the target's own password is remembered, never one typed for a jump host.
-				if r.Kind == "password" && !r.Jump && ans.ok && len(ans.values) == 1 {
-					typed = ans.values[0]
-				}
-				return ans.values, ans.ok
-			},
-		}
-		cfg, err := withJumps(conn.SSHConfig{
-			Host: s.Host, Port: s.Port, User: s.User, Auth: s.Auth, KeyPath: s.KeyPath,
-			Password: pw, KeepAlive: time.Duration(s.KeepAlive) * time.Second, Cols: cols, Rows: rows,
-		}, s, a.lookupSession)
-		if err != nil {
-			return nil, err
-		}
-		c, err := d.Dial(ctx, cfg)
+		c, err := a.dialSSH(ctx, s, pw, cols, rows, a.hostKeyConfirm(ctx, tabID, s.Host), func(r conn.PromptRequest) ([]string, bool) {
+			ans := a.ask(ctx, PromptEvent{TabID: tabID, Kind: r.Kind, Title: r.Title, Message: r.Message, Fields: r.Fields})
+			// Only the target's own password is remembered, never one typed for a jump host.
+			if r.Kind == "password" && !r.Jump && ans.ok && len(ans.values) == 1 {
+				typed = ans.values[0]
+			}
+			return ans.values, ans.ok
+		}, 0)
 		if err != nil {
 			return nil, err
 		}
@@ -243,6 +245,30 @@ func (a *App) open(ctx context.Context, tabID string, s store.Session, cols, row
 		return c, nil
 	}
 	return nil, errors.New("unbekanntes Protokoll")
+}
+
+func (a *App) dialSSH(ctx context.Context, s store.Session, pw string, cols, rows int,
+	confirm func(conn.HostKeyPrompt) bool, ask func(conn.PromptRequest) ([]string, bool), hsTimeout time.Duration) (*conn.SSHConn, error) {
+	d := conn.Dialer{
+		HostKeys:          a.knownHosts.CallbackWith(confirm),
+		HostKeyAlgorithms: a.knownHosts.HostKeyAlgorithms,
+		AgentDial:         conn.DialAgent,
+		HomeDir:           a.home,
+		Ask:               ask,
+		HandshakeTimeout:  hsTimeout,
+	}
+	keepAlive := time.Duration(s.KeepAlive) * time.Second
+	if hsTimeout > 0 && keepAlive == 0 {
+		keepAlive = 30 * time.Second
+	}
+	cfg, err := withJumps(conn.SSHConfig{
+		Host: s.Host, Port: s.Port, User: s.User, Auth: s.Auth, KeyPath: s.KeyPath,
+		Password: pw, KeepAlive: keepAlive, Cols: cols, Rows: rows,
+	}, s, a.lookupSession)
+	if err != nil {
+		return nil, err
+	}
+	return d.Dial(ctx, cfg)
 }
 
 // defaultLogPattern lays logs out as <Logordner>\2026-10-30\core-sw1_140509.log.
@@ -324,7 +350,9 @@ func (a *App) CloseTab(tabID string) {
 	delete(a.tabMeta, tabID)
 	delete(a.localTabs, tabID)
 	delete(a.quickPw, tabID)
+	delete(a.statusKind, tabID)
 	a.mu.Unlock()
+	a.cancelFinds(tabID)
 	_ = a.terms.Close(tabID)
 }
 

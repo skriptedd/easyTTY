@@ -321,10 +321,15 @@ func (rc *recCipher) aad(typ byte, ver uint16, n int) []byte {
 // It returns the inner content type (TLS 1.3 hides it) and the plaintext.
 func (rc *recCipher) open(hdr, body []byte) (byte, []byte, error) {
 	typ, ver := hdr[0], binary.BigEndian.Uint16(hdr[1:])
+	if rc.s.tls13 {
+		inner, p, err := rc.open13(hdr, body)
+		if err == nil {
+			rc.seq++
+		}
+		return inner, p, err
+	}
 	defer func() { rc.seq++ }()
 	switch {
-	case rc.s.tls13:
-		return rc.open13(hdr, body)
 	case rc.aead != nil:
 		p, err := rc.openAEAD12(typ, ver, body)
 		return typ, p, err

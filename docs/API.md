@@ -178,6 +178,7 @@ Liest pcap-, pcapng- und snoop-Dateien (Ethernet, Raw-IP), auch gzip-gepackt, nu
 | `CaptureTLSMessages` | `id` | `capture.TLSMessage[], error` | Inhalt einer entschlüsselten Verbindung: `{c2s, t, title, headers[], body, bodyLen, note, hex, stream}`. HTTP/1.x (chunked, gzip/deflate) und HTTP/2 (HPACK) als Anfragen und Antworten, andere Protokolle als Text oder Hex. Text höchstens 64 KB, Hex 2 KB je Nachricht |
 | `CaptureClose` | – | – | Gibt die Paketliste frei und löscht eine entpackte Kopie (beim Schließen des Dialogs) |
 
+### Configs, Dateien & Vorgaben
 
 | Methode | Argumente | Ergebnis | Hinweis |
 |---|---|---|---|
@@ -206,7 +207,7 @@ Liest pcap-, pcapng- und snoop-Dateien (Ethernet, Raw-IP), auch gzip-gepackt, nu
 
 | Typ | Felder |
 |---|---|
-| `store.Session` | `id, name, folderId, protocol (ssh/serial/telnet/rdp/local), host, port, user, auth (auto/password/key/agent), keyPath, hasPassword, serialPort, baud, dataBits, parity (none/odd/even/mark/space), stopBits (1/1.5/2), keepAlive, jumpId, forwards[{listen, host, port}], rdpDrives, rdpNoClipboard, shell (powershell/pwsh/cmd, nur bei local), startDir (nur bei local, leer = Benutzerverzeichnis), logPath, color (alte Einzelfarbe), group (ID eines Gerätetyps, leer = automatisch nach Name; setzt color zurück), tags (höchstens 20, ohne #), startCommand (nach dem Login Zeile für Zeile getippt, höchstens 4000 Zeichen; nicht bei rdp/local), identityId (Anmeldedaten für leere Login-Felder, vor den Ordner-Vorgaben; bei rdp nur Benutzer und Passwort und ohne Ordner-Vorgaben, bei local leer), noInherit (Ordner-Vorgaben und Anmeldedaten nicht verwenden), notes, lastUsed`. Lokale Sessions tauchen in `list_sessions` nicht auf, und weder Aufgaben noch KI-Zugriff können sie nutzen |
+| `store.Session` | `id, name, folderId, protocol (ssh/serial/telnet/rdp/local), host, port, user, auth (auto/password/key/agent), keyPath, hasPassword, hasEnable, serialPort, baud, dataBits, parity (none/odd/even/mark/space), stopBits (1/1.5/2), keepAlive, jumpId, forwards[{listen, host, port}], rdpDrives, rdpNoClipboard, shell (powershell/pwsh/cmd, nur bei local), startDir (nur bei local, leer = Benutzerverzeichnis), logPath, color (alte Einzelfarbe), group (ID eines Gerätetyps, leer = automatisch nach Name; setzt color zurück), tags (höchstens 20, ohne #), startCommand (nach dem Login Zeile für Zeile getippt, höchstens 4000 Zeichen; nicht bei rdp/local), identityId (Anmeldedaten für leere Login-Felder, vor den Ordner-Vorgaben; bei rdp nur Benutzer und Passwort und ohne Ordner-Vorgaben, bei local leer), noInherit (Ordner-Vorgaben und Anmeldedaten nicht verwenden), notes, lastUsed`. Lokale Sessions tauchen in `list_sessions` nicht auf, und weder Aufgaben noch KI-Zugriff können sie nutzen |
 | `store.Folder` | `id, name, parentId, layout?, defaults? {user, startCommand, keyPath, jumpId, identityId}, hasPassword` (Vorgaben gelten für SSH- und serielle Sessions darin samt Unterordnern, die das Feld leer lassen; der nächste Ordner gewinnt; serielle nur Benutzer und Passwort) |
 | `store.Identity` | `id, name, user, keyPath?, hasPassword` – gespeicherte Anmeldedaten; das Passwort liegt verschlüsselt und kommt nie an die Oberfläche |
 | `store.Layout` | `template (1/2v/2h/3m/4/6), slots: string[]` |
@@ -224,10 +225,10 @@ Liest pcap-, pcapng- und snoop-Dateien (Ethernet, Raw-IP), auch gzip-gepackt, nu
 | `ListedFile` | `path, name, folder` (relativ zum Log- bzw. Config-Ordner), `kind` (`log`, `config`, `output`), `size`, `time` (Unix-ms) |
 | `rdpview.Rect` | `x, y, w, h` |
 | `status.Snapshot` | `kind (linux/cisco), host, os, uptimeSec, uptime, load[], cpus, cpu[], memTotal, memUsed, swapTotal, swapUsed, cpuUsage, disks[{mount,total,used}], procs[{pid,name,cpu,mem}], taken` |
-| `automation.Task` | `id, name, sessionIds[], commands, schedule, enabled, device (auto/cisco/other), stopOnError, autoConfirm, idleTimeout, createdBy?, modifiedBy?, created, updated` |
+| `automation.Task` | `id, name, sessionIds[], commands, schedule, enabled, device (auto/cisco/other), stopOnError, autoConfirm, idleTimeout, vars?, saveConfig?, createdBy?, modifiedBy?, created, updated` |
 | `automation.Schedule` | `kind (manual/once/daily/weekly/interval), date?, at?, days?, everyMin?` |
 | `automation.Run` | `id, taskId?, taskName, trigger, start, end, state (läuft/ok/fehler/abgebrochen/verpasst), error?, sessions: SessionRun[]` |
-| `automation.SessionRun` | `sessionId, session, result, logPath?` |
+| `automation.SessionRun` | `sessionId, session, result, logPath?, backup?, backupChanged?, backupError?` |
 | `automation.Result` | `prompt, steps: Step[], error?` |
 | `automation.Step` | `command, output, error?, ms` |
 | `TaskView` | `task, when, next (Unix-ms, 0 = keiner), running, lastRun?, sessions: string[]` |
@@ -308,7 +309,7 @@ Server-Name `easyTTY`. Die Brücke `easyTTY.exe --mcp` bietet dieselben Werkzeug
 | `send_to_tab` | `tabId`, `text`, `pressEnter?` | `{ok}` | Freigabe, 15 Minuten möglich. Unsichtbare Zeichen werden abgelehnt |
 | `run_commands` | `sessions[]` (IDs oder Namen), `commands` (je Zeile ein Befehl, `!` und `#` werden übersprungen), `device?` (auto/cisco/other), `stopOnError?` (Standard an) | `automation.Run` mit Ausgabe | Freigabe, 15 Minuten möglich. Entfällt nur bei `mcpShowAuto` und reinen show-/display-Befehlen. Max. 20 Geräte, 200 Befehle, 2 Läufe gleichzeitig. Läuft sichtbar im Tab, `[confirm]`-Rückfragen werden bestätigt |
 | `list_tasks` | – | `{tasks: [{task, when, nextRun?, lastState?}]}` | Keine |
-| `save_task` | `id?`, `name`, `sessions[]`, `commands`, `schedule`, `enabled?`, `device?`, `stopOnError?`, `autoConfirm?` | `automation.Task` | Freigabe jedes Mal. Eine Änderung behält `idleTimeout` |
+| `save_task` | `id?`, `name`, `sessions[]`, `commands`, `schedule`, `enabled?`, `device?`, `stopOnError?`, `autoConfirm?`, `vars?`, `saveConfig?` | `automation.Task` | Freigabe jedes Mal. Eine Änderung behält `idleTimeout` |
 | `delete_task` | `id` | `{ok}` | Freigabe jedes Mal |
 | `run_task` | `id` | `automation.Run` | Freigabe jedes Mal. Abgelehnt, wenn die Aufgabe währenddessen geändert wurde |
 | `list_runs` | `taskId?`, `limit?` (Standard 20, 1 bis 200) | `{runs: Run[]}` ohne Ausgabe | Keine |

@@ -134,3 +134,27 @@ func TestWriteOutputsKeepsOneFileForOneCommand(t *testing.T) {
 		t.Errorf("%v %v", paths, err)
 	}
 }
+
+func TestOpenConfigFileRejectsExecutable(t *testing.T) {
+	dir := t.TempDir()
+	cfgDir := filepath.Join(dir, "Configs")
+	if err := os.MkdirAll(cfgDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	exe := filepath.Join(cfgDir, "evil.exe")
+	if err := os.WriteFile(exe, []byte("MZ"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a := &App{settingsPath: filepath.Join(dir, "settings.json"), home: dir}
+	if _, err := a.SaveSettings(a.GetSettings()); err != nil {
+		t.Fatal(err)
+	}
+	s := a.GetSettings()
+	s.ConfigDir = cfgDir
+	if _, err := a.SaveSettings(s); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.OpenConfigFile(exe); err == nil {
+		t.Fatal("OpenConfigFile must reject .exe files")
+	}
+}

@@ -14,6 +14,7 @@ const MAX_TOASTS = 3; // changes shown one by one while the dialog is closed
 
 let state = null; // last run as the backend reported it
 let onUpdate = null; // set while the dialog is open
+let closeOpen = null; // closes an already open ping dialog
 let onRunning = () => {};
 let hooks = { sessions: () => [], connect: () => {}, quick: () => {}, newSession: () => {} };
 
@@ -109,6 +110,10 @@ export function copyTable(st, sessions) {
  * Opens the ping scan. preset: {spec, title} from a folder; it starts right away.
  */
 export async function openPing(preset = null) {
+  if (closeOpen) {
+    if (!preset?.spec) return;
+    closeOpen(false);
+  }
   let info;
   try { info = await api.PingState(); } catch (e) { toast(errMsg(e), "err"); return; }
   state = info;
@@ -171,7 +176,7 @@ export async function openPing(preset = null) {
 
   const nets = (info.networks || []).map((n) => h("button", {
     class: "chip", type: "button", title: `${n.interface}, dieser PC: ${n.ip}`,
-    onclick: () => { spec.value = n.cidr; spec.focus(); },
+    onclick: () => { spec.value = n.cidr; showPreview(); spec.focus(); },
   }, `Eigenes Netz ${n.cidr}`));
 
   const renderStatus = () => {
@@ -331,6 +336,7 @@ export async function openPing(preset = null) {
 
   await modal((c) => {
     close = c;
+    closeOpen = c;
     return {
       head: preset?.title ? `Ping-Scan – ${preset.title}` : "Ping-Scan",
       wide: true,
@@ -353,5 +359,6 @@ export async function openPing(preset = null) {
       foot: [h("button", { class: "btn", onclick: () => c(false) }, "Schließen")],
     };
   });
+  if (closeOpen === close) closeOpen = null;
   onUpdate = null;
 }

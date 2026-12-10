@@ -27,7 +27,7 @@ export function tlsView(onKeys = () => {}) {
       list.replaceChildren(head(), ...sessions.map(row));
       detail.hidden = true;
     } catch (e) {
-      toast("TLS: " + errMsg(e), "error");
+      toast("TLS: " + errMsg(e), "err");
     }
   }
 
@@ -39,9 +39,9 @@ export function tlsView(onKeys = () => {}) {
       await refresh(sum);
       onKeys(sum);
       const n = sum.decrypted;
-      toast(n ? `${n} TLS-Verbindung${n === 1 ? "" : "en"} entschlüsselt.` : "Der Schlüssel passt zu keiner Verbindung.", n ? "info" : "error");
+      toast(n ? `${n} TLS-Verbindung${n === 1 ? "" : "en"} entschlüsselt.` : "Der Schlüssel passt zu keiner Verbindung.", n ? "ok" : "err");
     } catch (e) {
-      toast("Schlüssel: " + errMsg(e), "error");
+      toast("Schlüssel: " + errMsg(e), "err");
     } finally {
       keyBtn.disabled = false;
     }
@@ -77,7 +77,7 @@ export function tlsView(onKeys = () => {}) {
       detail.hidden = false;
       detail.scrollTop = 0;
     } catch (e) {
-      toast("TLS: " + errMsg(e), "error");
+      toast("TLS: " + errMsg(e), "err");
     }
   }
 

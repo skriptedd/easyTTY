@@ -130,8 +130,14 @@ func (s *Server) Start(cfg Config) (Info, error) {
 	if cfg.TFTPPort == 0 && cfg.HTTPPort == 0 && cfg.SSHPort == 0 {
 		return Info{}, errors.New("Mindestens ein Protokoll einschalten")
 	}
-	if cfg.BindIP != "" && net.ParseIP(cfg.BindIP) == nil {
-		return Info{}, fmt.Errorf("ungültige IP: %s", cfg.BindIP)
+	if cfg.BindIP != "" {
+		ip := net.ParseIP(cfg.BindIP)
+		if ip == nil {
+			return Info{}, fmt.Errorf("ungültige IP: %s", cfg.BindIP)
+		}
+		if ip.To4() == nil {
+			return Info{}, fmt.Errorf("nur IPv4-Adressen unterstützt: %s", cfg.BindIP)
+		}
 	}
 	if filepath.Dir(filepath.Clean(cfg.Dir)) == filepath.Clean(cfg.Dir) {
 		return Info{}, errors.New("Ein ganzes Laufwerk freizugeben ist zu riskant – bitte einen Unterordner wählen")
@@ -450,7 +456,7 @@ func checkUploadDir(cfg Config) error {
 	if r, err := filepath.EvalSymlinks(served); err == nil {
 		served = r
 	}
-	if rel, err := filepath.Rel(served, up); err == nil && !strings.HasPrefix(rel, "..") {
+	if rel, err := filepath.Rel(served, up); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return errors.New("Der Upload-Ordner darf nicht im Firmware-Ordner liegen, sonst kann jeder im Netz die Configs lesen")
 	}
 	return nil

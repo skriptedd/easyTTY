@@ -158,16 +158,17 @@ func uniqueFile(dir, name string) string {
 	ext := filepath.Ext(name)
 	stem := strings.TrimSuffix(name, ext)
 	p := filepath.Join(dir, name)
-	for i := 1; ; i++ {
-		if _, err := os.Lstat(p); errors.Is(err, os.ErrNotExist) {
+	for i := 1; i < 10000; i++ {
+		if _, err := os.Lstat(p); err != nil {
 			return p
 		}
 		p = filepath.Join(dir, fmt.Sprintf("%s (%d)%s", stem, i, ext))
 	}
+	return p
 }
 
 // OpenConfigFile opens a saved config with the program Windows uses for it.
-// Only files in the config folder, so the UI cannot be used to start others.
+// Only text/config files in the config folder, so the UI cannot be used to start others.
 func (a *App) OpenConfigFile(path string) error {
 	dir, err := a.ConfigDir()
 	if err != nil {
@@ -176,15 +177,25 @@ func (a *App) OpenConfigFile(path string) error {
 	if !insideDir(dir, path) {
 		return errors.New("Datei liegt nicht im Config-Ordner")
 	}
-	if _, err := os.Stat(path); err != nil {
-		return err
-	}
-	return exec.Command(explorerExe(), path).Start()
+	return a.OpenFile(path)
 }
 
-// insideDir reports whether path lies in dir (or below).
+// insideDir reports whether path lies in dir (or below), resolving symlinks/junctions.
 func insideDir(dir, path string) bool {
-	rel, err := filepath.Rel(filepath.Clean(dir), filepath.Clean(path))
+	if dir == "" || path == "" {
+		return false
+	}
+	base := filepath.Clean(dir)
+	target := filepath.Clean(path)
+	if r, err := filepath.EvalSymlinks(base); err == nil {
+		base = r
+	}
+	if r, err := filepath.EvalSymlinks(target); err == nil {
+		target = r
+	} else if rp, err := filepath.EvalSymlinks(filepath.Dir(target)); err == nil {
+		target = filepath.Join(rp, filepath.Base(target))
+	}
+	rel, err := filepath.Rel(base, target)
 	return err == nil && rel != "." && !filepath.IsAbs(rel) && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 

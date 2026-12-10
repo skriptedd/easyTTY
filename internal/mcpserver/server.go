@@ -161,12 +161,14 @@ type runIDIn struct {
 
 func orTrue(b *bool) bool { return b == nil || *b }
 
+const serverInstructions = "easyTTY is the user's SSH/serial terminal for network devices (mostly Cisco switches) and servers. " +
+	"Use list_sessions/list_tabs first. Reading is free (read_tab only if the user allowed it); anything sent to a device (run_commands, send_to_tab, run_task, save_task, delete_task) " +
+	"must be approved by the user in easyTTY, so batch commands and explain why. Prefer show/display commands; do not change configurations unless asked."
+
 // NewServer builds the MCP server with all easyTTY tools.
 func NewServer(b Backend, version string) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "easyTTY", Title: "easyTTY Terminal", Version: version}, &mcp.ServerOptions{
-		Instructions: "easyTTY is the user's SSH/serial terminal for network devices (mostly Cisco switches) and servers. " +
-			"Use list_sessions/list_tabs first. Reading is free (read_tab only if the user allowed it); anything sent to a device (run_commands, send_to_tab, run_task, save_task, delete_task) " +
-			"must be approved by the user in easyTTY, so batch commands and explain why. Prefer show/display commands; do not change configurations unless asked.",
+		Instructions: serverInstructions,
 	})
 
 	mcp.AddTool(s, &mcp.Tool{Name: "list_sessions", Description: "Saved sessions (devices) with folder, protocol and target. No passwords.", Annotations: readOnly},
@@ -314,7 +316,9 @@ func Bridge(ctx context.Context, url, token string, t mcp.Transport) error {
 	if err != nil {
 		return err
 	}
-	srv := mcp.NewServer(&mcp.Implementation{Name: "easyTTY", Version: "bridge"}, nil)
+	srv := mcp.NewServer(&mcp.Implementation{Name: "easyTTY", Version: "bridge"}, &mcp.ServerOptions{
+		Instructions: serverInstructions,
+	})
 	for _, tool := range tools.Tools {
 		name := tool.Name
 		srv.AddTool(tool, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {

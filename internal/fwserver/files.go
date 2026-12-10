@@ -98,6 +98,25 @@ func reason(err error) string {
 	return "nicht lesbar"
 }
 
+// uploadReason turns a TFTP upload error into a short log text without local paths.
+func uploadReason(err error) string {
+	var ne net.Error
+	switch {
+	case errors.Is(err, errUploadTooBig):
+		return errUploadTooBig.Error()
+	case errors.Is(err, ErrOutside), errors.Is(err, os.ErrPermission):
+		return reason(err)
+	case errors.As(err, &ne) && ne.Timeout():
+		return "Zeitüberschreitung"
+	default:
+		var de deviceError
+		if errors.As(err, &de) {
+			return de.Error()
+		}
+	}
+	return "Upload fehlgeschlagen"
+}
+
 var errNotFile = errors.New("keine Datei")
 
 // File is one servable image.

@@ -66,15 +66,17 @@ type App struct {
 	placed       sync.Once // window place restored (first DOM ready only)
 
 	// MCP (AI access): endpoint, open tabs it may see, approval gate.
-	gate     *approval.Gate
-	mcp      *mcpserver.Listener
-	mcpPort  int
-	mcpToken string
-	mcpErr   error
-	tabMeta  map[string]tabMeta
-	mcpRuns  chan struct{}     // limits concurrent run_commands
-	aiTabs   map[string]string // tabId -> run key while automation types into it
-	logFiles map[string]bool   // session logs written this run (FileList, OpenFile)
+	gate       *approval.Gate
+	mcpMu      sync.Mutex
+	mcpStopped bool
+	mcp        *mcpserver.Listener
+	mcpPort    int
+	mcpToken   string
+	mcpErr     error
+	tabMeta    map[string]tabMeta
+	mcpRuns    chan struct{}     // limits concurrent run_commands
+	aiTabs     map[string]string // tabId -> run key while automation types into it
+	logFiles   map[string]bool   // session logs written this run (FileList, OpenFile)
 	// localTabs are shells on this PC: never visible to MCP or automation.
 	localTabs map[string]bool
 	quickPw   map[string]string // tab → password of the login data a quick connect named ("ops@sw1"), memory only
@@ -178,7 +180,7 @@ func (a *App) beforeClose(ctx context.Context) bool {
 	if open == 0 || a.restarting() {
 		return false
 	}
-	s, _ := store.LoadSettings(a.settingsPath)
+	s := a.GetSettings()
 	if !s.ConfirmClose {
 		return false
 	}

@@ -279,8 +279,8 @@ export class Tab {
       if (t.hasSelection() && !this.mgr.settings.copyOnSelect) { this.copy(); return; }
       this.paste();
     });
-    let timer = 0;
-    this.ro = new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(() => this.refit(), RESIZE_DEBOUNCE); });
+    this.resizeTimer = 0;
+    this.ro = new ResizeObserver(() => { clearTimeout(this.resizeTimer); this.resizeTimer = setTimeout(() => { if (!this.disposed) this.refit(); }, RESIZE_DEBOUNCE); });
     this.ro.observe(this.termWrap);
   }
 
@@ -349,6 +349,7 @@ export class Tab {
         this.prodAsking = true;
         confirmProd({ sessions, text: cmd, what: "Die Eingabe an alle Fenster" }).then((ok) => {
           this.prodAsking = false;
+          if (this.disposed) return;
           this.focus();
           if (!ok) { toast("Nicht gesendet – die Zeile steht noch da (Strg+U löscht sie)."); return; }
           const now = this.mgr.broadcastTargets(this);
@@ -395,33 +396,33 @@ export class Tab {
   menu(x, y) {
     contextMenu(x, y, [
       { label: this.protocol === "local" ? "Neu starten" : "Neu verbinden", action: () => this.connect(), disabled: this.state === "connecting" },
-      ...(this.session || this.local ? [] : [{ label: "💾 Als Session speichern…", action: () => this.mgr.onSaveSession?.(this) }]),
+      ...(this.session || this.local ? [] : [{ label: "Als Session speichern…", action: () => this.mgr.onSaveSession?.(this) }]),
       { label: "Duplizieren", hint: "Alt+D", action: () => this.mgr.duplicate(this.id) },
       // The login may also come from the folder's defaults, so every saved console offers it.
       ...((this.protocol === "serial" || this.protocol === "telnet") && this.session
-        ? [{ label: "Anmelden (Benutzer + Passwort senden)", disabled: this.state !== "connected", action: () => api.SerialLogin(this.id).catch((e) => toast(errMsg(e), "err")) }]
+        ? [{ label: "Anmelden (Benutzer + Passwort)", disabled: this.state !== "connected", action: () => api.SerialLogin(this.id).catch((e) => toast(errMsg(e), "err")) }]
         : []),
       ...(this.groupId ? [
-        { label: this.mgr.groupOf(this)?.broadcast ? "Eingabe an alle Fenster: aus" : "Eingabe an alle Fenster dieser Ansicht", hint: "Alt+X", action: () => this.mgr.toggleBroadcast(this) },
-        { label: "Antworten der letzten Eingabe an alle vergleichen…", disabled: !this.mgr.groupOf(this)?.lastCheck, action: () => this.mgr.bcWatch.compare(this.mgr.groupOf(this)) },
-        { label: "Aus der Ansicht lösen (eigener Tab)", action: () => this.mgr.detach(this.id) },
+        { label: this.mgr.groupOf(this)?.broadcast ? "Eingabe an alle Fenster: aus" : "Eingabe an alle Fenster", hint: "Alt+X", action: () => this.mgr.toggleBroadcast(this) },
+        { label: "Letzte Broadcast-Antworten vergleichen…", disabled: !this.mgr.groupOf(this)?.lastCheck, action: () => this.mgr.bcWatch.compare(this.mgr.groupOf(this)) },
+        { label: "Aus der Ansicht lösen", action: () => this.mgr.detach(this.id) },
       ] : []),
       ...(this.canBreak()
         ? [{ label: "Break senden", hint: "Alt+R", disabled: this.state !== "connected", action: () => this.sendBreak() }]
         : []),
       { label: "SFTP-Browser", hint: "Alt+B", action: () => this.toggleSftp(), disabled: this.protocol !== "ssh" },
       ...(this.protocol === "ssh"
-        ? [{ label: "SSH-Verbindung (Verfahren, Schlüssel)…", disabled: this.state !== "connected", action: () => showSSHInfo(this.id, this.title) }]
+        ? [{ label: "SSH-Verbindungsdetails…", disabled: this.state !== "connected", action: () => showSSHInfo(this.id, this.title) }]
         : []),
       ...(this.protocol === "local" ? [] : [
         { label: "Running-Config sichern", disabled: this.state !== "connected" || this.pasting, action: () => this.saveRunningConfig() },
-        { label: "Befehl beobachten… (alle paar Sekunden, Änderungen markiert)", disabled: this.state !== "connected" || this.pasting || this.protocol === "rdp", action: () => openWatch(this) },
+        { label: "Befehl beobachten…", disabled: this.state !== "connected" || this.pasting || this.protocol === "rdp", action: () => openWatch(this) },
         { label: "Configs vergleichen…", action: () => openConfigDiff() },
       ]),
       "-",
       { label: "Log dieser Sitzung öffnen", disabled: !this.logPath, action: () => openFile(this.logPath) },
       { label: "Logs & Dateien…", hint: "Alt+L", action: () => this.revealLog() },
-      { label: "Einfüge-Bericht (letztes Einfügen)", disabled: !this.lastPaste, action: () => this.showPasteReport() },
+      { label: "Einfüge-Bericht…", disabled: !this.lastPaste, action: () => this.showPasteReport() },
       "-",
       { label: "Schließen", hint: "Alt+W", danger: true, action: () => this.mgr.close(this.id) },
     ]);
@@ -798,11 +799,15 @@ export class Tab {
   }
 
   dispose() {
+    this.disposed = true;
     api.CloseTab(this.id).catch(() => {});
     this.subs.forEach((off) => off && off());
     this.ro.disconnect();
+    clearTimeout(this.ackTimer);
+    clearTimeout(this.resizeTimer);
     clearTimeout(this.hlTimer); // a held word must not reach a disposed terminal
     clearTimeout(this.waitTimer); // nor a look at its last line
+    this.sftp?.remote?.cancelFind?.();
     this.term.dispose();
     this.view.remove();
     this.tabEl.remove();

@@ -1,7 +1,6 @@
 package store
 
 import (
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"strings"
@@ -46,14 +45,10 @@ func (s *Store) SaveIdentity(in Identity, password *string) (Identity, error) {
 	}
 	var enc string
 	if password != nil && *password != "" {
-		if s.protector == nil {
-			return Identity{}, errors.New("keine Verschlüsselung verfügbar")
+		var err error
+		if enc, err = s.encryptSecret(*password, "Passwort"); err != nil {
+			return Identity{}, err
 		}
-		c, err := s.protector.Protect([]byte(*password))
-		if err != nil {
-			return Identity{}, fmt.Errorf("Passwort verschlüsseln: %w", err)
-		}
-		enc = base64.StdEncoding.EncodeToString(c)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

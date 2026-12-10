@@ -70,9 +70,20 @@ func (t *Task) Validate() error {
 		return fmt.Errorf("höchstens %d Befehle", maxTaskCommands)
 	}
 	// A task runs unattended: every placeholder of its own needs its value now.
+	lowerVars := make(map[string]string, len(t.Vars))
+	for k, v := range t.Vars {
+		lk := strings.ToLower(k)
+		if _, exists := lowerVars[lk]; !exists || k == lk {
+			lowerVars[lk] = v
+		}
+	}
 	vars := map[string]string{}
 	for _, name := range Placeholders(t.Commands) {
-		v := strings.TrimSpace(t.Vars[name])
+		raw, ok := t.Vars[name]
+		if !ok {
+			raw = lowerVars[strings.ToLower(name)]
+		}
+		v := strings.TrimSpace(raw)
 		if v == "" {
 			return fmt.Errorf("Platzhalter {{%s}} hat keinen Wert", name)
 		}
