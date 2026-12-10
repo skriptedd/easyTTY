@@ -109,3 +109,54 @@ func TestSharingDropsIdentity(t *testing.T) {
 		t.Error("identity exported")
 	}
 }
+
+func TestRDPUsesItsOwnIdentityButNoFolderDefaults(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "s.json"), xorProtector{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pw, folderPw := "win-geheim", "switch-admin"
+	win, err := st.SaveIdentity(Identity{Name: "Windows", User: `FIRMA\benutzer1`, KeyPath: "C:/k"}, &pw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, _ := st.SaveFolder(Folder{Name: "Server"})
+	if _, err := st.SaveFolderDefaults(f.ID, FolderDefaults{User: "admin", StartCommand: "terminal length 0"}, &folderPw); err != nil {
+		t.Fatal(err)
+	}
+	rdp, err := st.SaveSession(Session{Name: "srv", Protocol: ProtocolRDP, Host: "srv1", FolderID: f.ID, IdentityID: win.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rdp.IdentityID != win.ID {
+		t.Fatalf("an RDP session must keep its identity: %+v", rdp)
+	}
+	got, _ := st.ConnectSession(rdp.ID)
+	if got.User != `FIRMA\benutzer1` || !got.HasPassword || got.KeyPath != "" || got.StartCommand != "" {
+		t.Errorf("RDP takes user and password of its identity, nothing else: %+v", got)
+	}
+	if p, _ := st.Password(rdp.ID); p != pw {
+		t.Errorf("RDP password from the identity: %q", p)
+	}
+	// Without an identity, the folder's switch login stays out of RDP.
+	plain, _ := st.SaveSession(Session{Name: "srv2", Protocol: ProtocolRDP, Host: "srv2", FolderID: f.ID})
+	if got, _ := st.ConnectSession(plain.ID); got.User != "" || got.HasPassword {
+		t.Errorf("folder defaults must not reach RDP: %+v", got)
+	}
+	if p, _ := st.Password(plain.ID); p != "" {
+		t.Errorf("folder password must not reach RDP: %q", p)
+	}
+	// Its own fields still win, and a password only goes with its user.
+	own, _ := st.SaveSession(Session{Name: "srv3", Protocol: ProtocolRDP, Host: "srv3", IdentityID: win.ID, User: `FIRMA\anders`})
+	if got, _ := st.ConnectSession(own.ID); got.User != `FIRMA\anders` {
+		t.Errorf("own user wins: %q", got.User)
+	}
+	if p, _ := st.Password(own.ID); p != "" {
+		t.Errorf("the identity's password must not go out as another user's: %q", p)
+	}
+	// A local shell still takes none.
+	loc, _ := st.SaveSession(Session{Name: "ps", Protocol: ProtocolLocal, IdentityID: win.ID})
+	if loc.IdentityID != "" {
+		t.Errorf("local shells have no login: %+v", loc)
+	}
+}

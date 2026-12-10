@@ -1,5 +1,14 @@
 # Änderungen
 
+## Unveröffentlicht
+
+### Behoben
+
+- RDP-Sessions konnten keine gespeicherten Anmeldedaten nutzen: Die Auswahl fehlte im Editor,
+  und eine per Sammelbearbeitung gesetzte ging beim Speichern verloren. Jetzt nimmt RDP Benutzer
+  (z. B. `DOMÄNE\benutzer`) und Passwort aus den gewählten Anmeldedaten, eigene Felder gehen
+  vor. Ordner-Vorgaben gelten für RDP bewusst nicht, das sind meist Geräte-Logins.
+
 ## 0.3.22 (2026-12-10)
 
 ### Neu

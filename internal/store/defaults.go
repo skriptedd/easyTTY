@@ -45,7 +45,7 @@ func folderSecret(id string) string { return "folder:" + id }
 // inherits reports whether identities and folder defaults can apply to s at all.
 func inherits(s Session) bool {
 	switch s.Protocol {
-	case ProtocolSSH, ProtocolSerial, ProtocolTelnet, "":
+	case ProtocolSSH, ProtocolSerial, ProtocolTelnet, ProtocolRDP, "":
 		return true
 	}
 	return false
@@ -78,7 +78,9 @@ func (d snapshot) sources(s Session) []credSource {
 	if len(out) > 0 {
 		out[0].own = true
 	}
-	if s.NoInherit {
+	// RDP: only the identity picked for the session. Folder defaults are
+	// device logins (admin on the switches), not the Windows account.
+	if s.NoInherit || s.Protocol == ProtocolRDP {
 		return out // the session's own identity still counts, its folders do not
 	}
 	for id, n := s.FolderID, 0; id != "" && n < 100; n++ {

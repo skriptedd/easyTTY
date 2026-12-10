@@ -58,7 +58,7 @@ export function editManySessions(folder, tree) {
   const groupRow = row("Gerätetyp", group, "Icon im Baum");
   const identity = h("select", {}, h("option", { value: "" }, "Keine (eigene Felder, Ordner-Vorgaben)"),
     (tree.identities || []).map((n) => h("option", { value: n.id }, `${n.name}${n.user ? ` (${n.user})` : ""}`)));
-  const identityRow = row("Anmeldedaten", identity, "SSH, Seriell, Telnet");
+  const identityRow = row("Anmeldedaten", identity, "SSH, Seriell, Telnet, RDP");
   const addTags = h("input", { placeholder: "z. B. prod, halle3", spellcheck: "false" });
   const removeTags = h("input", { placeholder: "z. B. alt", spellcheck: "false" });
   const addTagsRow = row("Tags hinzufügen", addTags, "mit Komma getrennt");

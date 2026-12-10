@@ -239,30 +239,34 @@ export async function editSession(initial, folders, sessions = [], identities = 
   const identityRow = field("Anmeldedaten – gespeicherter Login für mehrere Sessions (eigene Felder gehen vor)", identity.el, "full");
   const inheritRow = h("label", { class: "check full" }, noInherit, "Ordner-Vorgaben nicht verwenden (Benutzer, Passwort, Startbefehl, Schlüssel, Sprung-Host) – gewählte Anmeldedaten gelten weiter");
   const base = { user: user.placeholder, password: password.placeholder, keyPath: keyPath.placeholder, serialUser: serialUser.placeholder, serialPw: serialPw.placeholder,
-    telnetUser: telnetUser.placeholder, telnetPw: telnetPw.placeholder, startCommand: startCommand.placeholder, jump: "Direkt verbinden" };
+    telnetUser: telnetUser.placeholder, telnetPw: telnetPw.placeholder, rdpUser: rdpUser.placeholder, rdpPw: rdpPw.placeholder,
+    startCommand: startCommand.placeholder, jump: "Direkt verbinden" };
   const paintInherited = () => {
-    const own = (protocol === "serial" ? serialUser : protocol === "telnet" ? telnetUser : user).value.trim();
-    const inh = inheritedFor(noInherit.checked ? "" : folder.value, folders, s.id || "", idents, identity.value(), own);
+    const own = (protocol === "serial" ? serialUser : protocol === "telnet" ? telnetUser : protocol === "rdp" ? rdpUser : user).value.trim();
+    // RDP takes only its own identity: folder defaults are device logins, not the Windows account.
+    const inh = inheritedFor(noInherit.checked || protocol === "rdp" ? "" : folder.value, folders, s.id || "", idents, identity.value(), own);
     const from = (x) => ` (${x.from})`;
     user.placeholder = inh.user ? `geerbt: ${inh.user.value}${from(inh.user)}` : base.user;
     serialUser.placeholder = inh.user ? `geerbt: ${inh.user.value}${from(inh.user)}` : base.serialUser;
     telnetUser.placeholder = inh.user ? `geerbt: ${inh.user.value}${from(inh.user)}` : base.telnetUser;
+    rdpUser.placeholder = inh.user ? `geerbt: ${inh.user.value}${from(inh.user)}` : base.rdpUser;
     startCommand.placeholder = inh.startCommand ? `geerbt${from(inh.startCommand)}: ${inh.startCommand.value.replace(/\n/g, " · ")}` : base.startCommand;
     if (!s.hasPassword) {
       password.placeholder = inh.password ? `geerbt (${inh.password.from})` : base.password;
       serialPw.placeholder = inh.password ? `geerbt (${inh.password.from})` : base.serialPw;
       // Telnet sends it in clear: a folder's password is not used there, only the session's own login.
       telnetPw.placeholder = inh.password?.own ? `geerbt (${inh.password.from})` : base.telnetPw;
+      rdpPw.placeholder = inh.password ? `geerbt (${inh.password.from})` : base.rdpPw;
     }
     keyPath.placeholder = inh.keyPath ? `geerbt: ${inh.keyPath.value}${from(inh.keyPath)}` : base.keyPath;
     const j = inh.jumpId && sessions.find((x) => x.id === inh.jumpId.value);
     jump.options[0].textContent = j ? `Geerbt (${inh.jumpId.from}): ${j.name}` : base.jump;
     const any = Object.values(inheritedFor(folder.value, folders, s.id || "")).some(Boolean);
-    identityRow.style.display = ["ssh", "serial", "telnet"].includes(protocol) ? "" : "none";
+    identityRow.style.display = ["ssh", "serial", "telnet", "rdp"].includes(protocol) ? "" : "none";
     inheritRow.style.display = any && ["ssh", "serial", "telnet"].includes(protocol) ? "" : "none";
   };
   folder.addEventListener("change", paintInherited);
-  [user, serialUser, telnetUser].forEach((el) => el.addEventListener("input", paintInherited));
+  [user, serialUser, telnetUser, rdpUser].forEach((el) => el.addEventListener("input", paintInherited));
   noInherit.addEventListener("change", paintInherited);
 
   const seg = h("div", { class: "seg" },
@@ -332,7 +336,7 @@ export async function editSession(initial, folders, sessions = [], identities = 
     notes: notes.value,
     tags: tags.value(),
     noInherit: noInherit.checked,
-    identityId: ["ssh", "serial", "telnet"].includes(protocol) ? identity.value() : "",
+    identityId: ["ssh", "serial", "telnet", "rdp"].includes(protocol) ? identity.value() : "",
     group: group.value(),
     color: "", // the protocol decides the colour
   });

@@ -149,7 +149,10 @@ func (s Session) Normalize() Session {
 	out.StartCommand = cleanCommand(out.StartCommand)
 	out.IdentityID = strings.TrimSpace(out.IdentityID)
 	if out.Protocol == ProtocolRDP || out.Protocol == ProtocolLocal {
-		out.StartCommand, out.IdentityID = "", "" // no device prompt to type into
+		out.StartCommand = "" // no device prompt to type into
+	}
+	if out.Protocol == ProtocolLocal {
+		out.IdentityID = "" // a shell on this PC has no login (RDP takes user and password)
 	}
 	if out.Group != "" {
 		out.Color = "" // the group decides the colour
