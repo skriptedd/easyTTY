@@ -553,6 +553,17 @@ export class TabManager {
     return this.tabs.filter((t) => t.session && t.state === "connected").map((t) => t.session.id);
   }
 
+  /** Map of open session IDs -> their tab accent colour (for matching tree rows to open tabs). */
+  liveSessionColors() {
+    const out = new Map();
+    for (const t of this.tabs) {
+      if (!t.session || t.state !== "connected") continue;
+      const c = t.tabEl?.style.getPropertyValue("--tab-accent") || t.accentColor || "";
+      out.set(t.session.id, c);
+    }
+    return out;
+  }
+
   /** Opens a session; with sftp=true the SFTP browser opens too (reusing a live tab). */
   openSession(session, { sftp = false, join = false } = {}) {
     if (sftp) {

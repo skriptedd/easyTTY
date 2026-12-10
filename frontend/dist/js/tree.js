@@ -2,6 +2,7 @@
 import { sessionHow } from "./sessionInfo.js";
 import { defaultsSummary } from "./folderDefaults.js";
 import { PROTOCOL_GROUPS, allGroups, groupLabel, resolve } from "./groups.js";
+import { isProd } from "./prodGuard.js";
 import { h, icon, store } from "./ui.js";
 
 export const DRAG_TYPE = "application/x-easytty";
@@ -50,7 +51,7 @@ export class SessionTree {
     this.recentClosed = store.get(RECENT_CLOSED_KEY) === true;
     this.selected = null; // {type, id}
     this.marked = new Set(); // extra sessions marked with Ctrl/Shift+click (multi-select)
-    this.live = new Set(); // session ids with open tabs
+    this.live = new Map(); // session id -> open tab accent colour
     this.filter = "";
     const tags = store.get(TAGS_KEY, []);
     this.tags = new Set(Array.isArray(tags) ? tags.filter((t) => typeof t === "string") : []); // active tag chips (all must match)
@@ -80,9 +81,9 @@ export class SessionTree {
     this.render();
   }
 
-  setLive(ids) {
-    const next = new Set(ids);
-    if (this.live && next.size === this.live.size && [...next].every((id) => this.live.has(id))) return; // a drag in progress survives
+  setLive(liveMap) {
+    const next = liveMap instanceof Map ? liveMap : new Map([...liveMap].map((id) => [id, ""]));
+    if (this.live && next.size === this.live.size && [...next].every(([id, c]) => this.live.get(id) === c)) return; // a drag in progress survives
     this.live = next;
     this.render();
   }
@@ -439,7 +440,7 @@ export class SessionTree {
       "data-type": "root", "data-id": "", style: indent(0), title: "Alle Sessions – Rechtsklick: für alle ändern, neue Session, Import/Export",
     },
     h("span", { class: "twisty" }, open ? "▾" : "▸"),
-    h("span", { class: "ico" }, "🗂"),
+    h("span", { class: "ico" }, icon("layers")),
     h("span", { class: "label" }, "Alle Sessions"),
     h("span", { class: "sub" }, String(count)));
     n.addEventListener("click", () => {
@@ -461,7 +462,7 @@ export class SessionTree {
       style: indent(depth), title: defaultsSummary(f, this.data.sessions) || null,
     },
     h("span", { class: "twisty" }, open ? "▾" : "▸"),
-    h("span", { class: "ico" }, open ? "📂" : "📁"),
+    h("span", { class: "ico" }, icon(open ? "folder-open" : "folder")),
     h("span", { class: "label" }, f.name),
     f.layout ? h("button", {
       class: "play", title: "Fenster-Layout öffnen (alle Sessions in ihren Fenstern)",
@@ -494,27 +495,34 @@ export class SessionTree {
     // Grouped by device, the host gives way to where the session lives.
     const path = inGroups ? this.folderPath(s.folderId) : "";
     const sub = inGroups ? path.split(" › ").pop() || how : how;
-    const { color, type } = resolve(s);
+    const { type } = resolve(s);
+    const liveColor = this.live.get(s.id);
+    const isLive = this.live.has(s.id);
+    const prod = isProd(s);
+    const protoBadge = { serial: ["COM", "serial"], telnet: ["TEL", "telnet"], rdp: ["RDP", "rdp"], local: ["PS", "local"] }[s.protocol] || null;
     // Jump host and port forwards: one small mark, the details in the tooltip.
     const route = [
       s.jumpId ? `Über Sprung-Host: ${this.session(s.jumpId)?.name || "?"}` : "",
       ...(s.forwards || []).map((f) => `Weiterleitung: 127.0.0.1:${f.listen} → ${f.host}:${f.port}`),
     ].filter(Boolean);
     const n = h("div", {
-      class: "node" + (this.isSelected("session", s.id) && !inRecent ? " selected" : ""),
+      class: "node" + (this.isSelected("session", s.id) && !inRecent ? " selected" : "") + (isLive ? " is-live" : ""),
       "data-type": inRecent ? "recent" : "session", "data-id": s.id, draggable: inRecent ? "false" : "true",
       style: indent(depth),
       // Names are often cut off in the tree.
       title: [s.name, groupLabel(s), inGroups ? [how, path].filter(Boolean).join(" · ") : "", (s.tags || []).map((t) => "#" + t).join(" "), ...route, s.notes].filter(Boolean).join("\n"),
     },
     h("span", { class: "twisty" }),
-    // The colour tells the protocol; the icon the device type, else the protocol.
-    h("span", { class: "ico", style: color ? { color } : {}, title: type ? null : { rdp: "Remotedesktop", local: "Shell auf diesem PC" }[s.protocol] || null },
-      type ? icon("dev-" + type.icon) : { serial: "⏚", telnet: "T", rdp: icon("monitor"), local: "›_" }[s.protocol] || "❯"),
+    // Calm neutral device icon; protocol only stands out as a badge when not SSH.
+    h("span", { class: "ico", title: type ? type.name : { rdp: "Remotedesktop", local: "Shell auf diesem PC", serial: "Serielle Konsole" }[s.protocol] || null },
+      type ? icon("dev-" + type.icon) : icon({ serial: "serial", telnet: "dev-console", rdp: "dev-pc", local: "terminal" }[s.protocol] || "terminal")),
     h("span", { class: "label" }, s.name),
+    prod ? h("span", { class: "tree-prod", title: "Produktionsgerät (#prod)" }, "PROD") : null,
+    protoBadge ? h("span", { class: "proto-badge p-" + protoBadge[1] }, protoBadge[0]) : null,
     route.length ? h("span", { class: "route", title: route.join("\n") }, "↪") : null,
-    this.live.has(s.id) ? h("span", { class: "live", title: "verbunden" }) : null,
+    isLive ? h("span", { class: "live", style: liveColor ? { background: liveColor } : {}, title: "verbunden (Farbe = offener Tab)" }) : null,
     h("span", { class: "sub" }, sub));
+    if (isLive && liveColor) n.style.setProperty("--live-color", liveColor);
     n.addEventListener("click", (e) => { if (inRecent) this.select("session", s.id); else this.clickSession(e, s.id); });
     n.addEventListener("dblclick", () => this.handlers.connect(s));
     n.addEventListener("contextmenu", (e) => {

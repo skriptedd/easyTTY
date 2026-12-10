@@ -469,7 +469,7 @@ let shownTab = ""; // "tabId|sessionId" the tree selection was last synced to
 
 function onTabsChanged(mgr) {
   $("welcome").style.display = mgr.tabs.length ? "none" : "";
-  tree.setLive(mgr.liveSessionIds());
+  tree.setLive(mgr.liveSessionColors());
   // The tree highlights the session of the active tab – nothing for a quick
   // connect, so it never looks as if a saved session were open. Only on a tab
   // switch, so a selection made in the tree in between is left alone.
