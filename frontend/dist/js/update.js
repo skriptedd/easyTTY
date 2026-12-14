@@ -74,6 +74,9 @@ async function offerLatest(info, openCount) {
  * offer in the status bar.
  */
 export function initUpdates(slot, openCount) {
+  events.on("update:error", (msg) => {
+    toast(`Update fehlgeschlagen: ${msg}`, "err", 12000);
+  });
   events.on("update:available", (info) => {
     slot.replaceChildren(h("button", {
       class: "status-help update-note", title: `Installiert ist ${info.current}`,

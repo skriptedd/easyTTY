@@ -17,7 +17,10 @@ import (
 // That helper waits until the old process is gone, writes itself into
 // easyTTY.exe (same file, so taskbar pins and shortcuts stay) and starts it.
 
-const finishUpdateFlag = "--finish-update"
+const (
+	finishUpdateFlag = "--finish-update"
+	updateErrorName  = "update-error.txt"
+)
 
 const (
 	leftoverTries = 25
@@ -38,6 +41,9 @@ func finishUpdateTarget() (string, bool) {
 func runFinishUpdate(target string) int {
 	self, err := os.Executable()
 	if err == nil {
+		if resolved, rerr := filepath.EvalSymlinks(self); rerr == nil {
+			self = resolved
+		}
 		err = checkUpdatePair(self, target)
 	}
 	if err != nil {
@@ -47,6 +53,7 @@ func runFinishUpdate(target string) int {
 	failed := update.OverwriteExe(target, self)
 	if failed != nil {
 		logUpdateError(failed) // the old version is still in place
+		saveUpdateError(failed)
 	}
 	cmd := exec.Command(target)
 	cmd.Dir = filepath.Dir(target)
@@ -111,4 +118,27 @@ func logUpdateError(err error) {
 	}
 	defer f.Close()
 	fmt.Fprintf(f, "%s update: %v\n", time.Now().Format(time.RFC3339), err)
+}
+
+// saveUpdateError persists the last update error so the restarted UI shows it.
+func saveUpdateError(err error) {
+	dir, _, derr := dataDir()
+	if derr != nil {
+		return
+	}
+	_ = os.WriteFile(filepath.Join(dir, updateErrorName), []byte(err.Error()), 0o600)
+}
+
+// takeUpdateError returns and removes any pending update error from the last restart.
+func takeUpdateError(dir string) string {
+	if dir == "" {
+		return ""
+	}
+	p := filepath.Join(dir, updateErrorName)
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return ""
+	}
+	_ = os.Remove(p)
+	return strings.TrimSpace(string(b))
 }

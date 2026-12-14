@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.3.27 (2026-12-14)
+
+### Behoben
+
+- **Auto-Update bei gesperrter `easyTTY.exe`:** Wenn beim Neustart noch ein weiterer Prozess
+  (z. B. `easyTTY.exe --mcp`, ein zweites Fenster oder der Virenscanner) ein Handle auf
+  `easyTTY.exe` hält, fällt der Update-Helfer nach 6 s automatisch auf Umbenennen + Kopieren
+  zurück (was Windows auch bei laufender Exe erlaubt), statt nach 60 s still wieder die alte
+  Version zu starten. Sollte ein Update dennoch scheitern, zeigt easyTTY den Grund nach dem
+  Neustart direkt als Fehlermeldung an.
+
 ## 0.3.26 (2026-12-14)
 
 ### Neu & Oberfläche

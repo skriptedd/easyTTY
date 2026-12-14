@@ -284,6 +284,7 @@ Liest pcap-, pcapng- und snoop-Dateien (Ethernet, Raw-IP), auch gzip-gepackt, nu
 | `rdp:state` | `{id, state (connecting/connected/closed), message}` |
 | `update:available` | `{current, version, available, notes, page}`; einmal kurz nach dem Start, wenn es eine neuere Version gibt |
 | `update:progress` | Prozent des Downloads (0–100) |
+| `update:error` | Fehlermeldung eines beim letzten Neustart gescheiterten Updates (Text) |
 | `rdp:key` | `{id, state: "key", message}`; `w e f s k t 0-9 ArrowLeft ArrowUp ArrowRight ArrowDown` |
 | `fw:event` | `{time, proto, client, file, state (läuft/fertig/abgebrochen/fehler/abgelehnt/info), done, total, detail, md5?, upload?}`; `upload`: das Gerät hat die Datei geschickt, `detail` nennt dann den gespeicherten Namen |
 | `ping:update` | `{run, round, running, roundDone, up, down, hosts[], changes?[{target, ip, name, alive}], cameUp?, wentDown?}` (`cameUp`/`wentDown`: alle Wechsel, auch über die 50 hinaus). `hosts`: nur die seit dem letzten Update geänderten, je `{index, target, ip, name, pinged, alive, rttMs, ttl, status, sent, received, since, ports?[{port, state (offen/zu/keine Antwort)}], noPing?}`; `noPing`: kein Ping, aber ein Port offen, zählt als erreichbar; höchstens alle 250 ms und am Rundenende. `changes`: Geräte, die seit der vorigen Runde gekommen oder gegangen sind (höchstens 50) |

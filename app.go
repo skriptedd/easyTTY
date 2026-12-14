@@ -159,6 +159,9 @@ func (a *App) domReady(context.Context) {
 		s, ok := loadWindowState(a.dir)
 		placeWindow(s, ok)
 	})
+	if msg := takeUpdateError(a.dir); msg != "" {
+		a.emit("update:error", msg)
+	}
 }
 
 // rememberWindow saves the window place for the next start.

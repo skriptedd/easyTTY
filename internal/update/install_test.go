@@ -1,6 +1,7 @@
 package update
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -65,6 +66,48 @@ func TestOverwriteExeFailsWithoutTarget(t *testing.T) {
 
 	if err == nil {
 		t.Fatal("update of a missing exe succeeded")
+	}
+}
+
+func TestOverwriteExeFallsBackToRenameWhenTargetLocked(t *testing.T) {
+	dir := t.TempDir()
+	exe, fresh := filepath.Join(dir, "easyTTY.exe"), filepath.Join(dir, "easyTTY.new.exe")
+	write(t, exe, "old locked version")
+	write(t, fresh, "new version")
+	write(t, OldName(exe), "older leftover")
+
+	prevWait, prevOpen := unlockWait, openForWrite
+	unlockWait = 0
+	openForWrite = func(string) (*os.File, error) {
+		return nil, errors.New("sharing violation")
+	}
+	defer func() { unlockWait, openForWrite = prevWait, prevOpen }()
+
+	if err := OverwriteExe(exe, fresh); err != nil {
+		t.Fatalf("rename fallback failed: %v", err)
+	}
+	if read(t, exe) != "new version" || read(t, OldName(exe)) != "old locked version" {
+		t.Errorf("exe %q, old %q", read(t, exe), read(t, OldName(exe)))
+	}
+}
+
+func TestOverwriteExeRenameFallbackRestoresOnMissingSource(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "easyTTY.exe")
+	write(t, exe, "old locked version")
+
+	prevWait, prevOpen := unlockWait, openForWrite
+	unlockWait = 0
+	openForWrite = func(string) (*os.File, error) {
+		return nil, errors.New("sharing violation")
+	}
+	defer func() { unlockWait, openForWrite = prevWait, prevOpen }()
+
+	if err := OverwriteExe(exe, filepath.Join(dir, "missing.exe")); err == nil {
+		t.Fatal("expected error for missing source")
+	}
+	if read(t, exe) != "old locked version" {
+		t.Errorf("exe not restored: %q", read(t, exe))
 	}
 }
 
