@@ -2,7 +2,7 @@
 import { events } from "./api.js";
 import { contextMenu, h, icon, overlayOpen, toast } from "./ui.js";
 import { barEntries, blockTab, syncBlocks } from "./tabBlocks.js";
-import { gridStyle, TEMPLATES, templateFor } from "./layouts.js";
+import { defaultSizes, gridGutters, gridStyle, gutterRect, normalizeSizes, resizeTrackPair, TEMPLATES, templateFor } from "./layouts.js";
 import { Tab, TAB_DRAG } from "./tab.js";
 import { RdpTab } from "./rdpTab.js";
 import { BroadcastWatch } from "./broadcastWatch.js";
@@ -32,7 +32,9 @@ export class TabManager {
     this.colorSeq = 0;
     this.active = null;
     this.groups = new Map(); // open window layouts: id -> {name, template, slots[tabId], zoomed}
+    this.gutters = []; // draggable resize handles between grid tiles
     this.bindTabbar();
+    new ResizeObserver(() => this.positionGutters()).observe(viewsEl);
     events.on("term:state", (st) => this.byId(st.id)?.onState(st));
     events.on("paste:progress", (p) => this.byId(p.id)?.onPasteProgress(p));
     events.on("term:log", ({ id, path }) => {
@@ -396,7 +398,9 @@ export class TabManager {
     const v = this.viewsEl;
     v.classList.toggle("grid", !!group);
     v.classList.toggle("zoomed", !!group?.zoomed);
-    Object.assign(v.style, group && !group.zoomed ? gridStyle(group.template) : { gridTemplateAreas: "", gridTemplateColumns: "", gridTemplateRows: "" });
+    const showGrid = !!(group && !group.zoomed);
+    if (showGrid) group.sizes = normalizeSizes(group.template, group.sizes);
+    Object.assign(v.style, showGrid ? gridStyle(group.template, group.sizes) : { gridTemplateAreas: "", gridTemplateColumns: "", gridTemplateRows: "" });
     for (const t of this.tabs) {
       const visible = group ? t.groupId === group.id && (!group.zoomed || t === tab) : t === tab;
       t.view.classList.toggle("active", visible);
@@ -422,9 +426,116 @@ export class TabManager {
         g.empties.push(el);
       });
     }
+    this.syncGutters(showGrid ? group : null);
     for (const t of this.tabs) if (t instanceof RdpTab && !t.view.classList.contains("active")) t.place();
     const visibleTabs = group ? this.tabs.filter((t) => t.view.classList.contains("active")) : [tab].filter(Boolean);
-    requestAnimationFrame(() => visibleTabs.forEach((t) => t.refit()));
+    requestAnimationFrame(() => { this.positionGutters(); visibleTabs.forEach((t) => t.refit()); });
+  }
+
+  /** Renders draggable split handles between neighbouring tiles of the active grid. */
+  syncGutters(group) {
+    this.gutters.forEach((g) => g.el.remove());
+    this.gutters = [];
+    if (!group) return;
+    for (const spec of gridGutters(group.template)) {
+      const el = h("div", {
+        class: `grid-gutter grid-gutter-${spec.axis}`,
+        title: "Ziehen zum Anpassen · Doppelklick: zurücksetzen",
+      });
+      el.addEventListener("mousedown", (e) => this.startGutterDrag(e, group, spec, el));
+      el.addEventListener("dblclick", (e) => { e.preventDefault(); this.resetGutterAxis(group, spec.axis); });
+      this.viewsEl.append(el);
+      this.gutters.push({ el, spec, group });
+    }
+    this.positionGutters();
+  }
+
+  gridBox() {
+    const cs = getComputedStyle(this.viewsEl);
+    const num = (v) => parseFloat(v) || 0;
+    return {
+      width: this.viewsEl.clientWidth,
+      height: this.viewsEl.clientHeight,
+      padLeft: num(cs.paddingLeft),
+      padRight: num(cs.paddingRight),
+      padTop: num(cs.paddingTop),
+      padBottom: num(cs.paddingBottom),
+      colGap: num(cs.columnGap),
+      rowGap: num(cs.rowGap),
+      hitSize: 10,
+    };
+  }
+
+  positionGutters() {
+    if (!this.gutters.length) return;
+    const box = this.gridBox();
+    for (const { el, spec, group } of this.gutters) {
+      const sizes = normalizeSizes(group.template, group.sizes);
+      const r = gutterRect(spec, sizes, box);
+      el.style.left = r.left + "px";
+      el.style.top = r.top + "px";
+      el.style.width = r.width + "px";
+      el.style.height = r.height + "px";
+    }
+  }
+
+  startGutterDrag(e, group, spec, el) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const isCol = spec.axis === "col";
+    const startPos = isCol ? e.clientX : e.clientY;
+    const sizes = normalizeSizes(group.template, group.sizes);
+    group.sizes = sizes;
+    const startWeights = [...(isCol ? sizes.cols : sizes.rows)];
+    const box = this.gridBox();
+    const totalPx = isCol
+      ? box.width - box.padLeft - box.padRight - Math.max(0, sizes.cols.length - 1) * box.colGap
+      : box.height - box.padTop - box.padBottom - Math.max(0, sizes.rows.length - 1) * box.rowGap;
+    const minPx = isCol ? 140 : 100;
+
+    el.classList.add("drag");
+    const bodyCls = isCol ? "grid-resizing-col" : "grid-resizing-row";
+    document.body.classList.add("grid-resizing", bodyCls);
+
+    let rafId = 0;
+    const refitVisible = () => {
+      rafId = 0;
+      this.tabs.filter((t) => t.groupId === group.id && t.view.classList.contains("active")).forEach((t) => t.refit());
+    };
+    const move = (ev) => {
+      if (this.groupOf(this.current()) !== group || group.zoomed) { stop(); return; }
+      const delta = (isCol ? ev.clientX : ev.clientY) - startPos;
+      const next = resizeTrackPair(startWeights, spec.index, delta, totalPx, minPx);
+      group.sizes = { ...group.sizes, [isCol ? "cols" : "rows"]: next };
+      Object.assign(this.viewsEl.style, gridStyle(group.template, group.sizes));
+      this.positionGutters();
+      if (!rafId) rafId = requestAnimationFrame(refitVisible);
+    };
+    const stop = () => {
+      el.classList.remove("drag");
+      document.body.classList.remove("grid-resizing", bodyCls);
+      removeEventListener("mousemove", move);
+      removeEventListener("mouseup", stop);
+      removeEventListener("blur", stop);
+      if (rafId) cancelAnimationFrame(rafId);
+      refitVisible();
+    };
+    addEventListener("mousemove", move);
+    addEventListener("mouseup", stop);
+    addEventListener("blur", stop);
+  }
+
+  resetGutterAxis(group, axis) {
+    if (this.groupOf(this.current()) !== group || group.zoomed) return;
+    const key = axis === "col" ? "cols" : "rows";
+    const def = defaultSizes(group.template);
+    group.sizes = { ...normalizeSizes(group.template, group.sizes), [key]: def[key] };
+    Object.assign(this.viewsEl.style, gridStyle(group.template, group.sizes));
+    this.positionGutters();
+    requestAnimationFrame(() => {
+      this.tabs.filter((t) => t.groupId === group.id && t.view.classList.contains("active")).forEach((t) => t.refit());
+    });
   }
 
   /** Alt+Arrow: focus the neighbouring tile in that direction. */

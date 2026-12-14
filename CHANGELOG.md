@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.3.26 (2026-12-14)
+
+### Neu & Oberfläche
+
+- **Split-Fenster per Ziehen in der Größe anpassen:** Alle Trennlinien zwischen Kacheln in
+  geteilten Ansichten (Spalten und Zeilen, inkl. Master-Layout `1 groß + 2`, `2×2` und `3×2`)
+  lassen sich jetzt direkt mit der Maus verschieben. Beim Hovern leuchtet die Trennlinie in der
+  Akzentfarbe auf, Terminals und RDP-Fenster passen ihre Größe live an, und ein Doppelklick auf
+  eine Trennlinie setzt die Proportionen dieser Achse wieder zurück.
+
 ## 0.3.25 (2026-12-14)
 
 ### Behoben

@@ -688,6 +688,16 @@ kbd {
 .tabviews.grid .tabview.focused .pane-label { color: var(--text); font-weight: 600; background: color-mix(in srgb, var(--tab-accent, var(--accent)) 18%, var(--bg-3)); }
 .tabviews.grid.zoomed { display: block; padding: 0; }
 .tabviews.grid.zoomed .tabview { position: absolute; inset: 0; border: 0; border-radius: 0; }
+.grid-gutter { position: absolute; z-index: 6; background: transparent; touch-action: none; }
+.grid-gutter::after { content: ""; position: absolute; border-radius: 2px; background: var(--accent); opacity: 0; transition: opacity .12s; }
+.grid-gutter-col { cursor: col-resize; }
+.grid-gutter-col::after { top: 4px; bottom: 4px; left: 4px; width: 2px; }
+.grid-gutter-row { cursor: row-resize; }
+.grid-gutter-row::after { left: 4px; right: 4px; top: 4px; height: 2px; }
+.grid-gutter:hover::after, .grid-gutter.drag::after { opacity: 1; }
+body.grid-resizing { user-select: none; }
+body.grid-resizing-col, body.grid-resizing-col * { cursor: col-resize !important; }
+body.grid-resizing-row, body.grid-resizing-row * { cursor: row-resize !important; }
 .slot-empty { display: grid; place-items: center; border: 1px dashed var(--line); border-radius: 6px; color: var(--muted); font-size: 12px; }
 .tab .group-mark { color: var(--accent); font-size: 11px; }
 .tpl-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 14px; }
