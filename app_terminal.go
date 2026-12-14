@@ -116,9 +116,9 @@ func (a *App) startDial(tabID string, s store.Session, cols, rows int) {
 			a.mu.Unlock()
 			cancel()
 		}()
-		if s.Protocol == store.ProtocolSerial {
-			a.terms.Release(tabID) // a COM port opens only once: free it before reconnecting
-		}
+		// Free any previous live connection on this tab (COM ports open only once,
+		// and a failed/cancelled reconnect must not leave the old connection running).
+		a.terms.Release(tabID)
 		c, err := a.open(ctx, tabID, s, cols, rows)
 		if err != nil {
 			if ctx.Err() == nil {

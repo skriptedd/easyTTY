@@ -68,4 +68,4 @@ export function keyAction(e, { altKeys = true } = {}) {
 }
 
 /** Actions that also work while typing in a form field (quick connect etc.). */
-export const GLOBAL_IN_FIELDS = new Set(["quick", "sidebar", "help", "status", "firmware", "ping", "subnet", "capture", "tasks", "tree", "newsession", "powershell", "terminal", "close", "zoom", "next", "prev"]);
+export const GLOBAL_IN_FIELDS = new Set(["quick", "sidebar", "help", "status", "firmware", "ping", "subnet", "capture", "tasks", "tree", "newsession", "newfolder", "powershell", "terminal", "close", "zoom", "next", "prev"]);

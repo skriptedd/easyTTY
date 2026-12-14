@@ -136,7 +136,7 @@ type SessionRun struct {
 	// With Task.SaveConfig: the backup file, how many lines changed against
 	// the backup before (-1 = the first backup of this device), or why none.
 	Backup        string `json:"backup,omitempty"`
-	BackupChanged int    `json:"backupChanged,omitempty"`
+	BackupChanged int    `json:"backupChanged"`
 	BackupError   string `json:"backupError,omitempty"`
 }
 

@@ -156,7 +156,7 @@ func addRange(start netip.Addr, to, f string, have int, add func(Target) error) 
 	if int(n2-n1)+1+have > MaxTargets {
 		return fmt.Errorf("„%s“ hat zu viele Adressen: höchstens %d auf einmal", f, MaxTargets)
 	}
-	for a := start; a.Compare(end) <= 0; a = a.Next() {
+	for a := start; a.IsValid() && a.Compare(end) <= 0; a = a.Next() {
 		if err := add(Target{Addr: a}); err != nil {
 			return err
 		}

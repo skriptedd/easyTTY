@@ -58,7 +58,7 @@ func (h *Host) interceptKey(msg *[48]byte) bool {
 	}
 	wp := *(*uintptr)(unsafe.Pointer(&msg[16]))
 	lp := *(*uintptr)(unsafe.Pointer(&msg[24]))
-	if lp&altDown == 0 || ctrlHeld() { // Ctrl+Alt is AltGr: € { [ ] } belong to the remote PC
+	if lp&altDown == 0 || ctrlHeld() || shiftHeld() { // Ctrl+Alt is AltGr; Alt+Shift belongs to remote or is not in appKeys
 		return false
 	}
 	if m == wmSysChar { // the character of a key swallowed just before ('w' or 'W')
@@ -168,5 +168,11 @@ func syncClipboard(v *view, toRemote bool) {
 // ctrlHeld reports whether Ctrl is down (Ctrl+Alt = AltGr on German keyboards).
 var ctrlHeld = func() bool {
 	r, _, _ := procGetKeyState.Call(0x11) // VK_CONTROL
+	return r&0x8000 != 0
+}
+
+// shiftHeld reports whether Shift is down (Alt+Shift combos must not be misrouted as plain Alt).
+var shiftHeld = func() bool {
+	r, _, _ := procGetKeyState.Call(0x10) // VK_SHIFT
 	return r&0x8000 != 0
 }

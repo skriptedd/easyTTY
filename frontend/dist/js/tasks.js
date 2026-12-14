@@ -165,12 +165,13 @@ export async function editTask(initial = {}) {
 function backupLine(s) {
   if (s.backupError) return h("div", { class: "task-backup err" }, `Config ${s.backupError}`);
   if (!s.backup) return null;
-  const what = s.backupChanged < 0 ? "erste Sicherung dieses Geräts"
-    : s.backupChanged === 0 ? "unverändert seit der letzten Sicherung"
-      : `${s.backupChanged} Zeile${s.backupChanged === 1 ? "" : "n"} geändert seit der letzten Sicherung`;
-  return h("div", { class: "task-backup" + (s.backupChanged > 0 ? " changed" : "") },
+  const changed = s.backupChanged ?? 0;
+  const what = changed < 0 ? "erste Sicherung dieses Geräts"
+    : changed === 0 ? "unverändert seit der letzten Sicherung"
+      : `${changed} Zeile${changed === 1 ? "" : "n"} geändert seit der letzten Sicherung`;
+  return h("div", { class: "task-backup" + (changed > 0 ? " changed" : "") },
     h("span", {}, `Config gesichert – ${what}`),
-    s.backupChanged > 0 ? h("button", { class: "btn small", onclick: (e) => { e.preventDefault(); openConfigDiff(s.backup); } }, "Vergleichen") : null,
+    changed > 0 ? h("button", { class: "btn small", onclick: (e) => { e.preventDefault(); openConfigDiff(s.backup); } }, "Vergleichen") : null,
     h("button", { class: "btn small", onclick: (e) => { e.preventDefault(); api.OpenConfigFile(s.backup).catch((err) => toast(errMsg(err), "err")); } }, "Öffnen"));
 }
 
@@ -178,7 +179,7 @@ function backupLine(s) {
 export async function showRun(id) {
   let r;
   try { r = await api.TaskRun(id); } catch (e) { toast(errMsg(e), "err"); return; }
-  const text = r.sessions.map((s) => `### ${s.session}\n` + (s.result.steps || []).map((st) => `${s.result.prompt || ">"} ${st.command}\n${st.output}${st.error ? "\n!! " + st.error : ""}`).join("\n") + (s.result.error ? `\n!! ${s.result.error}` : "")).join("\n\n");
+  const text = (r.sessions || []).map((s) => `### ${s.session}\n` + (s.result.steps || []).map((st) => `${s.result.prompt || ">"} ${st.command}\n${st.output}${st.error ? "\n!! " + st.error : ""}`).join("\n") + (s.result.error ? `\n!! ${s.result.error}` : "")).join("\n\n");
   await modal((close) => ({
     head: `${r.taskName} – ${fmtDate(r.start)}`,
     wide: true,

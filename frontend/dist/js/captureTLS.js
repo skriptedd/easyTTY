@@ -72,7 +72,7 @@ export function tlsView(onKeys = () => {}) {
       return;
     }
     try {
-      const msgs = await api.CaptureTLSMessages(s.id);
+      const msgs = (await api.CaptureTLSMessages(s.id)) || [];
       detail.replaceChildren(top, ...(msgs.length ? msgs.map(message) : [h("div", { class: "hint" }, "Keine Nutzdaten.")]));
       detail.hidden = false;
       detail.scrollTop = 0;

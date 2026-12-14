@@ -230,7 +230,7 @@ export async function editSession(initial, folders, sessions = [], identities = 
   const startDir = h("input", { value: s.startDir || "", placeholder: "leer = Benutzerordner, z. B. C:\\Skripte", spellcheck: "false" });
   const localBox = h("div", { class: "grid full" },
     field("Shell", shell), field("Startordner", startDir),
-    h("div", { class: "full hint" }, "Öffnet die Shell auf diesem PC als Tab. Lokale Tabs bleiben für KI-Zugriff und geplante Aufgaben gesperrt. Ohne gespeicherte Session: Alt+P."),
+    h("div", { class: "full hint" }, "Öffnet die Shell auf diesem PC als Tab. Lokale Tabs bleiben für KI-Zugriff und geplante Aufgaben gesperrt. Ohne gespeicherte Session: Alt+Shift+T."),
   );
   // Folder defaults: what an empty field would take, shown as its placeholder.
   const noInherit = h("input", { type: "checkbox", checked: !!s.noInherit });

@@ -425,7 +425,7 @@ func textMsg(c2s bool, t float64, title string, b []byte) TLSMessage {
 // rawMsgs shows another protocol (mail, database …) as it went back and
 // forth: consecutive chunks of one direction become one message.
 func rawMsgs(chunks []appChunk, rel func(time.Time) float64) []TLSMessage {
-	var out []TLSMessage
+	out := []TLSMessage{}
 	var cur []byte
 	var start time.Time
 	for i, ch := range chunks {

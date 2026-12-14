@@ -312,6 +312,7 @@ func (w *echoWatch) tail() (line string, quiet time.Duration, fed int) {
 	if i := bytes.LastIndexByte(rest, '\n'); i >= 0 {
 		rest = rest[i+1:]
 	}
+	rest = ansiSeq.ReplaceAll(rest, nil)
 	out := make([]byte, 0, len(rest))
 	for _, b := range rest {
 		if b == '\b' { // pagers erase "--More--" with backspaces

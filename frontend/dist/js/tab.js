@@ -299,7 +299,7 @@ export class Tab {
     this.termEl.addEventListener("paste", (e) => {
       e.preventDefault();
       e.stopPropagation();
-      toast("Einfügen: Alt+V oder Rechtsklick");
+      toast("Einfügen: Strg+V, Alt+V oder Rechtsklick");
     }, true);
     this.termEl.addEventListener("contextmenu", (e) => {
       e.preventDefault();

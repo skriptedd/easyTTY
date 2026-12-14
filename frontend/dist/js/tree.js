@@ -30,7 +30,7 @@ const VIEW_KEY = "easytty.treeView"; // "folders" | "groups"
 const GROUP_PREFIX = "grp:"; // expanded-state key of a group node
 const TAGS_KEY = "easytty.treeTags";
 const FOCUS_KEY = "easytty.treeFocus"; // folder the tree is zoomed into ("" = all)
-const ROW = 27; // px, height of a node (sticky folder heads stack by it)
+const ROW = 26; // px, matches .node height in style.css (sticky folder heads stack by it)
 const CRUMBS = 32; // px, height of the path bar while zoomed in
 
 export class SessionTree {
@@ -326,7 +326,7 @@ export class SessionTree {
     if (!sessions.length && !folders.length) {
       this.el.append(h("div", { class: "tree-empty" },
         "Noch keine Sessions.", h("br"), "„+ Session“ oben oder", h("br"), "Import in den Einstellungen."));
-    } else if (this.filtering && !this.el.querySelector(".node")) {
+    } else if (this.filtering && !this.el.querySelector(".node[data-type=session], .node[data-type=folder]")) {
       this.el.append(h("div", { class: "tree-empty" }, "Keine Treffer."));
     }
   }

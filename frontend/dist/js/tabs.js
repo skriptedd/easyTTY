@@ -160,8 +160,13 @@ export class TabManager {
     const byId = new Map(sessions.map((s) => [s.id, s]));
     for (const t of this.tabs) {
       if (t.session && byId.has(t.session.id)) {
-        const { folderId, group, color } = byId.get(t.session.id);
-        t.session = { ...t.session, folderId, group, color };
+        const { name, folderId, group, color, tags } = byId.get(t.session.id);
+        t.session = { ...t.session, name, folderId, group, color, tags };
+        if (name && name !== t.title) {
+          t.title = name;
+          t.tabEl.querySelector(".title").textContent = name;
+          t.paneLabel.querySelector(".pane-name").textContent = name;
+        }
       }
       t.renderFolder();
       t.paintColor();
@@ -698,6 +703,7 @@ export class TabManager {
       const order = [...this.tabbarEl.querySelectorAll(".tab:not(.tab-block)")];
       this.tabs.sort((a, b) => order.indexOf(a.tabEl) - order.indexOf(b.tabEl));
       dragging = null;
+      this.updateTabbar();
     });
   }
 }

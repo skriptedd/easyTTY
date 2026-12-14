@@ -1,5 +1,32 @@
 # Änderungen
 
+## 0.3.25 (2026-12-14)
+
+### Behoben
+
+- **Ping-Scan:** IPv4-Bereiche bis `255.255.255.255` (z. B. `255.255.255.254-255`) konnten die
+  Adress-Vorschau in eine Endlosschleife schicken (`a.IsValid()`-Prüfung ergänzt).
+- **Mitschnitt / TLS 1.3:** Entschlüsselung nach einem `HelloRetryRequest` im Middlebox-
+  Compatibility-Mode (Dummy-`ChangeCipherSpec`) funktioniert jetzt; entschlüsselte TLS-Sessions
+  ohne Nutzdaten zeigen sauber „Keine Nutzdaten.“ statt eines Fehlers.
+- **Firmware-Server:** Dialog stürzt im Offline-Modus (ohne aktive IPv4-Schnittstelle) nicht mehr ab.
+- **Aufgaben & Config-Backups:** Unveränderte Sicherungen zeigen jetzt sauber „unverändert seit
+  der letzten Sicherung“ statt „undefined Zeilen geändert“; abgebrochene Läufe ohne gestartetes
+  Gerät lassen sich fehlerfrei öffnen.
+- **Telnet-/Serial-Anmeldung:** Schnelle Login-Prompts direkt nach dem Verbinden werden aus dem
+  Puffer (`Tail`) übernommen statt übersehen; bei gespeichertem Benutzer ohne Passwort blockiert
+  der Login-Watcher den Tab nicht mehr 30 s lang.
+- **Sicheres Einfügen:** Farbige `--More--`-Pager und farbige CLI-Prompts (ANSI-Farbcodes) werden
+  jetzt zuverlässig erkannt und weitergeblättert.
+- **Reconnect:** Beim Neuverbinden einer noch offenen SSH-/Telnet-/Local-Session wird die alte
+  Verbindung vorher sauber freigegeben, damit sie bei einem Fehler nicht im Hintergrund weiterläuft.
+- **Tabs, Baum, SFTP, RDP & Einstellungen:** Tableiste synchronisiert sich nach Drag-&-Drop-Split
+  und Umsortieren sofort (inkl. `1`–`9`-Nummern); RDP-Tastenabfang ignoriert `Alt+Shift`-Kombis
+  statt sie als `Alt`-Kürzel auszuführen; `#prod`-Tag und Name aktualisieren sich auch in offenen
+  Tabs; Baum-Filter zeigt „Keine Treffer.“ korrekt an, Sticky-Ordnerköpfe ohne Spalt/Durchscheinen;
+  Einstellungen behalten einen im Firmware-Dialog geänderten Config-Ordner; SFTP-Auswahl per
+  `Shift+Pfeil` markiert wieder über mehrere Zeilen; `Alt+Shift+N` funktioniert auch aus Eingabefeldern.
+
 ## 0.3.24 (2026-12-10)
 
 ### Neu & Oberfläche

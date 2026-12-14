@@ -86,6 +86,9 @@ func (e *Engine) ExecuteWith(ctx context.Context, key string, sessionIDs []strin
 		e.mu.Unlock()
 	}()
 
+	if run.Sessions == nil {
+		run.Sessions = []SessionRun{}
+	}
 	run.Start, run.State = e.Now().UnixMilli(), RunRunning
 	e.update(run)
 	failed := false

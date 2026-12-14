@@ -207,7 +207,7 @@ export async function editSettings(current, onImport, onRenamed, share = {}) {
 /** Folder for saved running-configs: shown, chosen (saved at once) and opened. */
 function configDirRow(s) {
   const path = h("span", { class: "fw-updir" }, s.configDir || "…");
-  api.ConfigDir().then((d) => { path.textContent = d; path.title = d; }).catch((e) => { path.textContent = errMsg(e); });
+  api.ConfigDir().then((d) => { path.textContent = d; path.title = d; s.configDir = d; }).catch((e) => { path.textContent = errMsg(e); });
   return h("div", { class: "full row" }, path,
     h("button", { class: "btn", type: "button", title: "Ordner wählen", onclick: async () => {
       try {

@@ -204,7 +204,7 @@ type Address struct {
 
 // LocalAddresses lists non-loopback IPv4 addresses of interfaces that are up.
 func LocalAddresses() []Address {
-	var out []Address
+	out := []Address{}
 	ifs, _ := net.Interfaces()
 	for _, ifc := range ifs {
 		if ifc.Flags&net.FlagUp == 0 || ifc.Flags&net.FlagLoopback != 0 {

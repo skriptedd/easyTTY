@@ -70,6 +70,11 @@ func TestInterceptKeepsAppShortcutsFromRemote(t *testing.T) {
 		t.Error("AltGr combos must reach the remote PC")
 	}
 	ctrlHeld = func() bool { return false }
+	shiftHeld = func() bool { return true } // Alt+Shift+W / Alt+Shift+T must not be misrouted as Alt+W / Alt+T
+	if h.interceptKey(makeMsg(inner, wmSysKeyDown, 'W', altDown)) || h.interceptKey(makeMsg(inner, wmSysKeyDown, 'T', altDown)) {
+		t.Error("Alt+Shift combos must not be intercepted as plain Alt")
+	}
+	shiftHeld = func() bool { return false }
 	if !h.interceptKey(makeMsg(viewWin, wmSysKeyDown, '3', altDown)) || events[len(events)-1].Message != "3" {
 		t.Errorf("Alt+3: %+v", events)
 	}

@@ -138,6 +138,7 @@ func newTLSState(col *collector, start time.Time, embedded []byte) *tlsState {
 // up to the first ChangeCipherSpec or encrypted record.
 func plainHandshake(rs []rec) (msgs [][]byte, stop int) {
 	var buf []byte
+	sawHRR := false
 	for stop = 0; stop < len(rs); stop++ {
 		r := rs[stop]
 		if r.hdr[0] == v2Hello {
@@ -145,6 +146,12 @@ func plainHandshake(rs []rec) (msgs [][]byte, stop int) {
 				msgs = append(msgs, r.body) // hashed as it is, without the 2-byte header
 			}
 			continue
+		}
+		if r.hdr[0] == 20 && stop+1 < len(rs) && rs[stop+1].hdr[0] == 22 {
+			next := rs[stop+1].body
+			if sawHRR || (len(next) >= 4 && next[0] == 1 && 4+(int(next[1])<<16|int(next[2])<<8|int(next[3])) <= len(next)) {
+				continue // TLS 1.3 middlebox compatibility CCS around HelloRetryRequest
+			}
 		}
 		if r.hdr[0] != 22 {
 			break
@@ -158,6 +165,9 @@ func plainHandshake(rs []rec) (msgs [][]byte, stop int) {
 			m := buf[:4+n]
 			msgs = append(msgs, m)
 			buf = buf[4+n:]
+			if m[0] == 2 && isHRR(m) {
+				sawHRR = true
+			}
 			if m[0] == 2 && !isHRR(m) && parseHello(m[4:], false).version == 0x0304 {
 				return msgs, stop + 1 // TLS 1.3: all after the ServerHello is encrypted
 			}

@@ -33,6 +33,7 @@ func (a *App) serialLogin(tabID string, s store.Session, wake bool) loginResult 
 	if s.User == "" && pw == "" {
 		return loginNone
 	}
+	tail, _ := a.terms.Tail(tabID)
 	stream, err := a.terms.Tap(tabID)
 	if err != nil {
 		return loginNone // an automation drives the tab right now
@@ -41,7 +42,7 @@ func (a *App) serialLogin(tabID string, s store.Session, wake bool) loginResult 
 	defer cc.Close() // closes the stream, and the reader goroutine with it
 	ctx, cancel := context.WithTimeout(a.ctx, serialLoginWindow)
 	defer cancel()
-	r := consoleLogin(ctx, cc, s.User, pw, wake)
+	r := consoleLoginWithInitial(ctx, cc, s.User, pw, wake, tail)
 	switch r {
 	case loginOK:
 		a.emit(terminal.EventNotify, terminal.Notice{Kind: "ok", Message: s.Name + ": automatisch angemeldet" + userSuffix(s.User)})
@@ -151,19 +152,26 @@ var (
 // prompt, password on the password prompt (also without a user prompt, for
 // line passwords), then waits for a CLI prompt or a rejection.
 func consoleLogin(ctx context.Context, rw *chanConn, user, pw string, wake bool) loginResult {
+	return consoleLoginWithInitial(ctx, rw, user, pw, wake, nil)
+}
+
+func consoleLoginWithInitial(ctx context.Context, rw *chanConn, user, pw string, wake bool, initial []byte) loginResult {
 	if wake {
 		if _, err := rw.Write([]byte("\r")); err != nil {
 			return loginNone
 		}
 	}
 	var seen []byte
+	pending := initial
 	sentUser, sentPw := false, false
 	var stepDeadline time.Time
 	nudged := wake
 	for {
 		var p []byte
 		var ok bool
-		if nudged {
+		if len(pending) > 0 {
+			p, ok, pending = pending, true, nil
+		} else if nudged {
 			p, ok = rw.next(ctx)
 		} else {
 			// A telnet greeting may have come before this watch started: if the
@@ -209,6 +217,8 @@ func consoleLogin(ctx context.Context, rw *chanConn, user, pw string, wake bool)
 			if _, err := rw.Write([]byte(user + "\r")); err != nil {
 				return loginNone
 			}
+		case passPrompt.MatchString(last) && pw == "":
+			return loginNone // no stored password: let the user type without holding Tap
 		case passPrompt.MatchString(last) && pw != "":
 			if sentUser && time.Now().After(stepDeadline) {
 				return loginNone // too late after the user name: not our login prompt
@@ -217,7 +227,10 @@ func consoleLogin(ctx context.Context, rw *chanConn, user, pw string, wake bool)
 			if _, err := rw.Write([]byte(pw + "\r")); err != nil {
 				return loginNone
 			}
-		case cliPrompt.MatchString(last) && !sentUser:
+		case cliPrompt.MatchString(last):
+			if sentUser {
+				return loginOK
+			}
 			return loginNone // console without login
 		}
 	}

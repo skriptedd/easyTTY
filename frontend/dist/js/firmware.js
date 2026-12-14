@@ -67,7 +67,7 @@ export async function openFirmware(tabs) {
   const dir = h("input", { value: info.running ? info.config.dir : cfg.dir, spellcheck: false });
   const ipSel = h("select", {},
     h("option", { value: "" }, "alle Netzwerkkarten"),
-    state.addresses.map((a) => h("option", { value: a.ip, selected: a.ip === cfg.bindIp }, `${a.ip} – ${a.interface}`)));
+    (state.addresses || []).map((a) => h("option", { value: a.ip, selected: a.ip === cfg.bindIp }, `${a.ip} – ${a.interface}`)));
   const proto = (key, label) => {
     const on = h("input", { type: "checkbox", checked: cfg[key] });
     const port = h("input", { type: "number", min: 1, max: 65535, value: cfg[key + "Port"], class: "fw-port" });

@@ -373,9 +373,11 @@ class FilePane {
     else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       if (!this.entries.length) return;
-      const i = Math.max(0, Math.min(this.entries.length - 1, this.anchor + (e.key === "ArrowDown" ? 1 : -1)));
+      const base = e.shiftKey && this.cursor >= 0 ? this.cursor : this.anchor;
+      const i = Math.max(0, Math.min(this.entries.length - 1, base + (e.key === "ArrowDown" ? 1 : -1)));
+      this.cursor = i;
       this.clickRow(i, { shiftKey: e.shiftKey, ctrlKey: false });
-      this.list.querySelectorAll(".sftp-row.selected")[0]?.scrollIntoView({ block: "nearest" });
+      this.list.querySelector(`.sftp-row[data-i="${i}"]`)?.scrollIntoView({ block: "nearest" });
     } else this.o.onKey?.(e, sel);
   }
 }
