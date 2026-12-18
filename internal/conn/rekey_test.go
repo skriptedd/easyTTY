@@ -40,12 +40,12 @@ func TestRekeyKeepsSessionAlive(t *testing.T) {
 	for i := 0; i < 30; i++ {
 		select {
 		case err := <-errc:
-			t.Fatalf("session died after %v (host key callbacks: %d): %v", time.Since(start), calls.Load(), err)
+			t.Fatalf("session died after %v (kexes: %d, host key callbacks: %d): %v", time.Since(start), srv.KexCount(), calls.Load(), err)
 		case <-time.After(100 * time.Millisecond):
 		}
 		c.Write([]byte("hi\n"))
 	}
-	if calls.Load() < 2 {
-		t.Fatalf("no rekey happened (host key callbacks: %d)", calls.Load())
+	if srv.KexCount() < 2 {
+		t.Fatalf("no rekey happened (kexes: %d)", srv.KexCount())
 	}
 }

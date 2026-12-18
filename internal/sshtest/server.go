@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/pkg/sftp"
@@ -29,7 +30,26 @@ type Server struct {
 	resizes [][2]int
 	breaks  int
 	noBreak bool
+	kexes   atomic.Int32
 	ln      net.Listener
+}
+
+// KexCount returns how many SSH key exchanges (initial + rekeys) the server signed.
+func (s *Server) KexCount() int { return int(s.kexes.Load()) }
+
+type countingSigner struct {
+	ssh.AlgorithmSigner
+	count *atomic.Int32
+}
+
+func (c countingSigner) Sign(rand io.Reader, data []byte) (*ssh.Signature, error) {
+	c.count.Add(1)
+	return c.AlgorithmSigner.Sign(rand, data)
+}
+
+func (c countingSigner) SignWithAlgorithm(rand io.Reader, data []byte, algo string) (*ssh.Signature, error) {
+	c.count.Add(1)
+	return c.AlgorithmSigner.SignWithAlgorithm(rand, data, algo)
 }
 
 // Start launches a server accepting user/password (and AuthKey if set).
@@ -75,7 +95,7 @@ func start(t *testing.T, user, password string, authKey ssh.PublicKey, tweak fun
 	if tweak != nil {
 		tweak(cfg)
 	}
-	cfg.AddHostKey(signer)
+	cfg.AddHostKey(countingSigner{AlgorithmSigner: signer.(ssh.AlgorithmSigner), count: &s.kexes})
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
