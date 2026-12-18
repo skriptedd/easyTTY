@@ -193,7 +193,7 @@ func TestConfigLimits(t *testing.T) {
 	for _, c := range []Config{
 		{Spec: "10.0.0.1", TimeoutMs: 50},
 		{Spec: "10.0.0.1", TimeoutMs: 9000},
-		{Spec: "10.0.0.1", IntervalSec: 1},
+		{Spec: "10.0.0.1", IntervalSec: -1},
 		{Spec: "10.0.0.1", IntervalSec: 4000},
 		{Spec: ""},
 		{Spec: "10.0.0.0/8"},
@@ -205,7 +205,77 @@ func TestConfigLimits(t *testing.T) {
 	if c, _ := (Config{Spec: " x "}).Normalize(); c.TimeoutMs != defaultTimeoutMs || c.Spec != "x" {
 		t.Fatalf("defaults not filled: %+v", c)
 	}
+	if c, err := (Config{Spec: "10.0.0.1", IntervalSec: 1}).Normalize(); err != nil || c.IntervalSec != 1 {
+		t.Fatalf("1s interval should be allowed: %+v, err=%v", c, err)
+	}
 }
+
+func TestContinuousStatsAndHistory(t *testing.T) {
+	var mu sync.Mutex
+	rtts := []time.Duration{2 * time.Millisecond, 6 * time.Millisecond, 0, 4 * time.Millisecond}
+	call := 0
+	p := &seqPinger{fn: func(_ netip.Addr) Reply {
+		mu.Lock()
+		defer mu.Unlock()
+		d := rtts[min(call, len(rtts)-1)]
+		call++
+		if d == 0 {
+			return Reply{Status: statusTimeout}
+		}
+		return Reply{OK: true, RTT: d, TTL: 64}
+	}}
+	u := &updates{}
+	m := New(u.add)
+	m.NewPinger = func() (Pinger, error) { return p, nil }
+	if _, err := m.Start(Config{Spec: "10.0.0.1", IntervalSec: 1}); err != nil {
+		t.Fatal(err)
+	}
+	// Trigger additional recordings directly to test ring-buffer cap without waiting 45s.
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if st := m.State(); len(st.Hosts) == 1 && st.Hosts[0].Sent >= 1 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	m.Stop()
+	// Reset and drive record() deterministically for stats & history ring buffer.
+	addr := netip.MustParseAddr("10.0.0.1")
+	m.mu.Lock()
+	m.state.Config.IntervalSec = 1
+	m.state.Hosts = []Host{{Index: 0, Target: "10.0.0.1", IP: "10.0.0.1"}}
+	m.rttSum = []float64{0}
+	m.dirty = map[int]bool{}
+	m.mu.Unlock()
+	m.record(0, addr, Reply{OK: true, RTT: 2 * time.Millisecond, TTL: 64}, nil, false)
+	m.record(0, addr, Reply{OK: true, RTT: 6 * time.Millisecond, TTL: 64}, nil, false)
+	m.record(0, addr, Reply{Status: statusTimeout}, nil, false)
+	m.record(0, addr, Reply{OK: true, RTT: 4 * time.Millisecond, TTL: 64}, nil, false)
+	h := m.State().Hosts[0]
+	if h.MinRTTms != 2 || h.MaxRTTms != 6 || h.AvgRTTms != 4 {
+		t.Fatalf("want min=2 avg=4 max=6, got min=%v avg=%v max=%v", h.MinRTTms, h.AvgRTTms, h.MaxRTTms)
+	}
+	wantHist := []float64{2, 6, -1, 4}
+	if len(h.History) != len(wantHist) {
+		t.Fatalf("history len: got %v, want %v", h.History, wantHist)
+	}
+	for i, w := range wantHist {
+		if h.History[i] != w {
+			t.Fatalf("history[%d]: got %v, want %v", i, h.History[i], w)
+		}
+	}
+	for range maxHistory + 10 {
+		m.record(0, addr, Reply{OK: true, RTT: 3 * time.Millisecond, TTL: 64}, nil, false)
+	}
+	if got := len(m.State().Hosts[0].History); got != maxHistory {
+		t.Fatalf("history should cap at %d, got %d", maxHistory, got)
+	}
+}
+
+type seqPinger struct{ fn func(netip.Addr) Reply }
+
+func (s *seqPinger) Ping(a netip.Addr, _ time.Duration) Reply { return s.fn(a) }
+func (s *seqPinger) Close() error                             { return nil }
 
 func TestConcurrentStartsLeaveOneRun(t *testing.T) {
 	f := &fakePinger{up: map[string]bool{}}

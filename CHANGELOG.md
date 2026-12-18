@@ -1,5 +1,23 @@
 # Änderungen
 
+## 0.3.28 (2026-12-18)
+
+### Neu & Oberfläche
+
+- **Dauerping im Ping-Tool (`ping -t`):** Das Ping-Tool (`Alt+P`) hat jetzt neben dem
+  **Ping-Scan** einen eigenen **Dauerping**-Modus für bestimmte IPs und Hostnamen:
+  - Intervall ab **1 s** (Schnell-Chips `1 s`, `2 s`, `5 s`, frei bis 3600 s).
+  - Eigene, separat gespeicherte Ziel-IP-Liste als Chips (`Enter` zum Hinzufügen, `×` zum
+    Entfernen) – dein Ping-Scan bleibt davon unberührt.
+  - Live-Ansicht pro IP mit Statuspunkt, aktueller Latenz, **Min / Ø / Max ms**,
+    **Verlustquote**, „seit HH:MM:SS“ und einer **40-Ping-Balkenleiste** (grün nach Latenz
+    skaliert, rot bei Paketverlust).
+  - Live-Ereignislog für Ausfälle und Rückkehr (auch bei geschlossenem Fenster) mit Log- und
+    Excel-Export (inkl. Min/Ø/Max).
+  - Direktstart per Rechtsklick auf eine Session im Baum (**„Dauerping starten“**) oder auf
+    einen Host im Ping-Scan (**„Dauerping auf `<IP>` starten“** / **„Zur Dauerping-Liste
+    hinzufügen“**).
+
 ## 0.3.27 (2026-12-14)
 
 ### Behoben

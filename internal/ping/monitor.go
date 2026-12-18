@@ -15,8 +15,9 @@ const (
 	defaultTimeoutMs = 1000
 	minTimeoutMs     = 200
 	maxTimeoutMs     = 5000
-	minIntervalSec   = 2
+	minIntervalSec   = 1
 	maxIntervalSec   = 3600
+	maxHistory       = 40 // recent samples kept per host during repeated runs (>=0 ms, -1 = loss)
 	flushEvery       = 250 * time.Millisecond
 	lookupTimeout    = 2 * time.Second
 	maxChanges       = 50 // per update; a whole /24 going dark is one message anyway
@@ -27,25 +28,29 @@ const (
 type Config struct {
 	Spec        string `json:"spec"`
 	TimeoutMs   int    `json:"timeoutMs"`   // per echo, 200–5000, 0 = 1000
-	IntervalSec int    `json:"intervalSec"` // 0 = one round, else repeat every n seconds (2–3600)
+	IntervalSec int    `json:"intervalSec"` // 0 = one round, else repeat every n seconds (1–3600)
 	Names       bool   `json:"names"`       // reverse DNS for hosts that answer
 	Ports       []int  `json:"ports"`       // TCP ports to try on every host (max. 8)
 }
 
 // Host is the state of one target.
 type Host struct {
-	Index    int     `json:"index"`
-	Target   string  `json:"target"` // as typed: address or name
-	IP       string  `json:"ip"`     // resolved address ("" until known)
-	Name     string  `json:"name"`   // reverse DNS (with Names)
-	Pinged   bool    `json:"pinged"` // has at least one result
-	Alive    bool    `json:"alive"`
-	RTTms    float64 `json:"rttMs"`
-	TTL      int     `json:"ttl"`
-	Status   string  `json:"status"` // why not alive
-	Sent     int     `json:"sent"`
-	Received int     `json:"received"`
-	Since    int64   `json:"since"` // unix ms of the last change between alive and not
+	Index    int       `json:"index"`
+	Target   string    `json:"target"` // as typed: address or name
+	IP       string    `json:"ip"`     // resolved address ("" until known)
+	Name     string    `json:"name"`   // reverse DNS (with Names)
+	Pinged   bool      `json:"pinged"` // has at least one result
+	Alive    bool      `json:"alive"`
+	RTTms    float64   `json:"rttMs"`
+	MinRTTms float64   `json:"minRttMs,omitempty"`
+	MaxRTTms float64   `json:"maxRttMs,omitempty"`
+	AvgRTTms float64   `json:"avgRttMs,omitempty"`
+	TTL      int       `json:"ttl"`
+	Status   string    `json:"status"` // why not alive
+	Sent     int       `json:"sent"`
+	Received int       `json:"received"`
+	Since    int64     `json:"since"`             // unix ms of the last change between alive and not
+	History  []float64 `json:"history,omitempty"` // recent samples (>=0 ms, -1 = loss), only when repeating
 	// Ports: one state per configured TCP port. A host that ignores ping
 	// but has an open port counts as alive (NoPing).
 	Ports  []PortState `json:"ports,omitempty"`
@@ -102,6 +107,7 @@ type Monitor struct {
 	done    chan struct{}
 	state   State
 	targets []Target
+	rttSum  []float64 // sum of successful RTTms per host index for AvgRTTms
 	dirty   map[int]bool
 	changes []Change
 	cameUp  int // since the last update, all of them (changes keeps only a few)
@@ -125,7 +131,7 @@ func (c Config) Normalize() (Config, error) {
 		return c, errors.New("Wartezeit pro Ping: 200 bis 5000 ms")
 	}
 	if c.IntervalSec != 0 && (c.IntervalSec < minIntervalSec || c.IntervalSec > maxIntervalSec) {
-		return c, errors.New("Wiederholen: alle 2 bis 3600 Sekunden")
+		return c, errors.New("Wiederholen: alle 1 bis 3600 Sekunden")
 	}
 	c.Spec = strings.TrimSpace(c.Spec)
 	ports, err := checkPorts(c.Ports)
@@ -166,7 +172,7 @@ func (m *Monitor) Start(cfg Config) (State, error) {
 	m.run++
 	run := m.run
 	m.cancel, m.done = cancel, make(chan struct{})
-	m.targets, m.dirty, m.changes, m.named = targets, map[int]bool{}, nil, map[int]bool{}
+	m.targets, m.rttSum, m.dirty, m.changes, m.named = targets, make([]float64, len(targets)), map[int]bool{}, nil, map[int]bool{}
 	m.cameUp, m.wentDn = 0, 0
 	m.lookups, m.lookWG = make(chan struct{}, maxLookups), &sync.WaitGroup{}
 	m.state = State{Running: true, Config: cfg, Hosts: hosts, Started: time.Now().UnixMilli()}
@@ -204,12 +210,22 @@ func (m *Monitor) State() State {
 	return m.snapshotLocked()
 }
 
+func copyHost(h Host) Host {
+	if len(h.History) > 0 {
+		h.History = append([]float64(nil), h.History...)
+	}
+	if len(h.Ports) > 0 {
+		h.Ports = append([]PortState(nil), h.Ports...)
+	}
+	return h
+}
+
 func (m *Monitor) snapshotLocked() State {
 	st := m.state
 	st.Run = m.run
-	st.Hosts = append([]Host(nil), m.state.Hosts...)
-	if st.Hosts == nil {
-		st.Hosts = []Host{}
+	st.Hosts = make([]Host, len(m.state.Hosts))
+	for i, h := range m.state.Hosts {
+		st.Hosts[i] = copyHost(h)
 	}
 	return st
 }
@@ -438,6 +454,24 @@ func (m *Monitor) record(i int, addr netip.Addr, r Reply, ports []PortState, noP
 	h.RTTms = 0
 	if r.OK {
 		h.RTTms = float64(r.RTT.Microseconds()) / 1000
+		if h.Received == 1 || h.RTTms < h.MinRTTms {
+			h.MinRTTms = h.RTTms
+		}
+		if h.RTTms > h.MaxRTTms {
+			h.MaxRTTms = h.RTTms
+		}
+		m.rttSum[i] += h.RTTms
+		h.AvgRTTms = m.rttSum[i] / float64(h.Received)
+	}
+	if m.state.Config.IntervalSec > 0 && addr.IsValid() {
+		sample := -1.0
+		if r.OK {
+			sample = h.RTTms
+		}
+		h.History = append(h.History, sample)
+		if len(h.History) > maxHistory {
+			h.History = append(h.History[:0], h.History[len(h.History)-maxHistory:]...)
+		}
 	}
 	m.dirty[i] = true
 }
@@ -482,7 +516,7 @@ func (m *Monitor) flush(run int, final bool) {
 		Up: up, Down: down, Hosts: make([]Host, 0, len(m.dirty)), Changes: m.changes, CameUp: m.cameUp, WentDown: m.wentDn}
 	for i := range m.state.Hosts {
 		if m.dirty[i] {
-			u.Hosts = append(u.Hosts, m.state.Hosts[i])
+			u.Hosts = append(u.Hosts, copyHost(m.state.Hosts[i]))
 		}
 	}
 	m.dirty, m.changes, m.cameUp, m.wentDn = map[int]bool{}, nil, 0, 0

@@ -255,6 +255,7 @@ function sessionMenu(s, x, y) {
       ? { label: "In eigenem Remotedesktop-Fenster öffnen", action: () => connectRDP(s) }
       : { label: "Mit SFTP-Browser verbinden", disabled: s.protocol !== "ssh", action: () => connect(s, true) },
     { label: "Befehle ausführen / planen…", disabled: s.protocol === "rdp" || s.protocol === "local", action: () => editTask({ name: `Befehle auf ${s.name}`, sessionIds: [s.id] }) },
+    ...(s.host ? [{ label: "Dauerping starten", action: () => openPing({ mode: "watch", targets: [s.host], title: s.name }) }] : []),
     "-",
     { label: "Bearbeiten…", hint: "F2", action: () => editExisting(s) },
     { label: "Duplizieren", action: () => act(api.DuplicateSession, s.id) },
