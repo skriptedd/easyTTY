@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.2 (2026-12-23)
+
+### New & Fixed
+
+- **Interactive Keyboard Trainer in Onboarding Tutorial:** Step 2 of the tutorial now lets you
+  press the core `Alt+…` shortcuts live on your keyboard with instant green checkmarks,
+  progress counter, and feedback without triggering actions behind the modal.
+- **Complete English Translations Across All Dialogs:** Expanded `i18n.js` by 460+ strings
+  covering Session/Folder/Bulk-Edit dialogs (Keepalive, Jump Host, Port Forwards, Serial,
+  Telnet, RDP), SFTP, Firmware Server, Packet Capture, Tasks, MCP, Snippets, Share, Paste,
+  Broadcast, SSH Info, and status bar states; fixed `Alt+Shift+S` snippet anchor in English mode.
+
 ## 0.4.1 (2026-12-23)
 
 ### Fixed

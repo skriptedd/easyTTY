@@ -667,7 +667,7 @@ function toggleSidebar() { setSidebar(!$("sidebar").classList.contains("hidden")
 
 /** Runs a keymap action (see keys.js). Returns false if it did not apply. */
 /** Snippet menu below anchor (the tab bar button), or in the middle of the active tab. */
-function openSnippets(anchor = document.querySelector("#tabtools button[title^='Befehls-Schnipsel']")) {
+function openSnippets(anchor = document.querySelector("#tabtools button[data-tool='snippets']")) {
   const tab = tabs.current();
   const r = anchor?.getBoundingClientRect() || tab?.view?.getBoundingClientRect() || { left: 200, bottom: 120 };
   snippetMenu(r.left, r.bottom + 4, settings.snippets, {

@@ -3,6 +3,7 @@
 // typed into the active terminal (without Enter – you check and confirm).
 import { attention } from "./attention.js";
 import { api, clipboard, errMsg, events } from "./api.js";
+import { tr } from "./i18n.js";
 import { fmtSize, h, icon, modal, store, toast } from "./ui.js";
 import { fwProgress } from "./fwprogress.js";
 
@@ -88,7 +89,7 @@ export async function openFirmware(tabs) {
   api.FirewallStatus().then((r) => {
     fwEl.textContent = (r.level === "ok" ? "✓ " : r.level === "warn" ? "⚠ " : "") + r.message;
     fwEl.className = "full hint fw-fw " + r.level;
-  }).catch(() => { fwEl.textContent = "Firewall nicht prüfbar."; });
+  }).catch(() => { fwEl.textContent = tr("Firewall nicht prüfbar."); });
   const startBtn = h("button", { class: "btn primary" });
   const configEls = [dir, ipSel, tftp.on, tftp.port, http.on, http.port, ssh.on, ssh.port, uploads];
 

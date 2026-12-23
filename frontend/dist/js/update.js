@@ -1,6 +1,7 @@
 // Updates: a quiet note in the status bar when a newer version exists, and
 // the dialog that downloads and installs it.
 import { api, errMsg, events, openURL } from "./api.js";
+import { tr } from "./i18n.js";
 import { h, modal, toast } from "./ui.js";
 
 /**
@@ -26,10 +27,10 @@ export function showUpdate(info, openCount = 0) {
       state.textContent = `Lade Version ${info.version}…`;
       try {
         await api.InstallUpdate(info.version);
-        state.textContent = "Geprüft und installiert. easyTTY startet neu…";
+        state.textContent = tr("Geprüft und installiert. easyTTY startet neu…");
       } catch (e) {
         bar.classList.remove("on");
-        state.textContent = "Nichts wurde geändert.";
+        state.textContent = tr("Nichts wurde geändert.");
         install.disabled = later.disabled = false;
         // A newer release came out since the offer: offer that one instead.
         const now = await api.CheckUpdate().catch(() => null);

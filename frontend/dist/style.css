@@ -1055,7 +1055,20 @@ body.grid-resizing-row, body.grid-resizing-row * { cursor: row-resize !important
 .tut-card b { font-size: 12.5px; }
 .tut-card p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
 .tut-krow { display: flex; align-items: center; gap: 10px; font-size: 12px; }
-.tut-keys { min-width: 96px; flex: none; display: inline-flex; align-items: center; gap: 3px; }
+.tut-keys { min-width: 104px; flex: none; display: inline-flex; align-items: center; gap: 4px; }
+.tut-drill-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+.tut-prog { padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-2); font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.tut-prog.done { border-color: var(--ok); color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); font-weight: 600; }
+.tut-drills { display: flex; flex-direction: column; gap: 6px; }
+.tut-drill { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg-2); color: var(--text); text-align: left; cursor: pointer; font-size: 12.5px; transition: border-color .15s, background .15s; }
+.tut-drill:hover { background: var(--bg-3); border-color: var(--accent); }
+.tut-drill.done { border-color: color-mix(in srgb, var(--ok) 65%, var(--line)); background: color-mix(in srgb, var(--ok) 10%, var(--bg-2)); }
+.tut-chk { width: 16px; text-align: center; font-weight: 700; color: var(--muted); flex: none; }
+.tut-drill.done .tut-chk { color: var(--ok); }
+.tut-desc { flex: 1; color: var(--muted); }
+.tut-drill.done .tut-desc { color: var(--text); }
+.tut-feedback { padding: 7px 10px; border-radius: 6px; border: 1px dashed var(--line); font-size: 12px; color: var(--muted); }
+.tut-feedback.on { border-style: solid; border-color: var(--ok); color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, transparent); }
 .tut-demo-chk { padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg-2); }
 .tree-demo-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 4px 8px 2px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg-2); font-size: 11.5px; color: var(--muted); }
 

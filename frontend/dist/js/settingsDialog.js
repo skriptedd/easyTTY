@@ -1,6 +1,6 @@
 // First-run logging setup and global settings dialog (with category sidebar).
 import { api, errMsg } from "./api.js";
-import { applyDomI18n, isEn, setLang } from "./i18n.js";
+import { applyDomI18n, isEn, setLang, tr } from "./i18n.js";
 import { createExampleTree } from "./tutorial.js";
 import { h, modal, toast } from "./ui.js";
 import { fontPicker } from "./fonts.js";
@@ -44,6 +44,29 @@ export async function firstRunSetup(current, onDemoCreated) {
   const log = logFields(current);
   let makeDemo = !current.firstRunDone;
   let step = 0;
+  const tried = new Set();
+  let lastHit = "";
+
+  const DRILLS = [
+    { id: "e", keys: ["Alt", "E"], match: (e) => e.altKey && !e.ctrlKey && e.key.toLowerCase() === "e",
+      de: "In den Session-Baum springen (↑/↓ wählen, Enter verbindet, Esc zurück)",
+      en: "Focus session tree (↑/↓ to pick, Enter connects, Esc returns)" },
+    { id: "t", keys: ["Alt", "T"], match: (e) => e.altKey && !e.ctrlKey && e.key.toLowerCase() === "t",
+      de: "Quick Connect öffnen (user@host:port)",
+      en: "Open Quick Connect (user@host:port)" },
+    { id: "nav", keys: ["Alt", "← / →"], match: (e) => e.altKey && !e.ctrlKey && (e.key === "ArrowLeft" || e.key === "ArrowRight"),
+      de: "Zwischen Tabs oder Split-Fenstern wechseln",
+      en: "Switch between tabs or split panes" },
+    { id: "g", keys: ["Alt", "G"], match: (e) => e.altKey && !e.ctrlKey && e.key.toLowerCase() === "g",
+      de: "Aktives Split-Fenster groß zoomen / wieder teilen",
+      en: "Maximize / restore active split pane" },
+    { id: "p", keys: ["Alt", "P"], match: (e) => e.altKey && !e.ctrlKey && e.key.toLowerCase() === "p",
+      de: "Ping & Scan öffnen (Netz-/Port-Scan & Dauerping)",
+      en: "Open Ping & Scan (Net & Port Scan / Continuous Ping)" },
+    { id: "k", keys: ["Alt", "K"], match: (e) => e.altKey && !e.ctrlKey && e.key.toLowerCase() === "k",
+      de: "Alle Tastenkürzel jederzeit anzeigen",
+      en: "Show all keyboard shortcuts anytime" },
+  ];
 
   const choice = await modal((close) => {
     const content = h("div", { class: "tut-body" });
@@ -53,10 +76,6 @@ export async function firstRunSetup(current, onDemoCreated) {
       if (step < 2) { step++; draw(); }
       else close({ ...log.collect(), language: langPref, makeDemo });
     } });
-
-    const krow = (keys, text) => h("div", { class: "tut-krow" },
-      h("span", { class: "tut-keys" }, keys.flatMap((k, i) => (i ? ["+", h("kbd", {}, k)] : [h("kbd", {}, k)]))),
-      h("span", {}, text));
 
     const draw = () => {
       const en = isEn();
@@ -89,29 +108,38 @@ export async function firstRunSetup(current, onDemoCreated) {
             ? "Passwords are never written to logs because devices do not echo them. You can change all settings anytime."
             : "Passwörter landen nicht im Log, da sie das Gerät nicht zurückschickt. Ändern kannst du das jederzeit in den Einstellungen."));
       } else if (step === 1) {
+        const allDone = tried.size === DRILLS.length;
+        const hitDrill = (d) => {
+          tried.add(d.id);
+          lastHit = `✓ ${d.keys.join("+")} → ${en ? d.en : d.de}`;
+          draw();
+        };
         content.replaceChildren(
-          h("p", {}, en
-            ? "You can drive easyTTY completely from the keyboard — without reaching for the mouse:"
-            : "Du kannst easyTTY komplett ohne Maus bedienen – alle wichtigen Aktionen liegen griffbereit auf Alt+Taste:"),
-          h("div", { class: "tut-grid" },
-            h("div", { class: "tut-card" },
-              h("b", {}, en ? "Connect & Navigate" : "Verbinden & Navigieren"),
-              krow(["Alt", "E"], en ? "Focus session tree (↑/↓, Enter to connect, Esc back)" : "In den Session-Baum (↑/↓ wählen, Enter verbindet, Esc zurück)"),
-              krow(["Alt", "T"], en ? "Quick Connect (user@host:port)" : "Quick Connect (user@host:port)"),
-              krow(["Alt", "N"], en ? "Create new session" : "Neue Session anlegen")),
-            h("div", { class: "tut-card" },
-              h("b", {}, en ? "Tabs, Splits & Terminal" : "Tabs, Splits & Terminal"),
-              krow(["Alt", "←/→"], en ? "Switch tab or split pane" : "Tab oder Split-Fenster wechseln"),
-              krow(["Alt", "1…9"], en ? "Jump directly to tab 1–9" : "Direkt zu Tab 1–9 springen"),
-              krow(["Alt", "G"], en ? "Maximize / restore active split pane" : "Aktives Split-Fenster groß (Zoom)"),
-              krow(["Alt", "W"], en ? "Close current tab" : "Aktuellen Tab schließen")),
-            h("div", { class: "tut-card full" },
-              h("b", {}, en ? "Tools & Clipboard" : "Werkzeuge & Zwischenablage"),
-              krow(["Alt", "P"], en ? "Ping & Scan (subnet scan & Continuous Ping)" : "Ping & Scan (Netz-/Port-Scan & Dauerping)"),
-              krow(["Alt", "B"], en ? "Open SFTP file browser for active SSH tab" : "SFTP-Browser für den aktiven SSH-Tab"),
-              krow(["Alt", "F"], en ? "Search inside terminal output" : "Im Terminal suchen"),
-              krow(["Ctrl", "C / V"], en ? "Copy selection (else ^C) · Safe multi-line paste" : "Markierung kopieren (sonst ^C) · Sicheres Einfügen"),
-              krow(["Alt", "K"], en ? "Show all keyboard shortcuts anytime" : "Alle Tastenkürzel jederzeit anzeigen"))));
+          h("div", { class: "tut-drill-head" },
+            h("span", {}, en
+              ? "Try pressing these shortcuts right now on your keyboard (optional):"
+              : "Drück die Tastenkürzel direkt jetzt auf deiner Tastatur zum Ausprobieren (optional):"),
+            h("span", { class: "tut-prog" + (allDone ? " done" : "") },
+              allDone
+                ? (en ? `✓ ${DRILLS.length} / ${DRILLS.length} — Ready!` : `✓ ${DRILLS.length} / ${DRILLS.length} – sitzt!`)
+                : (en ? `${tried.size} / ${DRILLS.length} tried` : `${tried.size} / ${DRILLS.length} ausprobiert`))),
+          h("div", { class: "tut-drills" }, DRILLS.map((d) => {
+            const done = tried.has(d.id);
+            return h("button", {
+              type: "button",
+              class: "tut-drill" + (done ? " done" : ""),
+              title: en ? "Press shortcut or click to test" : "Tastenkürzel drücken oder klicken",
+              onclick: () => hitDrill(d),
+            },
+            h("span", { class: "tut-chk" }, done ? "✓" : "○"),
+            h("span", { class: "tut-keys" }, d.keys.flatMap((k, i) => (i ? ["+", h("kbd", {}, k)] : [h("kbd", {}, k)]))),
+            h("span", { class: "tut-desc" }, en ? d.en : d.de));
+          })),
+          h("div", { class: "tut-feedback" + (lastHit ? " on" : "") },
+            lastHit || (en ? "Waiting for your first Alt+key shortcut…" : "Warte auf dein erstes Alt+Taste-Kürzel…")),
+          h("p", { class: "hint" }, en
+            ? "Also handy: Alt+B (SFTP browser), Alt+F (find in terminal), Alt+W (close tab), Alt+1…9 (jump to tab), Ctrl+C / Ctrl+V (copy selection / safe paste)."
+            : "Ebenfalls praktisch: Alt+B (SFTP-Browser), Alt+F (im Terminal suchen), Alt+W (Tab schließen), Alt+1…9 (Tab direkt), Strg+C / Strg+V (Kopieren / sicheres Einfügen)."));
       } else {
         const demoChk = h("input", { type: "checkbox", checked: makeDemo });
         demoChk.addEventListener("change", () => { makeDemo = demoChk.checked; });
@@ -144,6 +172,18 @@ export async function firstRunSetup(current, onDemoCreated) {
       body: h("div", { class: "tut" }, dots, content),
       foot: [backBtn, nextBtn],
       onKey: (e) => {
+        if (step === 1 && e.altKey && !e.ctrlKey) {
+          const hit = DRILLS.find((d) => d.match(e));
+          if (hit) {
+            e.preventDefault();
+            e.stopPropagation();
+            tried.add(hit.id);
+            const en = isEn();
+            lastHit = `✓ ${hit.keys.join("+")} → ${en ? hit.en : hit.de}`;
+            draw();
+            return;
+          }
+        }
         if (e.key === "Enter" && !/INPUT|SELECT|TEXTAREA/.test(e.target?.tagName)) {
           e.preventDefault();
           nextBtn.click();
@@ -195,7 +235,7 @@ export async function editSettings(current, onImport, onRenamed, share = {}) {
     onclick: () => { nameCase.value = c; nameSpaces.value = sp; showPreview(); },
   }, label)));
   const showPreview = () => {
-    namePreview.textContent = `Beispiel: „test switch“ → „${formatName("test switch", nameCase.value, nameSpaces.value)}“ · „core sw rz nord“ → „${formatName("core sw rz nord", nameCase.value, nameSpaces.value)}“`;
+    namePreview.textContent = tr(`Beispiel: „test switch“ → „${formatName("test switch", nameCase.value, nameSpaces.value)}“ · „core sw rz nord“ → „${formatName("core sw rz nord", nameCase.value, nameSpaces.value)}“`);
     for (const b of namePresets.children) {
       const [, c, sp] = NAME_PRESETS.find(([l]) => l === b.textContent);
       b.classList.toggle("on", c === nameCase.value && sp === nameSpaces.value);

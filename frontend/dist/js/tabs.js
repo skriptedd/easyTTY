@@ -1,5 +1,6 @@
 // The tab bar and the workspace: opens, arranges, switches and closes tabs.
 import { events } from "./api.js";
+import { isEn, tr } from "./i18n.js";
 import { contextMenu, h, icon, overlayOpen, setDragActive, toast } from "./ui.js";
 import { barEntries, blockTab, syncBlocks } from "./tabBlocks.js";
 import { defaultSizes, gridGutters, gridStyle, gutterRect, normalizeSizes, resizeTrackPair, TEMPLATES, templateFor } from "./layouts.js";
@@ -704,7 +705,7 @@ export class TabManager {
     if (!t || t.protocol === "rdp") { this.toolsEl.replaceChildren(); return; }
     const ssh = t.protocol === "ssh";
     const btn = (ico, label, title, onclick, opts = {}) => h("button", {
-      class: "btn ghost" + (opts.on ? " on" : ""), title, onclick, disabled: opts.disabled,
+      class: "btn ghost" + (opts.on ? " on" : ""), title, onclick, disabled: opts.disabled, "data-tool": opts.tool,
     }, ico, label);
     const local = t.protocol === "local"; // a shell on this PC: no remote side
     this.toolsEl.replaceChildren(
@@ -716,7 +717,7 @@ export class TabManager {
       t.protocol === "serial" || t.protocol === "telnet"
         ? btn(icon("break"), "Break", "Break senden, z. B. für ROMMON (Alt+R)", () => t.sendBreak(), { disabled: t.state !== "connected" })
         : "",
-      btn(icon("snippets"), "Schnipsel", "Befehls-Schnipsel in diesen Tab tippen (Alt+Shift+S)", (e) => this.onSnippets?.(e.currentTarget)),
+      btn(icon("snippets"), "Schnipsel", "Befehls-Schnipsel in diesen Tab tippen (Alt+Shift+S)", (e) => this.onSnippets?.(e.currentTarget), { tool: "snippets" }),
       btn(icon("search"), "Suchen", "Im Terminal suchen (Alt+F)", () => t.openSearch()),
       btn(icon("log"), "Log", t.logPath ? `Logs & Dateien (Alt+L), dieses Log ist markiert\n${t.logPath}` : "Logs & Dateien (Alt+L)\nDiese Sitzung wird nicht protokolliert",
         () => t.revealLog()),
@@ -727,8 +728,10 @@ export class TabManager {
     const left = document.getElementById("status-left");
     const right = document.getElementById("status-right");
     const t = this.current();
-    if (!t) { left.textContent = "Bereit"; right.textContent = `${this.tabs.length} Tabs`; return; }
-    const states = { connected: "verbunden", connecting: "verbinde…", queued: "wartet auf vorige Anmeldung", closed: "getrennt", error: "Fehler", new: "" };
+    if (!t) { left.textContent = tr("Bereit"); right.textContent = `${this.tabs.length} Tabs`; return; }
+    const states = isEn()
+      ? { connected: "connected", connecting: "connecting…", queued: "waiting for previous login", closed: "disconnected", error: "Error", new: "" }
+      : { connected: "verbunden", connecting: "verbinde…", queued: "wartet auf vorige Anmeldung", closed: "getrennt", error: "Fehler", new: "" };
     const logging = t.logPath && t.state === "connected";
     left.replaceChildren(
       logging ? h("span", { class: "rec", title: `Wird protokolliert: ${t.logPath}\n(Klick: in Logs & Dateien zeigen)`, onclick: () => t.revealLog() }, "● LOG") : "",
