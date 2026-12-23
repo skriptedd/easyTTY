@@ -55,7 +55,7 @@ export async function firstRunSetup(current, onDemoCreated) {
     } });
 
     const krow = (keys, text) => h("div", { class: "tut-krow" },
-      h("span", { class: "tut-keys" }, keys.map((k, i) => [i ? "+" : null, h("kbd", {}, k)])),
+      h("span", { class: "tut-keys" }, keys.flatMap((k, i) => (i ? ["+", h("kbd", {}, k)] : [h("kbd", {}, k)]))),
       h("span", {}, text));
 
     const draw = () => {

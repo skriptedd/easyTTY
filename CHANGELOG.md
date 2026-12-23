@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1 (2026-12-23)
+
+### Fixed
+
+- **Onboarding Tutorial:** Fixed nested key arrays in the Keyboard-First step rendering as
+  `,[object HTMLElement]` instead of `<kbd>` key badges (`settingsDialog.js` & `ui.js`).
+
 ## 0.4.0 (2026-12-23)
 
 ### New & UI

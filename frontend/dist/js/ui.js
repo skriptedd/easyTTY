@@ -15,7 +15,7 @@ export function h(tag, attrs = {}, ...children) {
     else if (k === "checked") el.checked = !!v;
     else el.setAttribute(k, v === true ? "" : (!noI18n && TR_ATTRS.has(k) && typeof v === "string" ? tr(v) : v));
   }
-  for (const c of children.flat()) {
+  for (const c of children.flat(Infinity)) {
     if (c === null || c === undefined || c === false) continue;
     el.append(c instanceof Node ? c : document.createTextNode(!noI18n && typeof c === "string" ? tr(c) : String(c)));
   }
