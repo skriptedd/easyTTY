@@ -112,11 +112,18 @@ func SplitCommands(text string) []string {
 
 // stream collects what the device sends.
 type stream struct {
-	mu   sync.Mutex
-	buf  []byte
-	last time.Time
-	err  error
-	sig  chan struct{}
+	mu         sync.Mutex
+	buf        []byte
+	last       time.Time
+	err        error
+	sig        chan struct{}
+	transcript io.Writer
+}
+
+func (s *stream) stopTranscript() {
+	s.mu.Lock()
+	s.transcript = nil
+	s.mu.Unlock()
 }
 
 // capOutput keeps the end of an oversized output: the prompt that ends the
@@ -131,15 +138,15 @@ func capOutput(b []byte) []byte {
 }
 
 func newStream(r io.Reader, transcript io.Writer) *stream {
-	s := &stream{sig: make(chan struct{}, 1), last: time.Now()}
+	s := &stream{sig: make(chan struct{}, 1), last: time.Now(), transcript: transcript}
 	go func() {
 		p := make([]byte, 32*1024)
 		for {
 			n, err := r.Read(p)
 			s.mu.Lock()
 			if n > 0 {
-				if transcript != nil {
-					_, _ = transcript.Write(p[:n])
+				if s.transcript != nil {
+					_, _ = s.transcript.Write(p[:n])
 				}
 				s.buf = capOutput(append(s.buf, p[:n]...))
 				s.last = time.Now()
@@ -358,6 +365,7 @@ func RunCommands(ctx context.Context, rw io.ReadWriter, commands []string, opts 
 		return res
 	}
 	r := &runner{w: rw, s: newStream(rw, opts.Transcript), opts: opts}
+	defer r.s.stopTranscript()
 	if _, err := io.WriteString(rw, "\r"); err != nil {
 		res.Error = err.Error()
 		return res

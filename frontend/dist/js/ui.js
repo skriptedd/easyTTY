@@ -1,7 +1,11 @@
 // Generic UI helpers: element builder, modals, context menus, toasts.
+import { tr } from "./i18n.js";
+
+const TR_ATTRS = new Set(["title", "placeholder", "aria-label"]);
 
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
+  const noI18n = !!attrs["data-no-i18n"];
   for (const [k, v] of Object.entries(attrs)) {
     if (v === undefined || v === null || v === false) continue;
     if (k === "class") el.className = v;
@@ -9,11 +13,11 @@ export function h(tag, attrs = {}, ...children) {
     else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
     else if (k === "value") el.value = v;
     else if (k === "checked") el.checked = !!v;
-    else el.setAttribute(k, v === true ? "" : v);
+    else el.setAttribute(k, v === true ? "" : (!noI18n && TR_ATTRS.has(k) && typeof v === "string" ? tr(v) : v));
   }
   for (const c of children.flat()) {
     if (c === null || c === undefined || c === false) continue;
-    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    el.append(c instanceof Node ? c : document.createTextNode(!noI18n && typeof c === "string" ? tr(c) : String(c)));
   }
   return el;
 }

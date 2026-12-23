@@ -178,7 +178,8 @@ func noBodyStatus(start string) bool {
 }
 
 func dechunk(b []byte) (body []byte, used int) {
-	r := bufio.NewReader(bytes.NewReader(b))
+	br := bytes.NewReader(b)
+	r := bufio.NewReader(br)
 	var out bytes.Buffer
 	for out.Len() < maxUnpackBody {
 		line, err := r.ReadString('\n')
@@ -198,7 +199,7 @@ func dechunk(b []byte) (body []byte, used int) {
 		}
 		r.Discard(2) // CRLF after the chunk
 	}
-	return out.Bytes(), len(b) - r.Buffered()
+	return out.Bytes(), len(b) - br.Len() - r.Buffered()
 }
 
 func skipTrailers(r *bufio.Reader) {

@@ -1,4 +1,5 @@
 // Thin wrapper around the Wails bindings (window.go.main.App) and runtime.
+import { tr } from "./i18n.js";
 
 const backend = () => window.go.main.App;
 const rt = () => window.runtime;
@@ -26,7 +27,7 @@ export function b64ToBytes(s) {
 }
 
 export function errMsg(e) {
-  if (!e) return "Unbekannter Fehler";
-  if (typeof e === "string") return e;
-  return e.message || String(e);
+  if (!e) return tr("Unbekannter Fehler");
+  if (typeof e === "string") return tr(e);
+  return tr(e.message || String(e));
 }

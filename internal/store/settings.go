@@ -15,6 +15,7 @@ type Settings struct {
 	FontFamily      string `json:"fontFamily"`
 	FontSize        int    `json:"fontSize"`
 	Theme           string `json:"theme"`
+	Language        string `json:"language,omitempty"` // "" = auto (system), "de", "en"
 	Scrollback      int    `json:"scrollback"`
 	CopyOnSelect    bool   `json:"copyOnSelect"`
 	RightClickPaste bool   `json:"rightClickPaste"`

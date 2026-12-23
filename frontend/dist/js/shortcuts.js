@@ -15,7 +15,7 @@ export const SHORTCUTS = [
     [["Alt", "Shift", "N"], "Neuer Ordner (im SFTP dort, sonst im Session-Baum)"],
     [["Alt", "Shift", "T"], "PowerShell auf diesem PC (Rechtsklick auf den Knopf oben: PowerShell 7, cmd)"],
     [["Alt", "A"], "Aufgaben und Zeitpläne (Befehle auf Geräten ausführen)"],
-    [["Alt", "P"], "Ping-Scan: viele Adressen auf einmal anpingen, auch immer wieder"],
+    [["Alt", "P"], "Ping & Scan: Netz- & Port-Scan oder Dauerping"],
     [["Alt", "Shift", "M"], "Subnetz-Rechner: Netz, Broadcast, Hosts, Maske, Wildcard, Aufteilen"],
     [["Alt", "Shift", "F"], "Firmware-Server (Images per TFTP/HTTP/SCP an Switche)"],
     [["Alt", "Shift", "C"], "Mitschnitt auswerten (pcap/pcapng öffnen, Port-Check, TLS)"],

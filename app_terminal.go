@@ -95,6 +95,7 @@ func (a *App) startDial(tabID string, s store.Session, cols, rows int) {
 		prev.cancel()
 	}
 	a.dials[tabID] = d
+	delete(a.statusKind, tabID)
 	// Marked before the shell exists, so no MCP call ever sees it unmarked.
 	if s.Protocol == store.ProtocolLocal {
 		a.localTabs[tabID] = true

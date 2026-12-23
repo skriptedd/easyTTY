@@ -67,16 +67,21 @@ var plainUploadExt = map[string]bool{
 }
 
 // freeUploadPath returns dir/name, or "name (1).ext" … if that exists.
-func freeUploadPath(dir, name string) string {
+func freeUploadPath(dir, name string) (string, error) {
 	ext := filepath.Ext(name)
 	stem := strings.TrimSuffix(name, ext)
 	p := filepath.Join(dir, name)
-	for i := 1; ; i++ {
-		if _, err := os.Lstat(p); errors.Is(err, os.ErrNotExist) {
-			return p
+	for i := 1; i <= 10000; i++ {
+		_, err := os.Lstat(p)
+		if errors.Is(err, os.ErrNotExist) {
+			return p, nil
+		}
+		if err != nil {
+			return "", err
 		}
 		p = filepath.Join(dir, fmt.Sprintf("%s (%d)%s", stem, i, ext))
 	}
+	return "", fmt.Errorf("zu viele Dateien mit dem Namen %s", name)
 }
 
 // fromNetascii undoes TFTP's netascii line endings (CR LF → LF, CR NUL → CR).
@@ -118,10 +123,12 @@ func (s *tftpServer) receive(name, mode string, opts map[string]string, peer *ne
 		s.replyError(peer, 0, "easyTTY: Server ausgelastet, gleich nochmal versuchen")
 		return
 	}
-	defer s.release(peer)
-	c, err := net.ListenUDP("udp4", &net.UDPAddr{IP: s.ip})
-	if err != nil {
-		ev.State, ev.Detail = "fehler", "kein UDP-Port frei: "+err.Error()
+	var c *net.UDPConn
+	defer func() { s.release(peer, c) }()
+	var listenErr error
+	c, listenErr = net.ListenUDP("udp4", &net.UDPAddr{IP: s.ip})
+	if listenErr != nil {
+		ev.State, ev.Detail = "fehler", "kein UDP-Port frei: "+listenErr.Error()
 		s.log(ev)
 		return
 	}
@@ -169,7 +176,10 @@ func (s *tftpServer) receive(name, mode string, opts map[string]string, peer *ne
 func (s *tftpServer) place(tmp, name string) (string, error) {
 	s.uploadMu.Lock()
 	defer s.uploadMu.Unlock()
-	final := freeUploadPath(s.uploadDir, name)
+	final, err := freeUploadPath(s.uploadDir, name)
+	if err != nil {
+		return "", err
+	}
 	if err := os.Rename(tmp, final); err != nil {
 		return final, err
 	}

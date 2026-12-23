@@ -1,12 +1,12 @@
-# Mitmachen
+# Contributing
 
-Fehlerberichte und Ideen sind willkommen, am besten als Issue.
-Bei Sicherheitslücken bitte [SECURITY.md](SECURITY.md) beachten.
+Bug reports and feature ideas are welcome via GitHub Issues.
+For security vulnerabilities, please follow [SECURITY.md](SECURITY.md).
 
-## Einrichten
+## Development Setup
 
-Du brauchst Windows, Go 1.27.4 oder neuer und Git. Node ist nicht nötig. Details stehen
-in [docs/INSTALL.md](docs/INSTALL.md).
+You need Windows, Go 1.27.5 or newer, and Git. No Node.js build step is required (the
+frontend uses native ES modules). See [docs/INSTALL.md](docs/INSTALL.md) for details.
 
 ```powershell
 go test ./...
@@ -15,43 +15,40 @@ go build -tags dev -o build\bin\easyTTY-dev.exe .
 .\build\bin\easyTTY-dev.exe -devserver localhost:34115 -assetdir frontend\dist
 ```
 
-`devsshd` ist ein SSH-Testserver auf `127.0.0.1:2222` mit Benutzer und Passwort `test`.
+`devsshd` starts a local SSH test server on `127.0.0.1:2222` with username and password `test`.
 
-## Regeln für Änderungen
+## Guidelines
 
-- Vor dem Commit müssen laufen: `gofmt -l .`, `go vet ./...`, `go test ./...`.
-- Neue Funktionen und Fehlerbehebungen bekommen einen Test.
-- Der Aufbau folgt [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): Fachlogik gehört in
-  einen Service unter `internal/`, nicht in `App`.
-- Neue Backend-Methoden, Ereignisse und MCP-Werkzeuge gehören in
-  [docs/API.md](docs/API.md), ein Test prüft das.
-- Oberflächentexte sind deutsch, Code und Kommentare englisch.
-- Icons über `icon()` aus `ui.js`, nie als Textzeichen. Weniger ist mehr.
-- Texte nur per `textContent` ins DOM, nie als HTML.
-- Commit-Nachrichten: `feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`.
+- Run before committing: `gofmt -l .`, `go vet ./...`, `go test ./...`.
+- Add unit or regression tests for new features and bug fixes.
+- Follow [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): domain logic belongs in services
+  under `internal/`, not in `App`.
+- Document new bound backend methods, events, and MCP tools in [docs/API.md](docs/API.md)
+  (enforced by `internal/apicontract`).
+- UI supports German and English (`frontend/dist/js/i18n.js`); code and comments are English.
+- Use `icon()` from `ui.js` for UI icons — never raw unicode symbols.
+- Insert text into the DOM via `textContent` / `h()`, never raw HTML.
+- Commit prefixes: `feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`.
 
-KI-Werkzeuge sind erlaubt und erwünscht. Du bleibst für den Beitrag verantwortlich:
-Verstehe und prüfe, was du einreichst, und nenne die KI im Commit
-(`Co-Authored-By`).
+AI tools are welcome. Contributors remain responsible for understanding and verifying
+every change they submit.
 
-## Tests
+## Testing
 
-| Bereich | Wie getestet |
+| Area | How it is tested |
 |---|---|
-| Services unter `internal/` | Unit- und Integrationstests, SSH gegen `internal/sshtest` |
-| Schnittstellen | `internal/apicontract` gleicht Oberfläche, Backend und Doku ab |
-| Wurzelpaket | Nur unter Windows |
-| RDP | Unit-Tests, echtes Steuerelement mit `EASYTTY_RDP_SMOKE=1` |
-| Oberfläche | Noch ohne automatische Tests, von Hand mit `devsshd` prüfen |
+| Services under `internal/` | Unit and integration tests, SSH against `internal/sshtest` |
+| API contract | `internal/apicontract` checks frontend, backend, and `docs/API.md` |
+| Root package | Windows-only tests |
+| RDP | Unit tests; real ActiveX control smoke test with `EASYTTY_RDP_SMOKE=1` |
+| Frontend logic | `node --test frontend/tests/*.test.mjs` in CI |
 
-## Release
+## Releases
 
-Tag pushen, CI baut Exe und Portable-Zip und legt das Release an:
-
-```bash
-git tag v1.0.0
-```
+Push a version tag and GitHub Actions builds the Windows executable, portable ZIP,
+signed `SHA256SUMS.txt`, and GitHub Release:
 
 ```bash
-git push origin v1.0.0
+git tag v0.4.0
+git push origin v0.4.0
 ```

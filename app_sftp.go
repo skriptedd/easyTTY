@@ -65,6 +65,13 @@ func (a *App) sftpFor(tabID string) (*sftp.Client, error) {
 	if err != nil {
 		return nil, err
 	}
+	if cur, err := a.terms.Conn(tabID); err != nil || cur != tc {
+		c.Close()
+		if err != nil {
+			return nil, err
+		}
+		return nil, errors.New("Verbindung wurde inzwischen neu aufgebaut")
+	}
 	a.mu.Lock()
 	if existing := a.sftp[tabID]; existing != nil { // lost a race
 		a.mu.Unlock()

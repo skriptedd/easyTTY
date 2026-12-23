@@ -428,6 +428,18 @@ func TestParseKeys(t *testing.T) {
 	}
 }
 
+func TestDechunkUsedPastBufioSize(t *testing.T) {
+	chunk := "5\r\nhello\r\n0\r\n\r\n"
+	rest := strings.Repeat("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n", 150) // > 4096 bytes
+	body, used := dechunk([]byte(chunk + rest))
+	if string(body) != "hello" {
+		t.Fatalf("body = %q, want hello", body)
+	}
+	if used != len(chunk) {
+		t.Fatalf("used = %d, want %d (len(b)=%d)", used, len(chunk), len(chunk)+len(rest))
+	}
+}
+
 func writeFile(t *testing.T, name string, b []byte) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), name)

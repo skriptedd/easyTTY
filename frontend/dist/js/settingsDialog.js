@@ -1,5 +1,7 @@
 // First-run logging setup and global settings dialog (with category sidebar).
 import { api, errMsg } from "./api.js";
+import { applyDomI18n, isEn, setLang } from "./i18n.js";
+import { createExampleTree } from "./tutorial.js";
 import { h, modal, toast } from "./ui.js";
 import { fontPicker } from "./fonts.js";
 import { manageIdentities } from "./identities.js";
@@ -34,29 +36,135 @@ function logFields(s) {
   };
 }
 
-/** First start: set up automatic session logging. Always resolves with saved settings. */
-export async function firstRunSetup(current) {
+const LANGS = [["", "Automatisch (System)"], ["de", "Deutsch"], ["en", "English"]];
+
+/** First start (or re-opened from Settings): 3-step tutorial (Language/Log, Keyboard, Structure+Demo). */
+export async function firstRunSetup(current, onDemoCreated) {
+  let langPref = current.language || "";
   const log = logFields(current);
-  const choice = await modal((close) => ({
-    head: "Willkommen bei easyTTY",
-    sticky: true,
-    body: h("div", { class: "grid" },
-      h("p", { class: "full" },
-        "easyTTY protokolliert jede Sitzung automatisch in eine Textdatei – mit Datum und Uhrzeit vor jeder Zeile. ",
-        "So kannst du später nachschlagen, was du wann auf welchem Gerät gemacht hast."),
-      log.elements,
-      h("p", { class: "full hint" },
-        "Passwörter landen nicht im Log, da sie das Gerät nicht zurückschickt. Ändern kannst du das jederzeit in den Einstellungen."),
-    ),
-    foot: [h("button", { class: "btn primary", onclick: () => close(log.collect()) }, "Los geht's")],
-    onKey: (e) => { if (e.key === "Enter") { e.preventDefault(); close(log.collect()); } },
-  }));
+  let makeDemo = !current.firstRunDone;
+  let step = 0;
+
+  const choice = await modal((close) => {
+    const content = h("div", { class: "tut-body" });
+    const dots = h("div", { class: "tut-steps" });
+    const backBtn = h("button", { class: "btn", type: "button", onclick: () => { if (step > 0) { step--; draw(); } } });
+    const nextBtn = h("button", { class: "btn primary", type: "button", onclick: () => {
+      if (step < 2) { step++; draw(); }
+      else close({ ...log.collect(), language: langPref, makeDemo });
+    } });
+
+    const krow = (keys, text) => h("div", { class: "tut-krow" },
+      h("span", { class: "tut-keys" }, keys.map((k, i) => [i ? "+" : null, h("kbd", {}, k)])),
+      h("span", {}, text));
+
+    const draw = () => {
+      const en = isEn();
+      const labels = en
+        ? ["1. Language & Logging", "2. Keyboard-First", "3. Structure & Naming"]
+        : ["1. Sprache & Logging", "2. Nur mit Tastatur", "3. Struktur & Benamung"];
+      dots.replaceChildren(...labels.map((l, i) => h("button", {
+        type: "button", class: "chip" + (i === step ? " on" : ""), onclick: () => { step = i; draw(); },
+      }, l)));
+      backBtn.hidden = step === 0;
+      backBtn.textContent = en ? "Back" : "Zurück";
+      nextBtn.textContent = step < 2 ? (en ? "Next" : "Weiter") : (en ? "Get started" : "Los geht's");
+
+      if (step === 0) {
+        const langSel = h("select", {}, LANGS.map(([v, l]) => h("option", { value: v, selected: v === langPref }, l)));
+        langSel.addEventListener("change", () => {
+          langPref = langSel.value;
+          setLang(langPref);
+          applyDomI18n();
+          draw();
+        });
+        content.replaceChildren(
+          h("p", {}, en
+            ? "easyTTY logs every session automatically to a text file with timestamps — so you can always look up what you ran on which device."
+            : "easyTTY protokolliert jede Sitzung automatisch in eine Textdatei – mit Datum und Uhrzeit vor jeder Zeile. So kannst du später nachschlagen, was du wann auf welchem Gerät gemacht hast."),
+          h("div", { class: "grid" },
+            field(en ? "Language / Sprache" : "Sprache / Language", langSel, "full"),
+            ...log.elements),
+          h("p", { class: "hint" }, en
+            ? "Passwords are never written to logs because devices do not echo them. You can change all settings anytime."
+            : "Passwörter landen nicht im Log, da sie das Gerät nicht zurückschickt. Ändern kannst du das jederzeit in den Einstellungen."));
+      } else if (step === 1) {
+        content.replaceChildren(
+          h("p", {}, en
+            ? "You can drive easyTTY completely from the keyboard — without reaching for the mouse:"
+            : "Du kannst easyTTY komplett ohne Maus bedienen – alle wichtigen Aktionen liegen griffbereit auf Alt+Taste:"),
+          h("div", { class: "tut-grid" },
+            h("div", { class: "tut-card" },
+              h("b", {}, en ? "Connect & Navigate" : "Verbinden & Navigieren"),
+              krow(["Alt", "E"], en ? "Focus session tree (↑/↓, Enter to connect, Esc back)" : "In den Session-Baum (↑/↓ wählen, Enter verbindet, Esc zurück)"),
+              krow(["Alt", "T"], en ? "Quick Connect (user@host:port)" : "Quick Connect (user@host:port)"),
+              krow(["Alt", "N"], en ? "Create new session" : "Neue Session anlegen")),
+            h("div", { class: "tut-card" },
+              h("b", {}, en ? "Tabs, Splits & Terminal" : "Tabs, Splits & Terminal"),
+              krow(["Alt", "←/→"], en ? "Switch tab or split pane" : "Tab oder Split-Fenster wechseln"),
+              krow(["Alt", "1…9"], en ? "Jump directly to tab 1–9" : "Direkt zu Tab 1–9 springen"),
+              krow(["Alt", "G"], en ? "Maximize / restore active split pane" : "Aktives Split-Fenster groß (Zoom)"),
+              krow(["Alt", "W"], en ? "Close current tab" : "Aktuellen Tab schließen")),
+            h("div", { class: "tut-card full" },
+              h("b", {}, en ? "Tools & Clipboard" : "Werkzeuge & Zwischenablage"),
+              krow(["Alt", "P"], en ? "Ping & Scan (subnet scan & Continuous Ping)" : "Ping & Scan (Netz-/Port-Scan & Dauerping)"),
+              krow(["Alt", "B"], en ? "Open SFTP file browser for active SSH tab" : "SFTP-Browser für den aktiven SSH-Tab"),
+              krow(["Alt", "F"], en ? "Search inside terminal output" : "Im Terminal suchen"),
+              krow(["Ctrl", "C / V"], en ? "Copy selection (else ^C) · Safe multi-line paste" : "Markierung kopieren (sonst ^C) · Sicheres Einfügen"),
+              krow(["Alt", "K"], en ? "Show all keyboard shortcuts anytime" : "Alle Tastenkürzel jederzeit anzeigen"))));
+      } else {
+        const demoChk = h("input", { type: "checkbox", checked: makeDemo });
+        demoChk.addEventListener("change", () => { makeDemo = demoChk.checked; });
+        content.replaceChildren(
+          h("p", {}, en
+            ? "Keep hundreds of devices tidy with folders, tags, device icons, and automatic naming:"
+            : "So bleiben auch viele Geräte übersichtlich – mit Ordnern, Tags, Geräte-Icons und automatischer Benamung:"),
+          h("div", { class: "tut-grid" },
+            h("div", { class: "tut-card" },
+              h("b", {}, en ? "Folders & Defaults" : "Ordner & Vorgaben"),
+              h("p", {}, en
+                ? "Group devices by site or role (e.g. Data Center, Lab). Right-click a folder to set shared credentials/defaults or a saved split layout."
+                : "Gruppiere Geräte nach Standort oder Rolle (z. B. Rechenzentrum, Labor). Per Rechtsklick auf einen Ordner hinterlegst du gemeinsame Zugangsdaten oder ein Split-Layout.")),
+            h("div", { class: "tut-card" },
+              h("b", {}, en ? "Tags, Colors & Naming" : "Tags, Farben & Benamung"),
+              h("p", {}, en
+                ? "Tagging a session #prod marks its tab and pane red automatically. Tags like #core, #mgmt, or #lab let you filter in one click. Enforce consistent naming (e.g. Core-SW01) under Settings → Sessions."
+                : "Das Tag #prod markiert Tab und Kachel automatisch rot (Produktions-Warnung). Tags wie #core, #mgmt oder #lab filtern den Baum sofort. Einheitliche Schreibweisen (z. B. Core-SW01) stellst du unter Einstellungen → Sessions ein."))),
+          h("label", { class: "check tut-demo-chk" }, demoChk, en
+            ? "Create example folder with 5 test devices (removable anytime in 1 click)"
+            : "Beispiel-Ordner mit 5 Test-Geräten anlegen (jederzeit mit 1 Klick löschbar)"));
+      }
+    };
+    draw();
+
+    return {
+      head: "Willkommen bei easyTTY",
+      wide: true,
+      sticky: !current.firstRunDone,
+      body: h("div", { class: "tut" }, dots, content),
+      foot: [backBtn, nextBtn],
+      onKey: (e) => {
+        if (e.key === "Enter" && !/INPUT|SELECT|TEXTAREA/.test(e.target?.tagName)) {
+          e.preventDefault();
+          nextBtn.click();
+        }
+      },
+    };
+  });
+
+  if (!choice) return current;
+  let saved = current;
   try {
-    return await api.SaveSettings({ ...current, ...(choice || {}), firstRunDone: true });
+    const { makeDemo: wantDemo, ...prefs } = choice;
+    saved = await api.SaveSettings({ ...current, ...prefs, firstRunDone: true });
+    if (wantDemo) {
+      await createExampleTree();
+      onDemoCreated?.();
+    }
   } catch (e) {
     toast("Einstellungen speichern: " + errMsg(e), "err");
-    return current;
   }
+  return saved;
 }
 
 const NAME_CASES = [["", "Wie eingegeben"], ["lower", "alles klein (test switch)"], ["capitalize", "Erster Buchstabe groß (Test switch)"], ["title", "Jedes Wort groß (Test Switch)"], ["upper", "ALLES GROSS (TEST SWITCH)"]];
@@ -99,6 +207,8 @@ export async function editSettings(current, onImport, onRenamed, share = {}) {
   const size = h("input", { value: s.fontSize, type: "number", min: 8, max: 32 });
   const theme = h("select", {}, h("option", { value: "dark" }, "Dunkel"), h("option", { value: "light" }, "Hell"));
   theme.value = s.theme;
+  const language = h("select", {}, LANGS.map(([v, l]) => h("option", { value: v }, l)));
+  language.value = s.language || "";
   const scroll = h("input", { value: s.scrollback, type: "number", min: 0, max: 1000000 });
   const pasteDelay = h("input", { value: s.pasteLineDelay || 0, type: "number", min: 0, max: 2000 });
   const chk = (key, label) => {
@@ -118,12 +228,15 @@ export async function editSettings(current, onImport, onRenamed, share = {}) {
       ["Allgemein", h("div", { class: "grid" },
         field("Schriftart", font.el, "full"),
         field("Schriftgröße", size), field("Design", theme),
+        field("Sprache", language, "full"),
         field("Scrollback (Zeilen)", scroll, "full"),
         chk("copyOnSelect", "Markieren kopiert automatisch"),
         chk("rightClickPaste", "Rechtsklick fügt ein"),
         chk("cursorBlink", "Blinkender Cursor"),
         chk("confirmClose", "Beim Beenden mit offenen Verbindungen nachfragen"),
         chk("altShortcuts", "Kürzel mit Alt (Alt+W, Alt+B …). Aus: Alt geht ans Terminal, z. B. für Wortsprünge in bash, die Kürzel liegen dann auf Strg+Shift+Buchstabe"),
+        h("div", { class: "full share-row", style: { marginTop: "6px" } },
+          h("button", { class: "btn", type: "button", onclick: () => { close(null); firstRunSetup(s, onRenamed); } }, "Einführung / Tutorial öffnen")),
       )],
       ["Terminal & Einfügen", h("div", { class: "grid" },
         h("div", { class: "field full section" }, h("span", {}, "Einfügen (z. B. Running-Config)")),
@@ -194,7 +307,7 @@ export async function editSettings(current, onImport, onRenamed, share = {}) {
       h("button", { class: "btn primary", onclick: async () => {
         try {
           close(await api.SaveSettings({
-            ...s, ...log.collect(), ...ai.collect(), ...hl.collect(), ...groups.collect(), mcpToken: "", fontFamily: font.value() || s.fontFamily, fontSize: parseInt(size.value, 10) || s.fontSize, theme: theme.value,
+            ...s, ...log.collect(), ...ai.collect(), ...hl.collect(), ...groups.collect(), mcpToken: "", fontFamily: font.value() || s.fontFamily, fontSize: parseInt(size.value, 10) || s.fontSize, theme: theme.value, language: language.value,
             scrollback: Number.isFinite(parseInt(scroll.value, 10)) ? parseInt(scroll.value, 10) : s.scrollback, pasteLineDelay: parseInt(pasteDelay.value, 10) || 0,
             nameCase: nameCase.value, nameSpaces: nameSpaces.value,
           }));

@@ -61,6 +61,7 @@ class FilePane {
     this.entries = []; // what is shown: filtered and sorted (rows index into this)
     this.selected = new Set();
     this.anchor = -1;
+    this.cursor = -1;
     const saved = store.get(SORT_KEY + opts.kind, null);
     this.sort = COLUMNS.some((c) => c.key === saved?.key) ? { key: saved.key, desc: !!saved.desc } : { key: "name", desc: false };
     const btn = (label, title, fn) => h("button", { class: "btn ghost", title, onclick: fn }, label);
@@ -124,7 +125,7 @@ class FilePane {
       const l = await this.o.load(path);
       if (seq !== this.loadSeq) return; // a newer navigation won
       const moved = l.path !== this.cwd;
-      if (moved) { this.selected.clear(); this.anchor = -1; this.filterInput.value = ""; }
+      if (moved) { this.selected.clear(); this.anchor = -1; this.cursor = -1; this.filterInput.value = ""; }
       this.cwd = l.path;
       this.all = l.entries || [];
       this.showPath();
@@ -150,6 +151,7 @@ class FilePane {
     const shown = new Set(this.entries.map((e) => e.path));
     this.selected = new Set([...this.selected].filter((p) => shown.has(p)));
     this.anchor = keep ? this.entries.findIndex((e) => e.path === keep) : -1;
+    this.cursor = this.anchor;
     this.filterInput.parentElement.classList.toggle("on", !!match || !!this.search);
     this.render();
   }
@@ -175,6 +177,7 @@ class FilePane {
     this.search = { query, dir: this.cwd, result: null };
     this.selected.clear();
     this.anchor = -1;
+    this.cursor = -1;
     this.refresh();
     try {
       const dir = this.search.dir;
@@ -199,6 +202,7 @@ class FilePane {
     this.search = null;
     this.selected.clear();
     this.anchor = -1;
+    this.cursor = -1;
     if (redraw) this.refresh();
   }
 
@@ -273,7 +277,7 @@ class FilePane {
       // files can be dragged at once; a plain click (no drag) narrows it on mouseup.
       r.addEventListener("mousedown", (ev) => {
         const keep = this.selected.has(e.path) && !ev.shiftKey && !ev.ctrlKey;
-        if (keep) { this.pendingNarrow = i; this.anchor = i; return; }
+        if (keep) { this.pendingNarrow = i; this.anchor = i; this.cursor = i; return; }
         this.pendingNarrow = -1;
         if (ev.button === 0 || !this.selected.has(e.path)) this.clickRow(i, ev);
       });
@@ -332,6 +336,7 @@ class FilePane {
       this.selected = new Set([path]);
       this.anchor = i;
     }
+    this.cursor = i;
     this.paintSelection();
   }
 

@@ -1,6 +1,6 @@
 // The tab bar and the workspace: opens, arranges, switches and closes tabs.
 import { events } from "./api.js";
-import { contextMenu, h, icon, overlayOpen, toast } from "./ui.js";
+import { contextMenu, h, icon, overlayOpen, setDragActive, toast } from "./ui.js";
 import { barEntries, blockTab, syncBlocks } from "./tabBlocks.js";
 import { defaultSizes, gridGutters, gridStyle, gutterRect, normalizeSizes, resizeTrackPair, TEMPLATES, templateFor } from "./layouts.js";
 import { Tab, TAB_DRAG } from "./tab.js";
@@ -497,6 +497,7 @@ export class TabManager {
     el.classList.add("drag");
     const bodyCls = isCol ? "grid-resizing-col" : "grid-resizing-row";
     document.body.classList.add("grid-resizing", bodyCls);
+    setDragActive(true);
 
     let rafId = 0;
     const refitVisible = () => {
@@ -515,6 +516,7 @@ export class TabManager {
     const stop = () => {
       el.classList.remove("drag");
       document.body.classList.remove("grid-resizing", bodyCls);
+      setDragActive(false);
       removeEventListener("mousemove", move);
       removeEventListener("mouseup", stop);
       removeEventListener("blur", stop);
@@ -798,11 +800,14 @@ export class TabManager {
         const g = this.groups.get(gid);
         const anchor = g && blockTab(this, g);
         if (anchor && this.addToView(dragged, anchor)) this.activate(dragged.id);
+        else this.updateTabbar();
         return;
       }
       const targetTab = this.tabs.find((t) => t.tabEl === targetEl);
       if (targetTab && targetTab !== dragged && this.splitWith(dragged, targetTab, "right")) {
         this.activate(dragged.id);
+      } else {
+        this.updateTabbar();
       }
     });
     this.tabbarEl.addEventListener("dragend", () => {

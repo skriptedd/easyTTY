@@ -100,7 +100,11 @@ func (a *App) visibleOpener(client, key string) automation.Opener {
 		}
 		stream, err := a.terms.Tap(tabID)
 		for wait := 0; errors.Is(err, terminal.ErrTapBusy) && wait < int(serialLoginWindow/time.Second); wait++ {
-			time.Sleep(time.Second) // a console auto-login is still running
+			select {
+			case <-ctx.Done():
+				return automation.Target{}, ctx.Err()
+			case <-time.After(time.Second):
+			}
 			stream, err = a.terms.Tap(tabID)
 		}
 		if err != nil {

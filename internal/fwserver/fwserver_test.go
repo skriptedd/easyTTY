@@ -560,8 +560,8 @@ func TestTFTPOnePerPeerAndTimeoutClamp(t *testing.T) {
 	if _, _, err := tftpGet(t, port, "ios.bin"); err == nil || !strings.Contains(err.Error(), "ausgelastet") {
 		t.Errorf("third transfer from the same device: %v", err)
 	}
-	s.release(a)
-	s.release(b)
+	s.release(a, nil)
+	s.release(b, nil)
 	_, oack, err := tftpGet(t, port, "ios.bin", "timeout", "200", "tsize", "0")
 	if err != nil || oack["timeout"] != "" {
 		t.Errorf("timeout 200 sollte ignoriert werden: %v %v", err, oack)

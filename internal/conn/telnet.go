@@ -104,6 +104,9 @@ func newTelnet(c net.Conn, cols, rows int) *TelnetConn {
 
 // Read returns data from the server with all telnet commands removed.
 func (t *TelnetConn) Read(p []byte) (int, error) {
+	if len(p) == 0 {
+		return 0, nil
+	}
 	for {
 		n, err := t.readSome(p)
 		if n > 0 || err != nil {

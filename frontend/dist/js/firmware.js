@@ -12,6 +12,7 @@ const LOG_SHOWN = 60;
 
 let log = [];          // recent events (newest last)
 let onEvent = null;    // set while the dialog is open
+let opening = false;
 let onRunning = () => {};
 
 /** Call once at startup; running(bool) updates the header button, currentTab() is the active tab. */
@@ -54,9 +55,11 @@ function eventLine(e) {
 
 /** Opens the firmware server dialog. tabs: TabManager (for "insert into terminal"). */
 export async function openFirmware(tabs) {
-  if (onEvent) return;
+  if (onEvent || opening) return;
+  opening = true;
   let state;
-  try { state = await api.FirmwareState(); } catch (e) { toast(errMsg(e), "err"); return; }
+  try { state = await api.FirmwareState(); } catch (e) { opening = false; toast(errMsg(e), "err"); return; }
+  opening = false;
   log = state.events || log;
   const cfg = { ...DEFAULTS, ...store.get(CFG_KEY, {}) };
   if (!cfg.dir) cfg.dir = state.defaultDir;
@@ -89,7 +92,7 @@ export async function openFirmware(tabs) {
   const startBtn = h("button", { class: "btn primary" });
   const configEls = [dir, ipSel, tftp.on, tftp.port, http.on, http.port, ssh.on, ssh.port, uploads];
 
-  const shownIp = () => (info.running ? info.config.bindIp : ipSel.value) || state.addresses[0]?.ip || "IP-DES-PCS";
+  const shownIp = () => (info.running ? info.config.bindIp : ipSel.value) || state.addresses?.[0]?.ip || "IP-DES-PCS";
 
   const renderStatus = () => {
     configEls.forEach((el) => { el.disabled = info.running; });

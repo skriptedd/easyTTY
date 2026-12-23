@@ -115,7 +115,6 @@ func Start(parent uintptr, emit func(Event)) (*Host, error) {
 	ready := make(chan error, 1)
 	go h.thread(ready)
 	if err := <-ready; err != nil {
-		_ = windows.CloseHandle(wake)
 		return nil, err
 	}
 	return h, nil
@@ -124,7 +123,15 @@ func Start(parent uintptr, emit func(Event)) (*Host, error) {
 func (h *Host) thread(ready chan<- error) {
 	runtime.LockOSThread()
 	defer close(h.gone)
-	defer func() { _ = windows.CloseHandle(h.wake) }()
+	defer func() {
+		h.mu.Lock()
+		w := h.wake
+		h.wake = 0
+		h.mu.Unlock()
+		if w != 0 {
+			_ = windows.CloseHandle(w)
+		}
+	}()
 	// OleInitialize, not just CoInitializeEx: the control uses the OLE clipboard
 	// and drag & drop, which need it on this thread. S_FALSE = already done.
 	if hr, _, _ := procOleInitialize.Call(0); int32(hr) < 0 {
@@ -186,7 +193,7 @@ func (h *Host) do(f func() error) error {
 	case <-h.gone:
 		return errEnded
 	}
-	windows.SetEvent(h.wake)
+	h.signalWake()
 	select {
 	case err := <-done:
 		return err
@@ -196,6 +203,15 @@ func (h *Host) do(f func() error) error {
 }
 
 var errEnded = errors.New("RDP beendet")
+
+func (h *Host) signalWake() {
+	h.mu.Lock()
+	w := h.wake
+	if w != 0 {
+		_ = windows.SetEvent(w)
+	}
+	h.mu.Unlock()
+}
 
 // Open creates the view for a tab and connects.
 func (h *Host) Open(id string, o Options, r Rect) error {
@@ -391,7 +407,7 @@ func (h *Host) Shutdown() {
 		}
 		procPostQuitMessage.Call(0)
 	}:
-		_ = windows.SetEvent(h.wake)
+		h.signalWake()
 		select {
 		case <-h.gone:
 		case <-timer.C:

@@ -34,7 +34,8 @@ export function openSubnet(hooks = {}, start = "") {
     placeholder: "10.1.2.77/26 · 10.1.2.77 255.255.255.192 · 10.1.2.64 0.0.0.63",
     value: start || store.get(LAST_KEY, "") });
   const out = h("div", { class: "sn-out" });
-  const pingBtn = h("button", { class: "btn", type: "button", onclick: () => cur && ping(`${toIp(cur.network)}/${cur.prefix}`, `${toIp(cur.network)}/${cur.prefix}`) }, "Im Ping-Scan anpingen");
+  const pingBtn = h("button", { class: "btn", type: "button",
+    onclick: () => cur && ping({ spec: `${toIp(cur.network)}/${cur.prefix}`, title: `${toIp(cur.network)}/${cur.prefix}`, ip: cur.inputIp, first: toIp(cur.first), autoStart: false }) }, "In Ping & Scan öffnen");
   const splitSel = h("select", {});
   const splitOut = h("div", { class: "sn-split" });
   const splitBox = h("div", { class: "sn-split-box" },
@@ -44,7 +45,7 @@ export function openSubnet(hooks = {}, start = "") {
   let cur = null;
   let close;
 
-  const ping = (spec, title) => { close?.(); hooks.ping?.(spec, title); };
+  const ping = (preset) => { close?.(); hooks.ping?.(preset); };
 
   const renderSplit = () => {
     if (!cur || !splitSel.value) { splitOut.replaceChildren(); return; }
@@ -56,8 +57,8 @@ export function openSubnet(hooks = {}, start = "") {
         val(`${toIp(s.network)}/${s.prefix}`),
         h("span", {}, `${toIp(s.first)} – ${toIp(s.last)}`),
         h("span", { class: "muted" }, `Broadcast ${toIp(s.broadcast)}`),
-        h("button", { class: "btn small", type: "button", title: "Dieses Netz im Ping-Scan anpingen", disabled: s.total > MAX_PING,
-          onclick: () => ping(`${toIp(s.network)}/${s.prefix}`, `${toIp(s.network)}/${s.prefix}`) }, "Pingen")))));
+        h("button", { class: "btn small", type: "button", title: "Dieses Netz in Ping & Scan öffnen (vor Start anpassbar)",
+          onclick: () => ping({ spec: `${toIp(s.network)}/${s.prefix}`, title: `${toIp(s.network)}/${s.prefix}`, first: toIp(s.first), autoStart: false }) }, "Ping & Scan")))));
   };
 
   const row = (label, ...v) => [h("span", { class: "sn-label" }, label), h("div", { class: "sn-cell" }, ...v)];
@@ -115,9 +116,11 @@ export function openSubnet(hooks = {}, start = "") {
     store.set(LAST_KEY, input.value.trim());
     splitBox.hidden = false;
     const c = calc(r.ip, r.prefix);
-    cur = c;
-    pingBtn.disabled = c.total > MAX_PING;
-    pingBtn.title = pingBtn.disabled ? `Der Ping-Scan nimmt höchstens ${fmt(MAX_PING)} Adressen, teil das Netz unten auf` : "Alle Adressen dieses Netzes im Ping-Scan anpingen";
+    cur = { ...c, inputIp: toIp(r.ip) };
+    pingBtn.disabled = false;
+    pingBtn.title = c.total > MAX_PING
+      ? `Im Ping-Tool öffnen (das ganze /${c.prefix} hat mehr als ${fmt(MAX_PING)} Adressen – dort Bereich, einzelne IP oder Dauerping wählen)`
+      : "Im Ping-Tool öffnen (Netz, einzelne IP oder Dauerping wählen)";
     const net = `${toIp(c.network)}/${c.prefix}`;
     const ciscoLines = [
       ["Interface", `ip address ${toIp(c.first)} ${toIp(c.mask)}`],

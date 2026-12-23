@@ -156,7 +156,13 @@ func consoleLogin(ctx context.Context, rw *chanConn, user, pw string, wake bool)
 }
 
 func consoleLoginWithInitial(ctx context.Context, rw *chanConn, user, pw string, wake bool, initial []byte) loginResult {
-	if wake {
+	alreadyPrompted := false
+	if len(initial) > 0 {
+		t0 := automation.CleanText(initial)
+		l0 := strings.TrimRight(t0[strings.LastIndexByte(t0, '\n')+1:], " ")
+		alreadyPrompted = userPrompt.MatchString(l0) || passPrompt.MatchString(l0) || cliPrompt.MatchString(l0)
+	}
+	if wake && !alreadyPrompted {
 		if _, err := rw.Write([]byte("\r")); err != nil {
 			return loginNone
 		}

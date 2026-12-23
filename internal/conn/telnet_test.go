@@ -153,3 +153,10 @@ func TestTelnetCRLFSplitOverTwoWrites(t *testing.T) {
 		t.Errorf("sent %q, want one Enter", got)
 	}
 }
+
+func TestTelnetReadZeroLenReturnsImmediately(t *testing.T) {
+	tc, _, _ := pipeTelnet(t)
+	if n, err := tc.Read(nil); n != 0 || err != nil {
+		t.Fatalf("Read(nil) = (%d, %v), want (0, nil)", n, err)
+	}
+}

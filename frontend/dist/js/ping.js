@@ -21,6 +21,7 @@ let activeMode = "scan"; // "scan" or "watch" for the current/last run
 let eventLog = []; // {time, target, ip, name, alive} for the current/last run
 let onUpdate = null; // set while the dialog is open
 let closeOpen = null; // closes an already open ping dialog
+let opening = false;
 let onRunning = () => {};
 let hooks = { sessions: () => [], connect: () => {}, quick: () => {}, newSession: () => {} };
 
@@ -32,8 +33,9 @@ export function initPing(running, appHooks) {
   onRunning = running;
   hooks = { ...hooks, ...appHooks };
   events.on("ping:update", (u) => {
+    const sameRun = !state || u.run === state.run;
     if (state && u.run === state.run) apply(u);
-    if (u.changes?.length) {
+    if (sameRun && u.changes?.length) {
       const now = Date.now();
       for (const c of u.changes) eventLog.unshift({ time: now, ...c });
       if (eventLog.length > MAX_EVENTS) eventLog.length = MAX_EVENTS;
@@ -59,13 +61,13 @@ function announce(changes, cameUp = 0, wentDown = 0) {
   if (cameUp + wentDown > MAX_TOASTS || changes.length > MAX_TOASTS) {
     const up = cameUp || changes.filter((c) => c.alive).length;
     const down = wentDown || changes.length - up;
-    toast(`Ping-Scan: ${up} wieder erreichbar, ${down} ohne Antwort.`, "info", 8000,
+    toast(`Ping & Scan: ${up} wieder erreichbar, ${down} ohne Antwort.`, "info", 8000,
       [{ label: "Anzeigen", close: true, action: () => openPing() }]);
     return;
   }
   for (const c of changes) {
     toast(c.alive ? `${hostLabel(c)} antwortet wieder.` : `${hostLabel(c)} antwortet nicht mehr.`, c.alive ? "ok" : "err", 8000,
-      [{ label: "Ping-Scan", close: true, action: () => openPing() }]);
+      [{ label: "Ping & Scan", close: true, action: () => openPing() }]);
   }
 }
 
@@ -147,12 +149,15 @@ export function copyTable(st, sessions) {
  * - {mode: "watch", targets: [...], title} from a session -> Dauerping, starts right away.
  */
 export async function openPing(preset = null) {
+  if (opening) return;
   if (closeOpen) {
     if (!preset?.spec && !preset?.targets?.length) return;
     closeOpen(false);
   }
+  opening = true;
   let info;
-  try { info = await api.PingState(); } catch (e) { toast(errMsg(e), "err"); return; }
+  try { info = await api.PingState(); } catch (e) { opening = false; toast(errMsg(e), "err"); return; }
+  opening = false;
   state = info;
   const cfg = { ...DEFAULTS, ...store.get(CFG_KEY, {}) };
   const wcfg = { ...WATCH_DEFAULTS, ...store.get(WATCH_KEY, {}) };
@@ -200,7 +205,8 @@ export async function openPing(preset = null) {
     names: watchNames.checked,
   });
   const watchIn = h("input", { class: "ping-watch-in", spellcheck: false,
-    placeholder: "IP oder Hostname eingeben (z. B. 10.0.0.1, 8.8.8.8) – Enter zum Hinzufügen" });
+    placeholder: "IP oder Hostname eingeben (z. B. 10.0.0.1, 8.8.8.8) – Enter zum Hinzufügen",
+    value: preset?.autoStart === false ? (preset.ip || preset.first || "") : "" });
   const watchAddBtn = h("button", { class: "btn small", type: "button" }, "+ Hinzufügen");
   const watchChips = h("div", { class: "ping-watch-chips" });
   const watchInterval = h("input", { type: "number", min: 1, max: 3600,
@@ -235,7 +241,7 @@ export async function openPing(preset = null) {
     }, "Alle entfernen") : null;
     watchChips.replaceChildren(...(watchTargets.length
       ? [...watchTargets.map(chipFor), clearBtn]
-      : [h("span", { class: "hint" }, "Noch keine IPs in der Liste – oben eingeben oder im Ping-Scan per Rechtsklick hinzufügen.")]));
+      : [h("span", { class: "hint" }, "Noch keine IPs in der Liste – oben eingeben oder im Netz- & Port-Scan per Rechtsklick hinzufügen.")]));
   };
 
   const commitWatchInput = () => {
@@ -264,7 +270,7 @@ export async function openPing(preset = null) {
   });
 
   // --- Shared UI ---
-  const tabScan = h("button", { class: "chip", type: "button" }, "Ping-Scan");
+  const tabScan = h("button", { class: "chip", type: "button" }, "Netz- & Port-Scan");
   const tabWatch = h("button", { class: "chip", type: "button" }, "Dauerping");
   const startBtn = h("button", { class: "btn primary" });
   const statusEl = h("div", { class: "fw-status" });
@@ -300,10 +306,28 @@ export async function openPing(preset = null) {
   spec.addEventListener("input", () => { clearTimeout(previewTimer); previewTimer = setTimeout(showPreview, 250); });
   showPreview();
 
-  const nets = (info.networks || []).map((n) => h("button", {
-    class: "chip", type: "button", title: `${n.interface}, dieser PC: ${n.ip}`,
-    onclick: () => { spec.value = n.cidr; showPreview(); spec.focus(); },
-  }, `Eigenes Netz ${n.cidr}`));
+  const presetPicks = [];
+  if (preset?.autoStart === false) {
+    if (preset.spec) {
+      presetPicks.push(h("button", { class: "chip", type: "button", title: "Ganzes Netz übernehmen",
+        onclick: () => { spec.value = preset.spec; showPreview(); spec.focus(); } }, `Netz ${preset.spec}`));
+    }
+    if (preset.ip && preset.ip !== preset.spec) {
+      presetPicks.push(h("button", { class: "chip", type: "button", title: "Nur die eingegebene IP übernehmen",
+        onclick: () => { spec.value = preset.ip; showPreview(); spec.focus(); } }, `Nur ${preset.ip}`));
+    }
+    if (preset.first && preset.first !== preset.ip) {
+      presetPicks.push(h("button", { class: "chip", type: "button", title: "Erste nutzbare Host-IP übernehmen",
+        onclick: () => { spec.value = preset.first; showPreview(); spec.focus(); } }, `Erste IP ${preset.first}`));
+    }
+  }
+  const nets = [
+    ...presetPicks,
+    ...(info.networks || []).map((n) => h("button", {
+      class: "chip", type: "button", title: `${n.interface}, dieser PC: ${n.ip}`,
+      onclick: () => { spec.value = n.cidr; showPreview(); spec.focus(); },
+    }, `Eigenes Netz ${n.cidr}`)),
+  ];
 
   scanSection.replaceChildren(
     h("label", { class: "field full" }, h("span", {}, "Adressen"), spec, preview,
@@ -330,7 +354,7 @@ export async function openPing(preset = null) {
   const isWatchView = () => mode === "watch" && (activeMode === "watch" || !state.hosts.length);
 
   const renderLog = () => {
-    const show = mode === "watch" && eventLog.length > 0;
+    const show = mode === "watch" && activeMode === "watch" && eventLog.length > 0;
     logBox.hidden = !show;
     if (!show) return;
     const copyLog = () => {
@@ -564,6 +588,7 @@ export async function openPing(preset = null) {
   };
 
   const toggle = async () => {
+    if (startBtn.disabled) return;
     startBtn.disabled = true;
     try {
       if (running()) {
@@ -575,10 +600,11 @@ export async function openPing(preset = null) {
         watchInterval.value = sec;
         markWatchInt();
         saveWatch();
+        const nextState = await api.PingStart({ spec: watchTargets.join("\n"), timeoutMs: +watchTimeout.value, intervalSec: sec, names: watchNames.checked, ports: [] });
         activeMode = "watch";
         eventLog = [];
         filter = "all";
-        state = await api.PingStart({ spec: watchTargets.join("\n"), timeoutMs: +watchTimeout.value, intervalSec: sec, names: watchNames.checked, ports: [] });
+        state = nextState;
         onRunning(true);
         buildRows();
         renderLog();
@@ -589,10 +615,11 @@ export async function openPing(preset = null) {
           intervalSec: Math.max(1, Math.min(3600, parseInt(interval.value, 10) || 5)), names: names.checked, ports: portsIn.value.trim() };
         store.set(CFG_KEY, next);
         interval.value = next.intervalSec;
+        const nextState = await api.PingStart({ spec: next.spec, timeoutMs: next.timeoutMs, intervalSec: next.repeat ? next.intervalSec : 0, names: next.names, ports: pp.ports });
         activeMode = "scan";
         eventLog = [];
         filter = "all";
-        state = await api.PingStart({ spec: next.spec, timeoutMs: next.timeoutMs, intervalSec: next.repeat ? next.intervalSec : 0, names: next.names, ports: pp.ports });
+        state = nextState;
         onRunning(true);
         buildRows();
         renderLog();
@@ -615,7 +642,7 @@ export async function openPing(preset = null) {
     renderCounts();
   };
   renderMode();
-  if ((preset?.spec && spec.value.trim()) || (preset?.mode === "watch" && watchTargets.length)) {
+  if (preset?.autoStart !== false && ((preset?.spec && spec.value.trim()) || (preset?.mode === "watch" && watchTargets.length))) {
     if (running()) await api.PingStop().catch(() => {});
     state = { ...state, running: false };
     toggle();
@@ -625,7 +652,7 @@ export async function openPing(preset = null) {
     close = c;
     closeOpen = c;
     return {
-      head: preset?.title ? `${mode === "watch" ? "Dauerping" : "Ping-Scan"} – ${preset.title}` : "Ping-Tool",
+      head: preset?.title ? `${mode === "watch" ? "Dauerping" : "Netz- & Port-Scan"} – ${preset.title}` : "Ping & Scan",
       wide: true,
       onKey: (e) => { if (e.key === "Enter" && e.ctrlKey && !running()) { e.preventDefault(); toggle(); } },
       body: h("div", { class: "grid ping" },

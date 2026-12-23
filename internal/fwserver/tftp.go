@@ -193,10 +193,12 @@ func (s *tftpServer) setConn(peer *net.UDPAddr, c *net.UDPConn) bool {
 	return true
 }
 
-func (s *tftpServer) release(peer *net.UDPAddr) {
+func (s *tftpServer) release(peer *net.UDPAddr, c *net.UDPConn) {
 	s.mu.Lock()
-	delete(s.active, peer.String())
-	delete(s.pending, peer.String())
+	if cur, ok := s.active[peer.String()]; ok && cur == c {
+		delete(s.active, peer.String())
+		delete(s.pending, peer.String())
+	}
 	s.mu.Unlock()
 }
 
@@ -259,7 +261,7 @@ func (s *tftpServer) handle(pkt []byte, peer *net.UDPAddr) {
 	}
 	f, fi, err := openFile(s.root, name)
 	if err != nil {
-		s.release(peer)
+		s.release(peer, nil)
 		code := uint16(1)
 		if errors.Is(err, ErrOutside) {
 			code = 2
@@ -282,15 +284,17 @@ func (s *tftpServer) replyError(peer *net.UDPAddr, code uint16, msg string) {
 
 // transfer sends the file from a fresh port (the transfer ID) to peer.
 func (s *tftpServer) transfer(f *os.File, fi os.FileInfo, name string, opts map[string]string, peer *net.UDPAddr) {
+	var c *net.UDPConn
 	released := false
 	release := func() {
 		if !released {
 			released = true
-			s.release(peer)
+			s.release(peer, c)
 		}
 	}
 	defer release()
-	c, err := net.ListenUDP("udp4", &net.UDPAddr{IP: s.ip})
+	var err error
+	c, err = net.ListenUDP("udp4", &net.UDPAddr{IP: s.ip})
 	if err != nil {
 		s.log(Event{Proto: "TFTP", Client: peer.IP.String(), File: name, State: "fehler", Detail: "kein UDP-Port frei: " + err.Error()})
 		return

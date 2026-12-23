@@ -91,6 +91,9 @@ func removeUpdateLeftovers() {
 	if err != nil {
 		return
 	}
+	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = resolved
+	}
 	fresh := update.NewName(exe)
 	if _, err := os.Stat(fresh); err != nil {
 		return

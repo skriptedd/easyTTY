@@ -54,9 +54,17 @@ export function openCapture() {
     report.tls = sum;
     checkView.replaceChildren(...portCheck(report, show, () => tab("tls")));
   });
+  const card = (title, desc) => h("div", { class: "cap-gcard" }, h("b", {}, title), h("p", {}, desc));
   const empty = h("div", { class: "cap-empty" },
-    h("p", {}, "Öffnet einen Mitschnitt (.pcap, .pcapng oder .snoop, auch gepackt als .gz) und zeigt, was am Port los ist: Nachbar-Switch, VLANs, DHCP, Spanning Tree, Gateways, doppelte IPs, Broadcast- und ARP-Stürme, Schleifen, Scans und TCP-Probleme."),
-    h("p", { class: "hint" }, "Mitschneiden kann der Switch selbst, ein Mitschnitt-Programm am Laptop am Spiegel-Port oder tcpdump. Die Datei wird nur gelesen."));
+    h("div", { class: "cap-guide-head" },
+      h("h3", {}, "Was du hier auswerten kannst"),
+      h("button", { class: "btn primary", type: "button", onclick: () => pick() }, "Mitschnitt öffnen…")),
+    h("div", { class: "cap-guide" },
+      card("Switch-Port & Nachbarn", "LLDP/CDP-Nachbarn, VLANs, DHCP-Server, Spanning Tree (Root/Topologie) und HSRP/VRRP-Gateways auf einen Blick."),
+      card("Automatische Fehlersuche", "Erkennt doppelte IPs, ARP-/Broadcast-Stürme, Schleifen, Port-Scans, DHCP-Fehler, TCP-Resets und Wiederholungen."),
+      card("Paketfilter & Hex-Ansicht", "Schnellfilter nach Protokoll, IP, Subnetz, Port, VLAN oder Problemen – inkl. Einzelpaket-Inspektion und Hex-Dump."),
+      card("TLS-Entschlüsselung", "Entschlüsselt HTTPS/TLS-Verkehr (TLS 1.2 & 1.3) per SSLKEYLOGFILE oder RSA-Key und zeigt HTTP-Anfragen im Klartext.")),
+    h("p", { class: "hint" }, "Unterstützte Formate: .pcap, .pcapng und .snoop (auch .gz-komprimiert). Die Datei wird ausschließlich lesend geöffnet – kein Treiber oder WinPcap/Npcap nötig."));
   const body = h("div", { class: "cap" }, h("div", { class: "cap-top" }, tabs, info, openBtn), empty, checkView, packetView, tls.el);
 
   const tab = (name) => {
@@ -174,7 +182,6 @@ export function openCapture() {
     foot: h("button", { class: "btn", type: "button", onclick: () => close() }, "Schließen"),
   }));
   done.then(() => { clearTimeout(timer); seq++; api.CaptureClose(); });
-  pick();
   return done;
 }
 

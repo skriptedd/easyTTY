@@ -842,7 +842,7 @@ export class Tab {
     clearTimeout(this.resizeTimer);
     clearTimeout(this.hlTimer); // a held word must not reach a disposed terminal
     clearTimeout(this.waitTimer); // nor a look at its last line
-    this.sftp?.remote?.cancelFind?.();
+    this.sftp?.remote?.endSearch?.(false);
     this.term.dispose();
     this.view.remove();
     this.tabEl.remove();

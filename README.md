@@ -4,188 +4,154 @@
 
 [![CI](https://github.com/skriptedd/easyTTY/actions/workflows/ci.yml/badge.svg)](https://github.com/skriptedd/easyTTY/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/skriptedd/easyTTY)](https://github.com/skriptedd/easyTTY/releases)
-[![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Ein moderner Ersatz für PuTTY unter Windows: SSH, serielle Konsole, SFTP und RDP in
-einem Programm, gemacht für Netzwerker und Admins.
+A modern PuTTY replacement for Windows: SSH, serial console, SFTP, and RDP in a single,
+fast, uncluttered app built for network engineers and sysadmins.
 
-*English: easyTTY is a modern PuTTY replacement for Windows with SSH, serial console,
-SFTP and RDP in one app. The user interface and the documentation are in German.*
+**Bilingual UI (English & German):** Automatically follows your Windows system language
+and can be switched anytime under *Settings → General → Language*.
 
-> **Mit KI entwickelt.** Dieses Projekt entsteht mit Hilfe von KI, siehe
-> [Einsatz von KI](#einsatz-von-ki).
+> **AI-assisted development.** This project is built with AI assistance; see
+> [Use of AI](#use-of-ai).
 
-## Auf einen Blick
+## At a Glance
 
 | | |
 |---|---|
-| **Verbinden** | SSH, Telnet, serielle Konsole, Konsolenserver, RDP als Tab, Quick Connect |
-| **Ordnen** | Sessions in Ordnern, Farbe nach Protokoll, Icon nach Gerätetyp, Notizen, Suche, „Zuletzt verwendet“ |
-| **Arbeiten** | Tabs, Fenster-Layouts als Blöcke in der Tableiste, sicheres Einfügen ganzer Configs |
-| **Dateien** | SFTP-Browser, Firmware-Server für Switche (HTTP, TFTP, SCP/SFTP) |
-| **Netz** | Ping-Scan (auch TCP-Ports), Subnetz-Rechner, Mitschnitt auswerten (pcap/pcapng + TLS) |
-| **Überblick** | Server-Status, Config-Diff, Session-Logs mit Zeitstempel |
-| **Automatisieren** | Aufgaben mit Zeitplan, KI-Zugriff per MCP mit Freigabe |
-| **Mitnehmen** | Import aus PuTTY, SecureCRT und `~/.ssh/config`, Export ohne Zugangsdaten, portable Version |
+| **Connect** | SSH, Telnet, Serial console, Console servers, embedded RDP tabs, Quick Connect |
+| **Organize** | Hierarchical folders, device icons, protocol badges, `#prod` red tags, search, Recent |
+| **Work** | Tabs, draggable split layouts (resizable dividers, up to 6 panes), safe multi-line paste |
+| **Files** | Side-by-side SFTP browser, built-in Firmware Server (TFTP, HTTP, SCP/SFTP) |
+| **Network** | **Ping & Scan** (Net & Port Scan + Continuous Ping `ping -t` with live history), Subnet Calculator, Packet Capture (`.pcap`/`.pcapng` + TLS decryption) |
+| **Monitor** | Live Linux/Cisco Server Status, Config Diff, timestamped session logs |
+| **Automate** | Scheduled command tasks with backup diffs, optional AI access via MCP with approval gate |
+| **Migrate** | Import from PuTTY, SecureCRT, and `~/.ssh/config`, credential-free sharing, portable mode |
 
 ## Installation
 
-Du brauchst Windows 10 oder 11 (64 Bit). WebView2 ist dort normalerweise schon dabei.
+Requires Windows 10 or 11 (64-bit). WebView2 is preinstalled on modern Windows systems.
 
-1. Unter [Releases](https://github.com/skriptedd/easyTTY/releases) die neueste Version laden.
-2. `easyTTY-<version>.exe` starten. Eine Installation ist nicht nötig.
-3. Windows warnt beim ersten Start eventuell, weil die Exe nicht signiert ist:
-   „Weitere Informationen“ → „Trotzdem ausführen“.
+1. Download the latest release from [Releases](https://github.com/skriptedd/easyTTY/releases).
+2. Run `easyTTY-<version>.exe` — no installer required.
+3. Because the binary is not code-signed, Windows SmartScreen may warn on first launch:
+   click **More info** → **Run anyway**.
 
-Für Rechner ohne Adminrechte gibt es `easyTTY-<version>-portable.zip`: entpacken,
-`easyTTY.exe` starten, alle Daten bleiben im Ordner.
+For machines without admin rights, download `easyTTY-<version>-portable.zip`, extract it,
+and run `easyTTY.exe` — all data stays in `easyTTY-data` next to the binary.
 
-Die ausführliche Anleitung mit Prüfsummen, Fehlerbehebung, Bauen aus dem Quellcode
-und Deinstallation steht in **[docs/INSTALL.md](docs/INSTALL.md)**.
+Full setup instructions, checksums, troubleshooting, building from source, and uninstall
+details are in **[docs/INSTALL.md](docs/INSTALL.md)**.
 
-## Von PuTTY umsteigen
+## Migrating from PuTTY
 
-1. Einstellungen → „PuTTY importieren“. Sessions kommen aus der Registry, das Icon
-   kommt vom Gerätetyp (Switch, Router … nach Namensanfang), die Farbe vom Protokoll.
-2. Passwörter speichert easyTTY auf Wunsch verschlüsselt, Hostkeys aus
-   `~\.ssh\known_hosts` werden mitgelesen.
-3. Vertraute Bedienung bleibt: Markieren kopiert, Rechtsklick fügt ein.
+1. Open **Settings → Sessions & Import → Import PuTTY**. Sessions are imported from the
+   Windows Registry with device icons and protocol colors automatically assigned.
+2. Passwords are stored encrypted with Windows DPAPI; existing `~/.ssh/known_hosts`
+   entries are read automatically.
+3. Familiar muscle memory stays intact: copy on select, right-click to paste, plus smart
+   `Ctrl+C` (copies selection, otherwise sends `^C`) and `Ctrl+V` (safe paste).
 
-| Du kennst aus PuTTY | In easyTTY |
+| PuTTY | easyTTY |
 |---|---|
-| Gespeicherte Sessions | Ordnerbaum links, Import per Klick |
-| Pageant | Windows-OpenSSH-Agent oder Schlüsseldatei (OpenSSH-Format, `.ppk` zuerst umwandeln) |
-| PSCP, PSFTP | SFTP-Browser im Tab |
-| Change Settings | Rechtsklick auf die Session → Bearbeiten |
-| Serial | Protokoll „Serial“, erkennt Konsolenkabel |
-| Special Command → Break | Knopf „Break“ in der Tab-Leiste, Alt+R, Strg+Pause oder Tab-Rechtsklick → „Break senden“ |
-| Session-Log | Automatisch mit Zeitstempel pro Zeile |
+| Saved Sessions | Folder tree on the left, one-click import |
+| Pageant | Windows OpenSSH Agent or OpenSSH key files (convert `.ppk` first) |
+| PSCP, PSFTP | Built-in SFTP browser per SSH tab (`Alt+B`) |
+| Change Settings | Right-click session → Edit (`F2`) |
+| Serial | Protocol `Serial`, auto-detects USB console cables |
+| Special Command → Break | Break button in tab bar, `Alt+R`, `Ctrl+Break`, or tab context menu |
+| Session Log | Automatic plain-text log with timestamps per line |
 
-Aus SecureCRT kommst du genauso, siehe Einstellungen → „Aus anderen Programmen übernehmen“.
+SecureCRT sessions and `~/.ssh/config` (including `ProxyJump`) can be imported the same way.
 
-## Funktionen
+## Features
 
-**Verbinden**
+### Connect
 
-- **SSH**: Passwort, Keyboard-Interactive, Schlüsseldatei mit Passphrase, Windows-OpenSSH-Agent, Standard-Keys (`~/.ssh/id_*`).
-- **Sprung-Host und Port-Weiterleitungen**: eine gespeicherte SSH-Session als Sprung-Host (wie `ssh -J`, bis zu drei hintereinander) und lokale Weiterleitungen auf `127.0.0.1` (wie `ssh -L`).
-- **Hostkeys**: Trust-on-first-use mit Fingerprint-Dialog, deutliche Warnung bei geändertem Schlüssel mit Anzeige des alten Schlüssels.
-- **Telnet**: für alte Geräte und Konsolenserver, mit automatischer Anmeldung wie an der seriellen Konsole. Unverschlüsselt, daher nur im eigenen Netz.
-- **Startbefehl**: pro Session oder Ordner, z. B. `terminal length 0`. Wird nach dem Login getippt, sobald der Prompt da ist. Mit Enable-Passwort sendet easyTTY vorher `enable`, wenn das Gerät „>“ zeigt.
-- **Serial**: COM-Port, Baud, Datenbits, Parität, Stoppbits, Break. Erkennt typische Konsolenkabel und sendet nach dem Öffnen auf Wunsch ein Enter.
-- **Konsolenserver und alte Geräte** (Opengear, Avocent, Lantronix): Port im Benutzernamen, zum Beispiel `admin:6`. Alte Verfahren wie CBC und SHA-1 kommen nur zum Zug, wenn der Server nichts Neueres kann.
-- **RDP**: läuft als Tab in easyTTY mit dem Remotedesktop-Steuerelement von Windows. Auflösung folgt dem Tab, Zwischenablage für die aktive Session (pro Session abschaltbar), auf Wunsch lokale Laufwerke. Rechtsklick auf die Session öffnet stattdessen mstsc.
-- **Lokale Shell**: PowerShell, PowerShell 7 oder cmd auf diesem PC als Tab (Alt+P oder „›_ PowerShell“ oben). Als Session gespeichert auch mit eigenem Startordner. KI-Zugriff und geplante Aufgaben kommen an lokale Tabs nicht heran.
-- **Passwörter** liegen verschlüsselt per Windows DPAPI, siehe [SECURITY.md](SECURITY.md).
+- **SSH**: Password, keyboard-interactive, passphrase-protected keys, Windows OpenSSH Agent, default keys (`~/.ssh/id_*`).
+- **Jump Hosts & Port Forwarding**: Chain up to 3 saved SSH sessions as jump hosts (`ssh -J`) and configure local port forwards on `127.0.0.1` (`ssh -L`).
+- **Host Keys**: Trust-on-first-use with fingerprint prompt and prominent changed-key warnings showing the previous key.
+- **Telnet**: For legacy switches and console servers with auto-login (unencrypted — local lab/management networks only).
+- **Startup Commands**: Per session or folder (e.g., `terminal length 0`), automatically entering `enable` when needed.
+- **Serial**: COM port, baud rate, data bits, parity, stop bits, break signal, USB console adapter detection, optional wake-up Enter.
+- **Console Servers & Legacy Gear** (Opengear, Avocent, Lantronix): Port selection in username (`admin:6`) and automatic legacy cipher/KEX fallback (CBC, SHA-1) only when required.
+- **Embedded RDP**: Runs native Windows Remote Desktop inside tabs with dynamic resolution, per-session clipboard toggle, optional drive sharing, or external `mstsc` launch.
+- **Local Shell**: PowerShell, PowerShell 7, or cmd tab (`Alt+Shift+T`), strictly isolated from MCP and scheduled tasks.
+- **Encrypted Credentials**: Stored via Windows DPAPI; see [SECURITY.md](SECURITY.md).
 
-**Arbeiten**
+### Work
 
-- **Terminal**: xterm.js mit WebGL, Truecolor, Unicode, Suche, Zoom.
-- **Tabs und Layouts**: pro Ordner ein Raster mit fester Belegung (bis 6 Fenster), eingerichtet per Drag & Drop. Jedes offene Layout ist ein Block in der Tableiste. Mehrere Layouts laufen parallel, gewechselt wird per Klick, Alt+1…9 oder Strg+Tab. Normal geöffnete Sessions bleiben eigene Tabs, hineingezogene Sessions werden ein Fenster mehr. Offene Fenster tauschen ihren Platz, wenn du sie an der Titelzeile aufeinander ziehst. Alt+X schickt die Eingabe an alle Fenster einer Ansicht (Broadcast, orange markiert). Nach jedem Enter vergleicht easyTTY die Antworten: Meldet ein Fenster einen Fehler (`Permission denied`, `command not found`, `% Invalid input` …) und die anderen nicht, hält Broadcast an, das Fenster wird rot markiert und „Vergleichen“ zeigt alle Antworten nebeneinander. Alt+X macht weiter.
-- **Sicheres Einfügen**: große Configs gehen Zeile für Zeile, die nächste erst nach dem Echo des Geräts. Mit Vorschau, Fortschritt, Abbruch und Bericht. Lehnt das Gerät eine Zeile ab (`% Invalid input`, `Error:`, `syntax error` …), hält easyTTY an und zeigt die Zeile im Zusammenhang, die Spalte aus der `^`-Markierung und die Meldung. Danach korrigieren und weiter, überspringen oder beenden.
-- **Sammeländerungen**: Rechtsklick auf einen Ordner oder „Alle Sessions“ ändert Benutzer, Passwort, Anmeldeart, Schlüssel, Keepalive, Gerätetyp oder Tags für alle Sessions darin.
-- **Anmeldedaten**: Benutzer mit Passwort und/oder Schlüssel einmal speichern und in vielen Sessions oder als Ordner-Vorgabe verwenden. Passwort ändern an einer Stelle. Quick Connect mit `ops@sw1` nimmt die Anmeldedaten „ops“.
-- **Ordner-Vorgaben**: Benutzer, Passwort, Anmeldedaten, Startbefehl, Schlüssel und Sprung-Host am Ordner. SSH-, serielle und Telnet-Sessions darin (auch in Unterordnern) erben sie für leere Felder, der nächste Ordner gewinnt. RDP-Sessions nehmen nur die Anmeldedaten, die an der Session selbst gewählt sind, keine Ordner-Vorgaben. Telnet erbt kein Passwort, weil es unverschlüsselt ginge. Der Editor zeigt geerbte Werte grau an.
-- **Sessions in Ordner**: Ein neuer Ordner fragt gleich nach seinen Sessions. Markierte Sessions lassen sich per Rechtsklick oder Ziehen in einen Ordner verschieben, mit Strg kopieren (samt gespeichertem Passwort).
-- **Namensschema**: Groß-/Kleinschreibung und Leerzeichen einheitlich halten.
-- **Befehls-Schnipsel**: häufige Befehle per Klick oder Alt+J in den aktiven Tab. Platzhalter wie `{{vlan}}` fragt easyTTY vorher ab, `{{session}}`, `{{host}}`, `{{date}}` füllt es selbst.
-- **Farben und Gerätetypen**: Die Farbe zeigt das Protokoll (SSH, Seriell, RDP, Lokal), das Icon den Gerätetyp (Switch, Router, Firewall, Konsolenserver, WLAN, Server, eigene). Der Typ ist fest gewählt oder folgt dem Namensanfang (`sw`, `fw` …). Einstellbar unter Einstellungen.
-- **Übersicht im Baum**: Ein Klick auf den Pfeil › rechts am Ordner (oder Enter) zoomt hinein, oben steht der Pfad zum Zurückspringen; Rücktaste, Maus-Zurück oder ‹ gehen eine Ebene hoch. Köpfe offener Ordner bleiben beim Scrollen oben stehen. Tags (prod, halle3 …) stehen als Chips über dem Baum und filtern über alle Ordner. Zugeklappte Ordner zeigen, wie viele Sessions darin stecken. Ein Knopf neben dem Filter klappt alles ein oder aus, ein zweiter zeigt die Sessions nach Gerätetyp statt nach Ordner (Ziehen auf einen Typ ordnet zu). Der Filter findet auch Typnamen.
-- **Status-Punkte**: ruhig gelb, wenn ein Gerät auf eine Eingabe wartet (Passwort, `[confirm]`, `--More--` …), ein Ring bei neuer Ausgabe in einem Tab, den man gerade nicht sieht.
-- **Hervorhebungen**: IP- und MAC-Adressen, Fehler- und OK-Wörter in Farbe, eigene Regeln als Wortliste oder regulärer Ausdruck.
+- **Terminal**: `xterm.js` with WebGL acceleration, truecolor, Unicode, search (`Alt+F`), and zoom.
+- **Tabs & Resizable Split Layouts**: Drag tabs to split or reorder, resize any column or row divider by dragging (double-click to reset), zoom active pane (`Alt+G`), and save reusable folder layouts (up to 6 panes). Broadcast input (`Alt+X`) sends keystrokes to all panes in a split and automatically pauses with a side-by-side diff if one device reports an error.
+- **Safe Multi-Line Paste**: Sends large configs line-by-line waiting for device echo, with preview, progress bar, abort, and automatic pause on CLI errors (`% Invalid input`, `syntax error`, etc.) showing the exact error column.
+- **First-Run Onboarding & Demo Tree**: 3-step guided setup (Language & Logging → Keyboard-First workflow → Folder/Tag/Naming structure) with an optional 5-device demo folder that can be removed in one click.
+- **Identities & Folder Defaults**: Store credentials once and reuse them across sessions or folders; `#prod` tags automatically highlight tabs and panes in red and guard destructive commands.
+- **Command Snippets (`Alt+Shift+S`)**: Reusable command templates with interactive `{{placeholders}}` and automatic `{{session}}`, `{{host}}`, `{{date}}` variables.
 
-**Dateien und Geräte**
+### Network Tools & Files
 
-- **SFTP-Browser** pro Tab: Server und PC nebeneinander, Ordner, Drag & Drop aus dem Explorer, Fortschritt mit Abbruch. Downloads überschreiben nie. Bei vorhandenen Namen fragt der Upload: überschreiben, umbenennen oder überspringen. Ersetzt wird erst nach vollständiger Übertragung.
-- **Ping-Scan** (Alt+O oder Ordner-Rechtsklick → „Ordner anpingen“): pingt einzelne IPs, Bereiche (`10.0.0.1-50`), Netze (`10.0.0.0/24`), `10.0.0.*` und Namen, bis 4096 Adressen, 64 gleichzeitig. Zeigt Antwortzeit, TTL und auf Wunsch den DNS-Namen, gespeicherte Sessions erkennt er am Namen. „Wiederholen“ pingt immer wieder und meldet, wenn ein Gerät weg ist oder zurückkommt, auch bei geschlossenem Fenster, praktisch nach einem `reload`. Optional prüft er TCP-Ports (z. B. 22, 23, 443, bis 8): offen, zu oder keine Antwort, Geräte, die Ping blocken, aber einen offenen Port haben, zählen als erreichbar. Doppelklick verbindet. „Kopieren ▾“ kopiert erreichbare, unerreichbare oder alle Adressen, auf Wunsch mit Namen oder als Tabelle für Excel. Braucht keine Admin-Rechte. Zeigt beim Tippen, wie viele Adressen die Eingabe ergibt.
-- **Subnetz-Rechner** (Alt+M): `10.1.2.77/26`, mit Maske oder Cisco-Wildcard, oder nur `/27` (dann Maske, Wildcard, Anzahl und Schrittweite). Leeres Feld: Tabelle /8 bis /32. Zeigt Netz, Broadcast, Host-Bereich, Anzahl, Maske, Wildcard, Adressart und die Bits binär, dazu fertige Cisco-Zeilen (Interface, Route, ACL, OSPF). Teilt Netze auf, jeder Wert kopiert sich per Klick, jedes Netz lässt sich direkt im Ping-Scan anpingen.
-- **Mitschnitt auswerten** (Knopf mit der Pulslinie): öffnet `.pcap`/`.pcapng` (vom Switch, von tcpdump oder einem Mitschnitt-Programm am Spiegel-Port) und macht daraus einen Port-Check: Nachbar per LLDP/CDP mit Port, Mgmt-IP, Native- und Voice-VLAN, DHCP-Server samt Gateway und DNS, Spanning-Tree-Root, HSRP/VRRP, VLANs, Broadcast-Last und Top-Sender, mit Warnungen bei fremdem DHCP-Server, doppelter IP, ARP- oder Broadcast-Sturm, Schleife, Scans, DTP, TCP-Wiederholungen und mehr (ein Klick zeigt die Pakete dazu). Paketliste mit Filter (`dhcp`, `10.0.0.0/24`, `port 22`, `vlan 10`, `!arp`, Text) und fertigen Vorlagen für die Fehlersuche (`problem`, Resets, Wiederholungen, ICMP-/DNS-Fehler, `!rauschen` …), Klick zerlegt ein Paket mit Hex-Ansicht. Liest auch snoop und gzip-gepackte Mitschnitte. Nur lesend, ohne Treiber.
-- **TLS entschlüsseln** im Mitschnitt: mit Keylog-Datei (SSLKEYLOGFILE) oder dem RSA-Schlüssel des Servers. HTTP/1.x und HTTP/2 werden als Anfragen und Antworten lesbar, auch nach STARTTLS (Mail, Datenbank). Schlüssel bleiben nur im Speicher.
-- **Firmware-Server**: gibt einen Ordner nur lesend per TFTP, HTTP und SCP/SFTP frei und zeigt fertige Befehle wie `copy tftp://…`. Auf Wunsch nimmt er Running-Configs per TFTP an.
-- **Running-Config sichern**: Rechtsklick auf den Tab, auch über eine reine Konsole. Landet im wählbaren Config-Ordner.
-- **Befehl beobachten**: Rechtsklick auf den Tab führt einen Befehl alle paar Sekunden aus und markiert, was sich geändert hat, etwa beim Warten auf einen Link.
-- **Ausgabe in Datei**: Befehle aus dem Einfügen-Fenster oder einem Schnipsel laufen nacheinander, die Ausgabe landet im Config-Ordner. Auf Wunsch eine Datei pro Befehl und gleich geöffnet.
-- **SSH-Verbindung**: Rechtsklick auf einen SSH-Tab zeigt Schlüsseltausch, Verschlüsselung, MAC, Hostkey mit Fingerabdruck und Anmeldeart. Verfahren, die nur für alte Geräte zugelassen sind, sind markiert.
-- **Server-Status**: Last, RAM, Platten und Prozesse für Linux und Cisco IOS.
-- **Session-Logs**: Klartext mit Zeitstempel pro Zeile unter `Dokumente\easyTTY\Logs`.
+- **Ping & Scan (`Alt+P`)**:
+  - **Net & Port Scan**: Ping single IPs, ranges (`10.0.0.1-50`), subnets (`10.0.0.0/24`), wildcards (`10.0.0.*`), and hostnames (up to 4,096 addresses, 64 concurrent, no admin rights required) with optional TCP port checks (up to 8 ports) and Excel export.
+  - **Continuous Ping (`ping -t`)**: Dedicated continuous ping mode for specific IPs at 1 s+ intervals with live 40-ping latency/loss sparkline bars, `Min / Avg / Max ms`, packet loss %, background monitoring, and timestamped outage/recovery event log.
+- **Subnet Calculator (`Alt+Shift+M`)**: CIDR, netmask, and Cisco wildcard math, binary view, subnet splitting, ready-to-copy Cisco lines, and one-click handoff to **Ping & Scan** (without auto-starting so you can choose subnet, single IP, or Continuous Ping).
+- **Packet Capture (`Alt+Shift+C`)**: Read-only `.pcap` / `.pcapng` / `.snoop` / `.gz` analyzer (no Npcap/driver needed) with one-click Port Check (LLDP/CDP neighbors, VLANs, DHCP, STP, HSRP/VRRP, storms, loops, duplicate IPs, TCP issues), fast packet filters, hex view, and TLS 1.2/1.3 decryption (`SSLKEYLOGFILE` or RSA key).
+- **Firmware Server (`Alt+Shift+F`)**: Built-in read-only TFTP, HTTP, and SCP/SFTP server with ready-to-paste switch copy commands and optional TFTP config upload.
+- **SFTP Browser (`Alt+B`)**: Side-by-side local/remote file browser per SSH tab with drag & drop, recursive search, and safe atomic overwrite prompts.
 
-**Automatisieren und teilen**
+### Automate & Share
 
-- **Aufgaben**: Befehlslisten für mehrere Geräte, von Hand oder geplant. easyTTY wartet auf den Prompt, blättert durch `--More--` und erkennt `% Invalid input`. Geplante Aufgaben laufen nur, solange easyTTY läuft. Verpasste Einmal-Termine werden als „verpasst“ vermerkt, nicht nachgeholt. Platzhalter (`{{vlan}}`) bekommen ihren Wert in der Aufgabe. „Ausgabe als Config sichern“ legt die Ausgabe jedes Geräts als Backup ab und meldet, was sich seit der letzten Sicherung geändert hat.
-- **Produktions-Schutz**: Sessions mit dem Tag `prod` fragen nach, bevor `conf t`, `write`, `reload`, `no …` & Co. per Einfügen, Schnipsel, Aufgabe oder Eingabe an alle zu ihnen gehen.
-- **KI-Zugriff per MCP** (aus, bis du ihn einschaltest): Claude und andere MCP-Clients können Sessions sehen und Befehle ausführen, nur von diesem PC und nur mit Token. Alles, was an ein Gerät geht, musst du in easyTTY freigeben.
-- **Teilen**: Sessions, Ordner und Layouts als `.easytty.json`, ohne Benutzer, Passwörter und Pfade.
-- **Import**: PuTTY, SecureCRT und `~/.ssh/config` (ProxyJump wird zum Sprung-Host), Rechtsklick auf „Alle Sessions“.
+- **Tasks & Schedules (`Alt+A`)**: Run command batches across multiple devices manually or on a schedule, with automatic paging, config backup diffs, and `#prod` confirmation.
+- **AI Access via MCP** (disabled by default): Localhost-only (`127.0.0.1`) bearer-token MCP server with explicit in-app approval for every device action.
+- **Credential-Free Sharing**: Export/import sessions, folders, layouts, and settings as `.easytty.json` without usernames, passwords, or local paths.
 
-## Tastenkürzel
+## Keyboard Shortcuts
 
-Alle Kürzel zeigt **Alt+K**. Die Alt-Kürzel lassen sich in den Einstellungen abschalten, dann geht Alt ans Terminal oder an den Remote-PC.
+Press **`Alt+K`** anytime to view all shortcuts. Alt-layer shortcuts can be disabled in Settings if you prefer `Alt` to pass through to bash/vim.
 
-| Kürzel | Aktion |
+| Shortcut | Action |
 |---|---|
-| Alt+T, Alt+Enter | Quick Connect (`user@host:port`) |
-| Alt+W | Tab oder Fenster schließen |
-| Alt+G | Fenster im Layout groß, wieder Raster |
-| Alt+Pfeile | Nachbarfenster im Layout, sonst voriger/nächster Tab |
-| Alt+1 … 9 | Eintrag 1 bis 9 der Tableiste |
-| Strg+Tab, Strg+Shift+Tab | Nächster, voriger Eintrag der Tableiste (die einzige Strg-Taste, Alt+Tab gehört Windows) |
-| Alt+S | Seitenleiste ein/aus |
-| Alt+E | In den Session-Baum und zurück |
-| Alt+B | SFTP öffnen, hineinspringen, schließen |
-| Alt+0, Esc | Zurück ins Terminal |
-| Alt+I | Server-Status |
-| Alt+P | Ping-Scan |
-| Alt+Shift+M | Subnetz-Rechner |
-| Alt+R, Strg+Pause | Break senden |
-| Alt+Shift+F | Firmware-Server |
-| Alt+Shift+C | Mitschnitt auswerten |
-| Alt+A | Aufgaben |
-| Alt+F | Im Terminal suchen |
-| Strg+C / Alt+C | Kopieren bei markiertem Text, sonst Befehl abbrechen (`^C`) |
-| Strg+V / Alt+V | Einfügen (sicheres Einfügen + Prod-Schutz, auch Rechtsklick) |
-| Alt+Shift+S | Befehls-Schnipsel |
-| Alt+D | Tab duplizieren |
-| Alt+L | Logs & Dateien (Logs, Configs, Schnipsel-Ausgaben suchen und öffnen) |
-| Alt+N | Neue Session anlegen (im markierten Ordner) |
-| Alt+Shift+N, F7 | Neuer Ordner (im SFTP dort, sonst im Session-Baum) |
-| Alt+Shift+T | PowerShell auf diesem PC |
-| Alt + / −, Alt+=, Strg+Mausrad | Schriftgröße größer, kleiner, normal |
-| Baum: Enter, F2, Entf | Verbinden, bearbeiten, löschen |
-| Baum: Strg+Klick, Shift+Klick, Leertaste | Mehrere markieren |
-| Baum: Shift+Enter | Session ins offene Layout, ohne offenes Layout neben den aktiven Tab |
-| Baum: Strg+Enter | Als neuen Block starten, markierte Sessions zusammen |
-| SFTP: Enter, Backspace, F2, Entf, F5, F7, Strg+A, Strg+F | Öffnen, hoch, umbenennen, löschen, aktualisieren, neuer Ordner, alles markieren, filtern |
-| Einfügen-Fenster: Enter, Alt+Enter | Senden, neue Zeile |
+| `Alt+T`, `Alt+Enter` | Quick Connect (`user@host:port`) |
+| `Alt+W` | Close active tab / pane |
+| `Alt+G` | Maximize / restore active split pane |
+| `Alt+Arrows` | Switch adjacent pane or tab |
+| `Alt+1 … 9` | Jump to tab bar entry 1–9 |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab bar entry |
+| `Alt+S` | Toggle sidebar |
+| `Alt+E` | Focus session tree (`Esc` returns to terminal) |
+| `Alt+B` | Toggle / focus SFTP browser |
+| `Alt+F` | Find in terminal |
+| `Alt+P` | Ping & Scan (Net & Port Scan / Continuous Ping) |
+| `Alt+Shift+M` | Subnet Calculator |
+| `Alt+Shift+C` | Packet Capture |
+| `Alt+Shift+F` | Firmware Server |
+| `Alt+A` | Tasks & Schedules |
+| `Alt+Shift+S` | Command Snippets |
+| `Alt+Shift+T` | Local PowerShell tab |
+| `Alt+R`, `Ctrl+Break` | Send serial/SSH break |
+| `Ctrl+C` / `Ctrl+V` | Copy selection (else `^C`) / safe paste |
 
-In RDP-Tabs bleiben Alt+W, E, G, S, K, T, die Ziffern und die Pfeile bei easyTTY, alle anderen Tasten gehen an den Remote-PC.
+## Documentation
 
-## Dokumentation
-
-| Dokument | Inhalt |
+| Document | Contents |
 |---|---|
-| [docs/INSTALL.md](docs/INSTALL.md) | Installation, Update, Fehlerbehebung, Bauen aus dem Quellcode |
-| [docs/API.md](docs/API.md) | Alle Schnittstellen: Backend, Ereignisse, MCP, Netzwerk, Dateien |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Aufbau, Services und ihre Grenzen |
-| [SECURITY.md](SECURITY.md) | Sicherheitsmodell, Schwachstellen melden |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Mitmachen, Tests, Regeln |
-| [CHANGELOG.md](CHANGELOG.md) | Änderungen |
-| [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | Verwendete Bibliotheken und Lizenzen |
+| [docs/INSTALL.md](docs/INSTALL.md) | Installation, updates, troubleshooting, building from source |
+| [docs/API.md](docs/API.md) | Backend methods, events, MCP tools, network protocols, file formats |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Architecture, services, and module boundaries |
+| [SECURITY.md](SECURITY.md) | Security model and vulnerability reporting |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Contributing guidelines, testing, and release workflow |
+| [CHANGELOG.md](CHANGELOG.md) | Release history |
+| [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | Third-party libraries and licenses |
 
-## Einsatz von KI
+## Use of AI
 
-easyTTY wird mit KI entwickelt. Große Teile von Code, Tests und Dokumentation sind
-mit [Claude](https://claude.com/claude-code) von Anthropic entstanden, unter Anleitung
-und Prüfung des Maintainers. Auch die Sicherheits- und Code-Reviews liefen mit
-KI-Unterstützung. Commits, an denen die KI beteiligt war, tragen eine
-`Co-Authored-By`-Zeile.
+easyTTY is developed with AI assistance. Significant parts of the code, tests, and
+documentation were written with AI coding assistants under maintainer direction and
+review. All changes are verified by automated tests and CI; still, treat AI-assisted
+software with the same care as any production network tool and please report issues.
 
-Tests und CI prüfen jede Änderung, trotzdem kann KI-erzeugter Code Fehler enthalten.
-Nutze easyTTY auf produktiven Geräten mit der gleichen Vorsicht wie jedes andere
-Werkzeug, und melde Fehler gern als Issue.
+The optional in-app **AI Access (MCP)** is disabled by default and never sends data to
+external AI services on its own.
 
-Davon zu trennen ist der optionale **KI-Zugriff** im Programm: Er ist standardmäßig aus
-und sendet von sich aus nichts an einen KI-Dienst.
-
-## Lizenz
+## License
 
 [MIT](LICENSE) © 2026 skriptedd. Maintainer: skriptedd.

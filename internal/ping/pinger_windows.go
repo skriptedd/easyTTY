@@ -47,10 +47,11 @@ type sockaddrIn6 struct {
 	ScopeID  uint32
 }
 
-// ICMPV6_ECHO_REPLY is packed: IPV6_ADDRESS_EX (26 bytes), Status, RoundTripTime.
+// ICMPV6_ECHO_REPLY has IPV6_ADDRESS_EX (26 bytes, packed) followed by 2 bytes
+// of natural 4-byte alignment padding before ULONG Status and RoundTripTime.
 const (
-	icmp6StatusOffset = 26
-	icmp6RTTOffset    = 30
+	icmp6StatusOffset = 28
+	icmp6RTTOffset    = 32
 	replyBufSize      = 512
 )
 

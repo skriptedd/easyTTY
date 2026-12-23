@@ -1,107 +1,73 @@
-# Architektur
+# Architecture
 
-easyTTY ist serviceorientiert aufgebaut: Jede Fachaufgabe ist ein eigener Service
-mit klarer Schnittstelle, eigenem Zustand und eigenen Tests. Oben sitzt eine dünne
-Schicht, die die Services verdrahtet und der Oberfläche anbietet.
+easyTTY is service-oriented: each domain owns a focused Go package under `internal/`
+with its own state, interface, and tests. The root `main` package (`App`) is a thin
+Wails facade that wires services together and exposes methods and events to the UI.
 
 ```
 ┌───────────────────────────────────────────────────────────┐
-│ Oberfläche  frontend/dist (HTML, CSS, Vanilla-JS, xterm)  │
+│ Frontend  frontend/dist (HTML, CSS, Vanilla JS, xterm.js) │
 └───────────────┬───────────────────────────▲───────────────┘
-      Methoden  │ window.go.main.App        │ Ereignisse
+       Methods  │ window.go.main.App        │ Events
 ┌───────────────▼───────────────────────────┴───────────────┐
-│ App  (Wurzelpaket, Fassade für Wails, Dialoge, Verdrahtung)│
+│ App  (root package: Wails facade, dialogs, wiring)        │
 └─┬─────┬──────┬──────┬───────┬───────┬───────┬───────┬─────┘
   │     │      │      │       │       │       │       │
 store terminal conn transfer rdpview automation fwserver mcpserver
   │                                     │                │
   │                                     └── approval ────┘
-fsutil  (Hilfen ohne Fachlogik, von allen nutzbar)
+fsutil  (domain-free helpers shared across services)
 ```
 
-Die Regeln:
+### Core Rules
 
-- Die Abhängigkeiten laufen nur nach unten, es gibt keine Zyklen.
-- Ein Service kennt die Oberfläche nicht. Er meldet über Callbacks oder Interfaces
+- Dependencies flow strictly downward; no cycles.
+- Services do not know about the UI — they communicate via callbacks or narrow interfaces
   (`Emitter`, `approval.Notifier`, `mcpserver.Backend`).
-- Jeder Service besitzt seinen Zustand, niemand greift von außen hinein.
-- Schreiben auf die Platte geht über `fsutil.WriteAtomic`, ein Absturz zerstört
-  keine Datei.
-- Alles von außen ist unvertrauenswürdig: Serverausgaben, Importdateien,
-  Einstellungen und KI-Anfragen werden an der Grenze geprüft.
+- Each service owns its own state and locking.
+- Persistent writes use `fsutil.WriteAtomic` so crashes never corrupt files.
+- All external inputs (device output, imports, captures, MCP requests) are treated as
+  untrusted and validated at the boundary.
 
-## Services
+## Backend Services
 
-| Service | Paket | Aufgabe | Eigener Zustand |
+| Service | Package | Responsibility | Persistent State |
 |---|---|---|---|
-| Sessions | `internal/store` | Sessions, Ordner, Layouts, Einstellungen, Export/Import, DPAPI | `sessions.json`, `settings.json` |
-| Terminal | `internal/terminal` | Ausgabe-Pumpe mit Bündelung, Flusskontrolle, Einfügen, Session-Logs | Offene Verbindungen pro Tab |
-| Verbindung | `internal/conn` | SSH, Serial, Hostkeys, Agent, Ziel-Parser | `known_hosts` |
-| Dateitransfer | `internal/transfer` | SFTP-Browser, Upload, Download, lokale Dateien | Keiner |
-| Remotedesktop | `internal/rdpview`, `internal/rdp` | Eingebettetes RDP-Steuerelement, mstsc-Start | Ansichten auf eigenem Thread |
-| Automatisierung | `internal/automation` | Aufgaben, Zeitplan, Befehlsausführung | `tasks.json`, `runs/` |
-| Freigabe | `internal/approval` | Entscheidet, was eine KI darf: Rückfragen, 15-Minuten-Freigaben, Lese-Regeln | Offene Fragen, Freigaben |
-| KI-Endpunkt | `internal/mcpserver` | MCP über HTTP und stdio-Brücke, Token-Prüfung | Listener |
-| Firmware | `internal/fwserver` | Firmware-Server (TFTP, HTTP, SCP/SFTP) inkl. optionalem TFTP-Config-Upload | Laufender Server |
-| Status | `internal/status` | Liest Last, RAM, Platten und Prozesse, Parser für Linux und Cisco IOS/IOS-XE | Keiner |
-| Mitschnitt | `internal/capture` | Liest pcap/pcapng/snoop/gzip, Port-Check, Paketfilter, TLS-Entschlüsselung | Geladener Mitschnitt |
-| Ping-Scan | `internal/ping` | Paralleles ICMP-Ping + TCP-Portprüfung mit Verlauf & Überwachung | Laufender Scan |
-| Updates | `internal/update` | Prüft GitHub-Releases, SHA-256 & Ed25519-Signatur, sicherer Exe-Tausch | Keiner |
-| Config-Diff | `internal/textdiff` | Zeilenvergleich für gesicherte Konfigurationen | Keiner |
-| Importe | `internal/putty`, `internal/securecrt`, `internal/sshconfig` | Fremde Formate lesen | Keiner |
-| Hilfen | `internal/fsutil` | Atomares Schreiben, IDs | Keiner |
+| Sessions | `internal/store` | Sessions, folders, layouts, settings, export/import, DPAPI | `sessions.json`, `settings.json` |
+| Terminal | `internal/terminal` | Output pump with batching, flow control, paced paste, session logs | Active tab streams |
+| Connections | `internal/conn` | SSH, Telnet, Serial, local shell, host keys, agent, target parser | `known_hosts` |
+| File Transfer | `internal/transfer` | SFTP browser, upload/download, local filesystem helpers | None |
+| Remote Desktop | `internal/rdpview`, `internal/rdp` | Embedded ActiveX RDP control, external `mstsc` launch | Views on dedicated STA thread |
+| Automation | `internal/automation` | Tasks, scheduler, CLI command runner | `tasks.json`, `runs/` |
+| Approval | `internal/approval` | AI/MCP permission gate, 15-minute scoped grants | Pending approvals |
+| MCP Server | `internal/mcpserver` | Localhost HTTP MCP endpoint & stdio bridge, bearer auth | Listener |
+| Firmware Server | `internal/fwserver` | TFTP, HTTP, and SCP/SFTP server + optional TFTP config upload | Running server |
+| Server Status | `internal/status` | Load, RAM, disk, and process parsers for Linux & Cisco IOS/IOS-XE | None |
+| Packet Capture | `internal/capture` | `.pcap`/`.pcapng`/`.snoop`/`.gz` reader, Port Check, filter, TLS decryption | Loaded capture |
+| Ping & Scan | `internal/ping` | Concurrent ICMP ping + TCP port checks + Continuous Ping stats/history | Active scan/watch |
+| Updates | `internal/update` | GitHub Release checker, SHA-256 & Ed25519 verification, safe exe swap | None |
+| Config Diff | `internal/textdiff` | Line-based diff for saved running-configs | None |
+| Importers | `internal/putty`, `internal/securecrt`, `internal/sshconfig` | Third-party session import | None |
+| Helpers | `internal/fsutil` | Atomic file writes, IDs | None |
 
-`internal/sshtest` ist ein SSH-Testserver für die Tests, `internal/apicontract`
-prüft die Schnittstellen gegen [API.md](API.md).
+`internal/sshtest` provides an in-process SSH test server; `internal/apicontract` verifies
+that every bound `*App` method, MCP tool, and Wails event is documented in [API.md](API.md).
 
-## Wichtige Abläufe
+## Frontend
 
-**Verbinden**: Die Oberfläche ruft `Connect`. App baut im Hintergrund die
-Verbindung (`conn`), fragt nötige Eingaben über das Ereignis `prompt` ab und hängt
-die Verbindung an den `terminal.Manager`. Dieser sendet `term:state` und bündelt
-die Ausgabe in `term:data:<tabId>`. Die Oberfläche bestätigt dargestellte Bytes mit
-`Ack`, so kann ein schneller Server die Oberfläche nicht überrollen.
+Build-free native ES modules in `frontend/dist/` (source code, despite the directory name):
 
-**KI-Befehl**: Der MCP-Client ruft `run_commands`. `mcpserver` prüft das Token,
-`approval` stellt die Frage in easyTTY. Nach der Freigabe tippt `automation` die
-Befehle sichtbar in den Tab.
-
-**RDP**: Das Steuerelement läuft als natives Kind-Fenster auf einem eigenen Thread
-mit eigener Nachrichtenschleife. Die Oberfläche meldet die Position des Tabs,
-`rdpview` legt das Fenster darüber. Weil native Fenster HTML verdecken, versteckt
-es sich, solange ein Dialog oder Menü offen ist.
-
-## Oberfläche
-
-Reines JavaScript ohne Build-Schritt. `frontend/dist` ist Quellcode, trotz des Namens.
-
-| Datei | Aufgabe |
+| Module | Responsibility |
 |---|---|
-| `js/tab.js`, `js/rdpTab.js` | Ein Terminal- oder RDP-Tab |
-| `js/tabs.js` | `TabManager`: Tabs öffnen, anordnen, wechseln |
-| `js/tabBlocks.js` | Layout-Blöcke in der Tableiste |
-| `js/tree.js` | Session-Baum |
-| `js/dialogs.js`, `js/settingsDialog.js`, `js/prompts.js`, `js/bulkEdit.js`, `js/tasks.js`, `js/firmware.js`, `js/mcp.js` | Dialoge & Einstellungen |
-| `js/capture.js`, `js/captureView.js`, `js/captureTLS.js`, `js/ping.js`, `js/subnet.js`, `js/configDiff.js` | Netzwerk- & Diagnose-Werkzeuge |
-| `js/keys.js`, `js/shortcuts.js` | Tastenbelegung und Hilfe |
-| `js/api.js`, `js/ui.js` | Zugriff aufs Backend, UI-Bausteine |
+| `js/i18n.js` | Bilingual DE/EN translation engine + live DOM switching |
+| `js/tutorial.js` | 1-click demo folder structure for first-run onboarding |
+| `js/tab.js`, `js/rdpTab.js` | Terminal and embedded RDP tabs |
+| `js/tabs.js`, `js/layouts.js`, `js/tabBlocks.js` | TabManager, resizable split layouts, tabbar blocks |
+| `js/tree.js` | Virtualized session/folder tree with tags and zoom |
+| `js/dialogs.js`, `js/settingsDialog.js`, `js/prompts.js`, `js/bulkEdit.js` | Dialogs, settings, and onboarding wizard |
+| `js/ping.js`, `js/subnet.js`, `js/capture.js`, `js/captureTLS.js`, `js/firmware.js`, `js/tasks.js` | Network, diagnostic, and automation tools |
+| `js/keys.js`, `js/shortcuts.js` | Keyboard shortcut layer and cheat sheet |
+| `js/api.js`, `js/ui.js` | Wails RPC wrapper, DOM builder (`h()`), modals, menus, toasts |
 
-Texte kommen nur über `textContent` ins DOM, nie als HTML. Eine
-Content-Security-Policy in `index.html` lässt nur eigene Skripte zu.
-
-## Offene Baustellen
-
-Die Service-Grenzen sind noch nicht überall sauber. `App` enthält weiterhin Logik,
-die in Services gehört:
-
-| Was | Ziel |
-|---|---|
-| `app_seriallogin.go`: Konsolen-Login | In `internal/automation` |
-| Zweimal Verbindungsaufbau in `app_terminal.go` und `app_automation.go` | Eigener Verbindungs-Service |
-| `app_visible.go`: Befehle in sichtbare Tabs tippen | Eigener Service |
-| `mcpBackend` in `app_mcp.go` | Eigenes Paket mit schmalen Interfaces |
-| SFTP-Client-Pool und Jobs in `app_sftp.go` | `transfer.Service` |
-| Zugriff auf `settings.json` ohne Sperre | Einstellungs-Service |
-| Ein `a.mu` für viele Felder | Zustand wandert in die Services, die Sperre verschwindet |
-
-Die Oberfläche bleibt dabei unberührt, weil `App` als Fassade alle Methodennamen behält.
+All text enters the DOM via `textContent` (never raw HTML), enforced alongside a strict
+Content Security Policy in `index.html`.

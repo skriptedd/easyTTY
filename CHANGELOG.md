@@ -1,4 +1,59 @@
-# Änderungen
+# Changelog
+
+## 0.4.0 (2026-12-23)
+
+### New & UI
+
+- **Full Bilingual UI (English & German) & English GitHub Docs:**
+  - easyTTY now automatically follows your Windows system language (`English` or `Deutsch`)
+    and lets you switch languages live anytime under *Settings → General → Language*.
+  - `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `docs/INSTALL.md`, `docs/ARCHITECTURE.md`,
+    and GitHub Actions workflows are now in English.
+- **First-Run Onboarding Tutorial & 1-Click Demo Structure:**
+  - New 3-step first-run wizard (also reopenable anytime from *Settings → General*):
+    1. Language & automatic session logging
+    2. Keyboard-first workflow guide (`Alt+E`, `Alt+T`, `Alt+←/→`, `Alt+G`, `Alt+P`, `Alt+B`, `Alt+K`)
+    3. Folder hierarchy, `#prod` red tags, device icons, naming schemes, and an optional
+       5-device example folder structure (`Example Structure (Demo)`) with a **1-click remove
+       button** right above the session tree.
+- **Ping & Scan Renaming & Subnet Calculator Handoff:**
+  - Renamed Ping-Scan to **Ping & Scan** with clear tabs: **Net & Port Scan** (`Netz- & Port-Scan`)
+    and **Continuous Ping** (`Dauerping`).
+  - Opening **Ping & Scan** from the Subnet Calculator no longer auto-starts a ping immediately —
+    you can adjust the target (quick chips for full subnet, entered IP, or first host IP) or
+    switch to **Continuous Ping** before starting.
+- **Packet Capture Start Guide:**
+  - Opening **Packet Capture** (`Mitschnitt`) now shows a readable 4-card overview of what can
+    be analyzed (Port Check, Automatic Diagnostics, Packet Filter & Hex View, TLS Decryption)
+    with a primary **Open capture file…** button instead of immediately popping up a file dialog.
+
+### Fixed (23 Bugs from Full Codebase Bug Hunt + Security Updates)
+
+- **Windows IPv6 Ping (`internal/ping`):** Fixed `ICMPV6_ECHO_REPLY` struct alignment offsets
+  (`Status` at byte 28, `RoundTripTime` at byte 32 instead of 26/30).
+- **Packet Capture / TLS (`internal/capture`):** Fixed `dechunk` consumed-byte accounting for
+  HTTP/1.1 keep-alive streams larger than 4,096 bytes and prevented TLS 1.3 `openDir` from
+  permanently abandoning the handshake key after a single failed/plaintext record.
+- **Embedded RDP (`internal/rdpview`):** Fixed Windows `wake` event handle double-close on
+  startup failure and synchronized `SetEvent` against `CloseHandle` during `Shutdown()`.
+- **Serial Auto-Login (`app_seriallogin.go`):** Stopped sending a blind wake-up `\r` when
+  `initial` output already ends with a login or CLI prompt.
+- **Firmware Server (`internal/fwserver`):** Bounded `freeUploadPath` and aborted immediately
+  on non-`ErrNotExist` stat errors (preventing an `uploadMu` deadlock); `tftpServer.release`
+  now checks socket ownership before deleting an active transfer slot.
+- **Concurrency & Lifecycle:** Prevented automation transcript writes after close
+  (`internal/automation`), blocked `Paste` while `Tap` is active (`internal/terminal`),
+  checked `ctx.Done()` during `ErrTapBusy` retry (`app_visible.go`), verified connection
+  identity before caching SFTP clients across reconnects (`app_sftp.go`), fixed zero-length
+  `TelnetConn.Read` infinite loop, reset `statusKind` on reconnect, and resolved symlinks in
+  `removeUpdateLeftovers`.
+- **Frontend:** Fixed offline Firmware Server crash (`state.addresses?.[0]?.ip`), fixed
+  `ping.js` mode/eventLog desync on failed start & stale runs, added async double-open /
+  re-entrancy guards, fixed split-gutter drag freezing over RDP tiles (`setDragActive`),
+  fixed tabbar DOM desync on rejected drops, synced SFTP `Shift+Arrow` cursor, and fixed
+  dead `cancelFind()` on tab close.
+- **Security / Dependencies:** Upgraded Go to `1.27.5`, `github.com/pkg/sftp` to `v1.13.13`,
+  and `golang.org/x/net` to `v0.65.0` (`govulncheck`: 0 vulnerabilities).
 
 ## 0.3.28 (2026-12-18)
 

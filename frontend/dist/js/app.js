@@ -1,5 +1,7 @@
 // App bootstrap: wires sidebar, tabs, dialogs and keyboard shortcuts.
 import { api, errMsg, events } from "./api.js";
+import { applyDomI18n, isEn, setLang } from "./i18n.js";
+import { exampleFolderId, removeExampleTree } from "./tutorial.js";
 import { cancelPrompt, editSession, editSettings, firstRunSetup, handlePrompt } from "./dialogs.js";
 import { editLayout } from "./layoutEditor.js";
 import { editManySessions } from "./bulkEdit.js";
@@ -40,6 +42,7 @@ async function reloadTree() {
     tree.set(treeData);
     tabs?.setFolders(treeData.folders, treeData.sessions);
     renderRecent();
+    renderDemoBar();
   } catch (e) {
     toast("Sessions laden: " + errMsg(e), "err");
   }
@@ -166,9 +169,9 @@ function sessionsInFolder(folderId) {
   return treeData.sessions.filter((s) => ids.has(s.folderId));
 }
 
-/** Subnet calculator; a network from it opens in the ping scan. */
+/** Subnet calculator; a network from it opens in the ping tool without auto-starting. */
 function openSubnetCalc() {
-  openSubnet({ ping: (spec, title) => openPing({ spec, title }) });
+  openSubnet({ ping: (preset) => openPing(typeof preset === "string" ? { spec: preset, autoStart: false } : preset) });
 }
 
 /** Pings every host of a folder (with subfolders); serial and local sessions have none. */
@@ -456,6 +459,24 @@ function applyGroups() {
 
 function applyTheme() {
   document.documentElement.dataset.theme = settings.theme;
+  setLang(settings.language);
+  applyDomI18n();
+  renderDemoBar();
+}
+
+function renderDemoBar() {
+  let bar = document.getElementById("tree-demo-bar");
+  const hasDemo = !!exampleFolderId(treeData?.folders || []);
+  if (!hasDemo) { bar?.remove(); return; }
+  if (!bar) {
+    bar = h("div", { id: "tree-demo-bar", class: "tree-demo-bar" });
+    $("tree")?.before(bar);
+  }
+  bar.replaceChildren(
+    h("span", {}, isEn() ? "Example folder active" : "Beispiel-Ordner aktiv"),
+    h("button", { class: "btn small", type: "button", onclick: async () => {
+      if (await removeExampleTree(treeData.folders)) await reloadTree();
+    } }, isEn() ? "Remove all ×" : "Mit 1 Klick löschen ×"));
 }
 
 function renderRecent() {
@@ -735,7 +756,8 @@ async function main() {
   settings = await api.GetSettings();
   setGroups(settings.deviceGroups);
   applyTheme();
-  if (!settings.firstRunDone) settings = await firstRunSetup(settings);
+  if (!settings.firstRunDone) settings = await firstRunSetup(settings, () => reloadTree());
+  applyTheme();
 
   tree = new SessionTree($("tree"), $("tree-filter"), {
     connect,

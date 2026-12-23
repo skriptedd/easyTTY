@@ -599,9 +599,11 @@ func (tc *tlsConn) openDir(dir int, phases []*recCipher) (ok, bad int) {
 			continue
 		}
 		typ, p, err := phases[cur].open(r.hdr, r.body)
-		for err != nil && cur+1 < len(phases) {
-			cur++
-			typ, p, err = phases[cur].open(r.hdr, r.body)
+		for try := cur + 1; err != nil && try < len(phases); try++ {
+			t2, p2, e2 := phases[try].open(r.hdr, r.body)
+			if e2 == nil {
+				cur, typ, p, err = try, t2, p2, nil
+			}
 		}
 		if err != nil {
 			bad++

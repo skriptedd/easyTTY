@@ -472,6 +472,10 @@ func (m *Manager) Paste(ctx context.Context, id, text string, opts PasteOptions,
 	if !ok {
 		return ErrPasteBusy
 	}
+	if t.tap.Load() != nil {
+		t.watch.CompareAndSwap(w, nil)
+		return ErrTapBusy
+	}
 	defer t.watch.Store(nil)
 
 	timeout := opts.EchoTimeout
