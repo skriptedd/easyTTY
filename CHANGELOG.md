@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.3 (2026-12-23)
+
+### New
+
+- **Configurable Tags & Standard Tags (*Settings → Colors & Rules*):**
+  - View, edit, add, and remove tags with custom colors and per-tag risky-command guard
+    (`Schutz` / `Guard`) plus 1-click reset to defaults.
+  - Ships with 6 built-in standard tags: `prod` (red, guard), `dmz` (pink, guard), `staging`
+    (amber), `core` (blue), `mgmt` (purple), and `lab` (green).
+  - Standard tags appear as 1-click colored chips in the Session Editor, color the tree's
+    tag filter chips, and render colored guard badges (`PROD`, `DMZ`, or any custom guarded
+    tag) in the session tree.
+
 ## 0.4.2 (2026-12-23)
 
 ### New & Fixed

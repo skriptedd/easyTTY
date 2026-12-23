@@ -74,6 +74,28 @@ type Settings struct {
 
 	// DeviceGroups colour sessions by kind of device (see DeviceGroup).
 	DeviceGroups []DeviceGroup `json:"deviceGroups"`
+
+	// Tags are configurable standard tags with colors and optional command guard.
+	Tags []TagDef `json:"tags"`
+}
+
+// TagDef defines a named session tag with a display color and optional guard.
+type TagDef struct {
+	Name  string `json:"name"`
+	Color string `json:"color"`
+	Guard bool   `json:"guard,omitempty"`
+}
+
+// DefaultTags returns the built-in standard tags.
+func DefaultTags() []TagDef {
+	return []TagDef{
+		{Name: "prod", Color: "#ef4444", Guard: true},
+		{Name: "dmz", Color: "#ec4899", Guard: true},
+		{Name: "staging", Color: "#f59e0b"},
+		{Name: "core", Color: "#3b82f6"},
+		{Name: "mgmt", Color: "#8b5cf6"},
+		{Name: "lab", Color: "#22c55e"},
+	}
 }
 
 // Snippet is a named command or block of commands.
@@ -118,6 +140,7 @@ func DefaultSettings() Settings {
 		UpdateCheck:     true,
 		Highlights:      DefaultHighlights(),
 		DeviceGroups:    DefaultDeviceGroups(),
+		Tags:            DefaultTags(),
 	}
 }
 
@@ -153,6 +176,38 @@ func (s Settings) Sanitize() Settings {
 	out.Snippets = cleanSnippets(out.Snippets)
 	out.Highlights = cleanHighlights(out.Highlights)
 	out.DeviceGroups = cleanDeviceGroups(out.DeviceGroups)
+	out.Tags = cleanTags(out.Tags)
+	return out
+}
+
+func cleanTags(in []TagDef) []TagDef {
+	if in == nil {
+		return DefaultTags()
+	}
+	out := make([]TagDef, 0, min(len(in), 40))
+	seen := map[string]bool{}
+	for _, t := range in {
+		name := strings.TrimSpace(strings.TrimLeft(stripControl(t.Name, false), "#"))
+		if name == "" {
+			continue
+		}
+		if r := []rune(name); len(r) > 32 {
+			name = string(r[:32])
+		}
+		key := strings.ToLower(name)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		col := strings.TrimSpace(t.Color)
+		if len(col) != 7 || col[0] != '#' {
+			col = "#64748b"
+		}
+		out = append(out, TagDef{Name: name, Color: col, Guard: t.Guard})
+		if len(out) == 40 {
+			break
+		}
+	}
 	return out
 }
 

@@ -8,6 +8,7 @@ import { manageIdentities } from "./identities.js";
 import { groupFields } from "./groupEditor.js";
 import { highlightFields } from "./highlightEditor.js";
 import { mcpFields } from "./mcp.js";
+import { tagFields } from "./tagEditor.js";
 
 function field(label, input, cls = "") {
   return h("label", { class: "field " + cls }, h("span", {}, label), input);
@@ -261,6 +262,7 @@ export async function editSettings(current, onImport, onRenamed, share = {}) {
   const ai = mcpFields(s);
   const hl = highlightFields(s);
   const groups = groupFields(s, share.sessions || []);
+  const tagEd = tagFields(s);
   return modal((close) => ({
     head: "Einstellungen",
     wide: true,
@@ -326,6 +328,8 @@ export async function editSettings(current, onImport, onRenamed, share = {}) {
         chk("outputOpen", "Gespeicherte Dateien gleich öffnen (mehr als 8 Dateien: den Ordner)"),
       )],
       ["Farben & Regeln", h("div", { class: "grid" },
+        h("div", { class: "field full section" }, h("span", {}, "Tags & Schutz")),
+        tagEd.elements,
         h("div", { class: "field full section" }, h("span", {}, "Farben und Gerätetypen")),
         groups.elements,
         h("div", { class: "field full section" }, h("span", {}, "Hervorhebungen")),
@@ -347,7 +351,7 @@ export async function editSettings(current, onImport, onRenamed, share = {}) {
       h("button", { class: "btn primary", onclick: async () => {
         try {
           close(await api.SaveSettings({
-            ...s, ...log.collect(), ...ai.collect(), ...hl.collect(), ...groups.collect(), mcpToken: "", fontFamily: font.value() || s.fontFamily, fontSize: parseInt(size.value, 10) || s.fontSize, theme: theme.value, language: language.value,
+            ...s, ...log.collect(), ...ai.collect(), ...hl.collect(), ...groups.collect(), ...tagEd.collect(), mcpToken: "", fontFamily: font.value() || s.fontFamily, fontSize: parseInt(size.value, 10) || s.fontSize, theme: theme.value, language: language.value,
             scrollback: Number.isFinite(parseInt(scroll.value, 10)) ? parseInt(scroll.value, 10) : s.scrollback, pasteLineDelay: parseInt(pasteDelay.value, 10) || 0,
             nameCase: nameCase.value, nameSpaces: nameSpaces.value,
           }));

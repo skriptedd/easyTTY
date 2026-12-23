@@ -4,6 +4,7 @@ import { h, icon, modal, toast } from "./ui.js";
 import { inheritedFor } from "./folderDefaults.js";
 import { identityPicker } from "./identities.js";
 import { groupSelect } from "./groupEditor.js";
+import { getTagDefs, tagDefOf } from "./tags.js";
 import { SHELLS } from "./sessionInfo.js";
 
 export { cancelPrompt, handlePrompt } from "./prompts.js";
@@ -403,16 +404,21 @@ export const parseTags = (text) => text.split(",").map((t) => t.trim().replace(/
  * Returns { el, value() }.
  */
 function tagField(own, sessions) {
-  const input = h("input", { value: own.join(", "), placeholder: "z. B. prod, halle3, cisco", spellcheck: "false" });
+  const input = h("input", { value: own.join(", "), placeholder: "z. B. prod, lab, core", spellcheck: "false" });
   const used = new Map();
+  for (const d of getTagDefs()) used.set(d.name.toLowerCase(), d.name);
   for (const x of sessions) for (const t of x.tags || []) if (!used.has(t.toLowerCase())) used.set(t.toLowerCase(), t);
   const chips = h("div", { class: "tag-suggest" });
   const paint = () => {
     const have = new Set(parseTags(input.value).map((t) => t.toLowerCase()));
-    chips.replaceChildren(...[...used].filter(([k]) => !have.has(k)).slice(0, 30).map(([, t]) => h("button", {
-      type: "button", class: "tag-chip", title: "Hinzufügen",
-      onclick: () => { input.value = [...parseTags(input.value), t].join(", "); paint(); },
-    }, "#" + t)));
+    chips.replaceChildren(...[...used].filter(([k]) => !have.has(k)).slice(0, 30).map(([, t]) => {
+      const def = tagDefOf(t);
+      const dot = def ? h("span", { class: "tag-dot", style: { background: def.color } }) : null;
+      return h("button", {
+        type: "button", class: "tag-chip", title: "Hinzufügen",
+        onclick: () => { input.value = [...parseTags(input.value), t].join(", "); paint(); },
+      }, dot, "#" + t);
+    }));
   };
   input.addEventListener("input", paint);
   paint();

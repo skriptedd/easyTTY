@@ -12,6 +12,7 @@ import { openSubnet } from "./subnet.js";
 import { openCapture } from "./capture.js";
 import { fillForSession } from "./placeholders.js";
 import { confirmProd } from "./prodGuard.js";
+import { setTagDefs } from "./tags.js";
 import { editTask, initTasks, openTasks } from "./tasks.js";
 import { initMcp } from "./mcp.js";
 import { exportShare, importShare } from "./share.js";
@@ -454,6 +455,7 @@ function bindTreeTools() {
 /** Protocol colours or device types changed: tree, tabs and cards repaint. */
 function applyGroups() {
   setGroups(settings.deviceGroups);
+  setTagDefs(settings.tags);
   reloadTree();
 }
 
@@ -755,6 +757,7 @@ function onKeyDown(e) {
 async function main() {
   settings = await api.GetSettings();
   setGroups(settings.deviceGroups);
+  setTagDefs(settings.tags);
   applyTheme();
   if (!settings.firstRunDone) settings = await firstRunSetup(settings, () => reloadTree());
   applyTheme();

@@ -2,7 +2,7 @@
 import { sessionHow } from "./sessionInfo.js";
 import { defaultsSummary } from "./folderDefaults.js";
 import { PROTOCOL_GROUPS, allGroups, groupLabel, resolve } from "./groups.js";
-import { isProd } from "./prodGuard.js";
+import { guardedTagOf, tagDefOf } from "./tags.js";
 import { h, icon, store } from "./ui.js";
 
 export const DRAG_TYPE = "application/x-easytty";
@@ -127,15 +127,19 @@ export class SessionTree {
     const all = this.allTags();
     for (const t of [...this.tags]) if (!all.some((x) => x.key === t)) this.tags.delete(t); // tag gone meanwhile
     this.tagBar.hidden = !all.length;
-    this.tagBar.replaceChildren(...all.map((t) => h("button", {
-      type: "button", class: "tag-chip" + (this.tags.has(t.key) ? " on" : ""),
-      title: this.tags.has(t.key) ? "Filter aufheben" : `Nur Sessions mit #${t.label} (${t.count})`,
-      onclick: () => {
-        if (this.tags.has(t.key)) this.tags.delete(t.key); else this.tags.add(t.key);
-        store.set(TAGS_KEY, [...this.tags]);
-        this.render();
-      },
-    }, "#" + t.label, h("span", { class: "n" }, String(t.count)))),
+    this.tagBar.replaceChildren(...all.map((t) => {
+      const def = tagDefOf(t.label);
+      const dot = def ? h("span", { class: "tag-dot", style: { background: def.color } }) : null;
+      return h("button", {
+        type: "button", class: "tag-chip" + (this.tags.has(t.key) ? " on" : ""),
+        title: this.tags.has(t.key) ? "Filter aufheben" : `Nur Sessions mit #${t.label} (${t.count})`,
+        onclick: () => {
+          if (this.tags.has(t.key)) this.tags.delete(t.key); else this.tags.add(t.key);
+          store.set(TAGS_KEY, [...this.tags]);
+          this.render();
+        },
+      }, dot, "#" + t.label, h("span", { class: "n" }, String(t.count)));
+    }),
     ...(this.tags.size ? [h("button", {
       type: "button", class: "tag-chip clear", title: "Alle Tag-Filter aufheben",
       onclick: () => { this.tags.clear(); store.set(TAGS_KEY, []); this.render(); },
@@ -500,7 +504,9 @@ export class SessionTree {
     const { type } = resolve(s);
     const liveColor = this.live.get(s.id);
     const isLive = this.live.has(s.id);
-    const prod = isProd(s);
+    const guardTag = guardedTagOf(s);
+    const guardBadge = guardTag ? h("span", { class: "tree-prod", title: `Geschütztes Gerät (#${guardTag.name})` }, guardTag.name.toUpperCase()) : null;
+    if (guardBadge && guardTag.color) guardBadge.style.setProperty("--tag-color", guardTag.color);
     const protoBadge = { serial: ["COM", "serial"], telnet: ["TEL", "telnet"], rdp: ["RDP", "rdp"], local: ["PS", "local"] }[s.protocol] || null;
     // Jump host and port forwards: one small mark, the details in the tooltip.
     const route = [
@@ -519,7 +525,7 @@ export class SessionTree {
     h("span", { class: "ico", title: type ? type.name : { rdp: "Remotedesktop", local: "Shell auf diesem PC", serial: "Serielle Konsole" }[s.protocol] || null },
       type ? icon("dev-" + type.icon) : icon({ serial: "serial", telnet: "dev-console", rdp: "dev-pc", local: "terminal" }[s.protocol] || "terminal")),
     h("span", { class: "label" }, s.name),
-    prod ? h("span", { class: "tree-prod", title: "Produktionsgerät (#prod)" }, "PROD") : null,
+    guardBadge,
     protoBadge ? h("span", { class: "proto-badge p-" + protoBadge[1] }, protoBadge[0]) : null,
     route.length ? h("span", { class: "route", title: route.join("\n") }, "↪") : null,
     isLive ? h("span", { class: "live", style: liveColor ? { background: liveColor } : {}, title: "verbunden (Farbe = offener Tab)" }) : null,

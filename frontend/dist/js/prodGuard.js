@@ -2,6 +2,7 @@
 // ask once before commands that change or restart a device go out to them –
 // pasted, from a snippet, a task or typed while input goes to all windows.
 // Typing into a single prod tab stays as it is.
+import { guardedTagOf } from "./tags.js";
 import { h, modal } from "./ui.js";
 
 const PROD_TAGS = new Set(["prod", "produktion", "production"]);
@@ -17,9 +18,9 @@ const RISKY = new RegExp("^\\s*(" + [
   "/system\\s+(?:reboot|reset-configuration|shutdown)",
 ].join("|") + ")", "i");
 
-/** The session is marked as production by a tag. */
+/** The session is marked with a guarded tag (default: prod, dmz). */
 export function isProd(session) {
-  return (session?.tags || []).some((t) => PROD_TAGS.has(String(t).toLowerCase()));
+  return !!guardedTagOf(session);
 }
 
 /** The lines of text that would change, save, restart or erase something. */

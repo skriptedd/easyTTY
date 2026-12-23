@@ -1071,6 +1071,12 @@ body.grid-resizing-row, body.grid-resizing-row * { cursor: row-resize !important
 .tut-feedback.on { border-style: solid; border-color: var(--ok); color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, transparent); }
 .tut-demo-chk { padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg-2); }
 .tree-demo-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 4px 8px 2px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg-2); font-size: 11.5px; color: var(--muted); }
+.tag-ed-list { display: flex; flex-direction: column; gap: 6px; }
+.tag-ed-row { display: grid; grid-template-columns: 32px minmax(110px, 1fr) auto 86px auto; gap: 8px; align-items: center; }
+.tag-ed-col { width: 32px; height: 28px; padding: 2px; cursor: pointer; }
+.tag-ed-pill { justify-self: start; padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; letter-spacing: .4px; color: var(--tag-color, var(--err)); border: 1px solid color-mix(in srgb, var(--tag-color, var(--err)) 55%, transparent); background: color-mix(in srgb, var(--tag-color, var(--err)) 15%, transparent); }
+.tag-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+.tree-prod { color: var(--tag-color, var(--err)); border-color: color-mix(in srgb, var(--tag-color, var(--err)) 55%, transparent); background: color-mix(in srgb, var(--tag-color, var(--err)) 15%, transparent); }
 
 /* Input to all: stopped after a difference (broadcastWatch.js) */
 .tabviews.grid .tabview.broadcast.bc-paused .pane-label::after { content: "ANGEHALTEN · ALT+X: WEITER"; color: var(--muted); }
